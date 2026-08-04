@@ -1,0 +1,131 @@
+"""
+app/config.py
+
+Central configuration for the Multi-Agent Document Query System.
+
+This module contains only application-wide configuration values.
+No database connections or business logic should be placed here.
+"""
+
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """
+    Application configuration loaded from environment variables.
+
+    Environment variables can be stored in a .env file.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # ==========================================================
+    # Application
+    # ==========================================================
+
+    APP_NAME: str = "Multi-Agent Document Query System"
+    APP_VERSION: str = "1.0.0"
+    DEBUG: bool = False
+
+    # ==========================================================
+    # Upload Limits
+    # ==========================================================
+
+    MAX_FILES_PER_SESSION: int = 5
+    MAX_FILE_SIZE_MB: int = 20
+    MAX_TABLE_ROWS: int = 5000
+
+    # ==========================================================
+    # Supported File Types
+    # ==========================================================
+
+    SUPPORTED_DOCUMENT_EXTENSIONS: tuple[str, ...] = (
+        ".pdf",
+        ".ppt",
+        ".pptx",
+        ".docx",
+        ".html",
+        ".htm",
+        ".xml",
+        ".csv",
+        ".xlsx",
+        ".xls",
+        ".las",
+    )
+
+    # ==========================================================
+    # Paths
+    # ==========================================================
+
+    PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
+
+    DATA_DIR: Path = PROJECT_ROOT / "data"
+    TEMP_DIR: Path = PROJECT_ROOT / "temp"
+    UPLOAD_DIR: Path = PROJECT_ROOT / "uploads"
+
+    # ==========================================================
+    # PostgreSQL
+    # ==========================================================
+
+    POSTGRES_HOST: str = "localhost"
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str = "document_query"
+    POSTGRES_USER: str = "postgres"
+    POSTGRES_PASSWORD: str = "postgres"
+
+    # ==========================================================
+    # Ollama
+    # ==========================================================
+
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+
+    CHAT_MODEL: str = "llama3.1:8b"
+    EMBEDDING_MODEL: str = "nomic-embed-text:v1.5"
+
+    # ==========================================================
+    # Chunking
+    # ==========================================================
+
+    CHUNK_SIZE: int = 1000
+    CHUNK_OVERLAP: int = 200
+
+    # ==========================================================
+    # Parsing
+    # ==========================================================
+
+    PDF_TABLE_EXTRACTION: bool = True
+    PPT_INCLUDE_NOTES: bool = True
+    DOCX_INCLUDE_TABLES: bool = True
+
+    # ==========================================================
+    # Health Checks
+    # ==========================================================
+
+    ENABLE_HEALTH_CHECKS: bool = True
+
+    # ==========================================================
+    # Logging
+    # ==========================================================
+
+    LOG_LEVEL: str = Field(default="INFO")
+
+
+settings = Settings()
+
+# ==========================================================
+# Create required directories automatically
+# ==========================================================
+
+for directory in (
+    settings.DATA_DIR,
+    settings.TEMP_DIR,
+    settings.UPLOAD_DIR,
+):
+    directory.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,43 @@
+# CODEOWNERS for Multi-Agent Document Query System
+# This file tracks code ownership boundaries across interns.
+
+# Global owners
+* @intern2 @intern8
+
+# Specific module owners
+/app/contracts.py @intern2
+/app/services.py @intern2
+/app/ingestion/registry.py @intern2
+/app/ingestion/documents.py @intern2
+/tests/test_backend_documents.py @intern2
+
+/app/ingestion/html_xml.py @intern1
+/tests/test_html_xml.py @intern1
+
+/app/ingestion/tabular.py @intern3
+/app/calculations/ @intern3
+/tests/test_tabular_calculations.py @intern3
+
+/app/storage/ @intern4
+/migrations/ @intern4
+/tests/test_storage_dedup.py @intern4
+
+/app/retrieval/ @intern5
+/tests/test_isolation_retrieval.py @intern5
+
+/app/agents/graph.py @intern6
+/app/agents/planner.py @intern6
+/app/agents/document_agent.py @intern6
+/app/agents/tabular_agent.py @intern6
+/tests/test_langgraph_agents.py @intern6
+
+/app/agents/synthesis_agent.py @intern7
+/app/agents/verification_agent.py @intern7
+/app/main.py @intern7
+/tests/test_ui_synthesis.py @intern7
+
+/app/validation/ @intern8
+/Dockerfile @intern8
+/docker-compose.yml @intern8
+/tests/test_validation_runtime.py @intern8
+/tests/test_end_to_end.py @intern8

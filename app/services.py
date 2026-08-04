@@ -1,0 +1,120 @@
+import os
+from typing import Dict, Any
+from app.contracts import UploadRequest
+
+MAX_FILES_PER_SESSION = 5
+MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024 # 20 MB
+
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".ppt", ".pptx", ".csv", ".las", 
+    ".xls", ".xlsx", ".docx", ".html", ".xml"
+}
+
+class ValidationError(Exception):
+    """Exception raised when an upload violates project constraints."""
+    pass
+
+def check_csv_rows(file_bytes: bytes) -> int:
+    try:
+        text = file_bytes.decode('utf-8', errors='ignore')
+        return len(text.splitlines())
+    except Exception:
+        return 0
+
+def check_excel_rows(file_bytes: bytes) -> int:
+    import openpyxl
+    import io
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
+        max_rows = 0
+        for sheet in wb.worksheets:
+            if sheet.max_row:
+                max_rows = max(max_rows, sheet.max_row)
+        return max_rows
+    except Exception:
+        return 0
+
+def check_las_rows(file_bytes: bytes) -> int:
+    try:
+        text = file_bytes.decode('utf-8', errors='ignore')
+        lines = text.splitlines()
+        data_started = False
+        row_count = 0
+        for line in lines:
+            if line.strip().startswith('~A'):
+                data_started = True
+                continue
+            if data_started and line.strip() and not line.strip().startswith('#'):
+                row_count += 1
+        return row_count
+    except Exception:
+        return 0
+
+def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_session_file_count: int):
+    """
+    Validates a single file upload against strict project constraints.
+    """
+    if current_session_file_count >= MAX_FILES_PER_SESSION:
+        raise ValidationError(f"Session limit reached: Maximum {MAX_FILES_PER_SESSION} files allowed per session.")
+        
+    if request.size_bytes > MAX_FILE_SIZE_BYTES:
+        raise ValidationError(f"File too large: {request.filename} exceeds the 20MB limit.")
+        
+    _, ext = os.path.splitext(request.filename.lower())
+    if ext not in ALLOWED_EXTENSIONS:
+        raise ValidationError(f"Unsupported file type: {ext}. Allowed types are: {', '.join(ALLOWED_EXTENSIONS)}")
+        
+    # Tabular row limit checks (5,000 rows limit)
+    if ext == '.csv':
+        rows = check_csv_rows(file_bytes)
+        if rows > 5000:
+            raise ValidationError(f"CSV file exceeds the 5,000-row limit (found {rows} rows).")
+    elif ext in ['.xls', '.xlsx']:
+        rows = check_excel_rows(file_bytes)
+        if rows > 5000:
+            raise ValidationError(f"Excel file exceeds the 5,000-row limit (found {rows} rows).")
+    elif ext == '.las':
+        rows = check_las_rows(file_bytes)
+        if rows > 5000:
+            raise ValidationError(f"LAS file exceeds the 5,000-row limit (found {rows} rows).")
+
+def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_file_count: int) -> Dict[str, Any]:
+    """
+    Main entry point for file uploads. Validates the file and hands off to storage.
+    """
+    # 1. Validate the constraints
+    validate_upload_request(request, file_bytes, current_session_file_count)
+    
+    # 2. Hashing and Storage (Hand off to Intern 4)
+    # TODO: This will call Intern 4's app.storage module to calculate SHA-256 and store canonical data.
+    # We return a stubbed success response for now so the integration branch isn't broken.
+    
+    return {
+        "status": "success",
+        "message": f"{request.filename} validated successfully.",
+        "user_id": request.user_id,
+        "session_id": request.session_id,
+        "size_bytes": request.size_bytes
+    }
+
+def handle_question(question_text: str, user_id: str, session_id: str, authorized_manifest: list[str]) -> Dict[str, Any]:
+    """
+    Main entry point for asking questions. Acts as a thin caller for Intern 6's LangGraph orchestrator.
+    Expects immutable user, session, and authorized manifest context to be passed directly 
+    from the server-side state (never extracted from the question itself).
+    """
+    if not question_text or not question_text.strip():
+        raise ValueError("Question text cannot be empty.")
+        
+    if not authorized_manifest:
+        raise ValueError("No files available in the current session manifest to answer the question.")
+        
+    # TODO: This will call Intern 6's app.agents.graph module to execute the AI workflow.
+    # We return a stubbed response for now to unblock UI integration.
+    
+    return {
+        "status": "processing",
+        "message": f"Question routed to LangGraph for user {user_id} in session {session_id}.",
+        "question": question_text,
+        "authorized_documents_count": len(authorized_manifest)
+    }
