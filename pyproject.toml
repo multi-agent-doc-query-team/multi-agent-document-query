@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "multi-agent-document-query"
+version = "0.1.0"
+description = "Multi-agent system for querying and synthesizing information across multiple document formats."
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+
+authors = [
+    { name = "Multi-Agent Document Query Team" }
+]
+
+keywords = [
+    "langgraph",
+    "ollama",
+    "pgvector",
+    "document-query",
+    "multi-agent",
+    "rag"
+]
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13"
+]
+
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["tests*"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+pythonpath = ["."]
+
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config"
+]
+
+markers = [
+    "unit: Tests one module without external services",
+    "integration: Tests communication between multiple modules or services",
+    "e2e: Tests the complete upload-to-answer workflow",
+    "slow: Tests that take longer because they use Ollama or PostgreSQL",
+    "security: Tests user isolation, authorization, citations, and prompt injection",
+    "deduplication: Tests file, document, source-unit, chunk, and embedding reuse"
+]
+
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+omit = [
+    "tests/*"
+]
+
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 2
+
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:"
+]
