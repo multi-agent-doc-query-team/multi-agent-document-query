@@ -1,0 +1,208 @@
+"""
+app/agents/planner.py
+
+Agent 1: Query Planner
+Owner: Intern 6
+
+Analyses the user's question and produces a schema-validated PlannerOutput.
+
+Hard rules enforced here:
+  - candidate_document_ids must be a subset of authorized_manifest.
+    Any ID not in the manifest is silently removed BEFORE the plan is returned.
+  - If the LLM returns an empty candidate list the plan defaults to ALL
+    authorized manifest IDs (uncertainty → search everything).
+  - Uploaded document text is NEVER passed to this agent; only the raw
+    question string and the list of manifest IDs are sent to the LLM.
+    (prompt-injection safety: no document content reaches the planner)
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Dict, List, Optional
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_ollama import ChatOllama
+from pydantic import ValidationError
+
+from app.config import settings
+from app.contracts import PlannerOutput
+
+logger = logging.getLogger(__name__)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# System prompt
+# ─────────────────────────────────────────────────────────────────────────────
+_SYSTEM_PROMPT = """You are Agent 1 – Query Planner for a multi-agent document query system.
+
+Your ONLY job is to analyse the user question and produce a structured plan.
+You have NO access to document content. You work only with:
+  1. The user question.
+  2. A list of authorized document IDs available in the current session.
+
+Output STRICT JSON matching this schema (no markdown, no extra keys):
+{
+  "query_type": "<textual|calculation|hybrid>",
+  "tasks": ["<sub-task 1>", "<sub-task 2>", ...],
+  "required_evidence_types": ["<text|table|las|...>"],
+  "candidate_document_ids": ["<id from authorized list>"],
+  "calculation_requirements": null | {"operation": "...", "columns": [...], "filters": {...}},
+  "comparison_required": true | false,
+  "conflict_check_required": true | false
+}
+
+Rules:
+- query_type is "textual" if the question needs text evidence only.
+- query_type is "calculation" if it needs numeric operations only.
+- query_type is "hybrid" if it needs both.
+- candidate_document_ids MUST only contain IDs from the authorized list.
+  If you are unsure which documents are relevant, return ALL authorized IDs.
+- tasks must be a non-empty list of concise English sub-tasks.
+- calculation_requirements must be null unless query_type is "calculation" or "hybrid".
+- Respond ONLY with valid JSON. No explanation, no markdown fences.
+"""
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Public entry point (called by graph.py → node_planner)
+# ─────────────────────────────────────────────────────────────────────────────
+def run_planner(
+    question: str,
+    authorized_manifest: List[str],
+    llm_call_count: int,
+) -> PlannerOutput:
+    """
+    Calls the local Ollama model and returns a validated PlannerOutput.
+
+    Parameters
+    ----------
+    question : str
+        The raw user question.  Treated as untrusted text after this point.
+    authorized_manifest : List[str]
+        Immutable list of user_file_id values for the current session.
+    llm_call_count : int
+        Current LLM call count (already incremented by graph.py).
+
+    Returns
+    -------
+    PlannerOutput
+        A validated plan where candidate_document_ids ⊆ authorized_manifest.
+    """
+    if not authorized_manifest:
+        raise ValueError("authorized_manifest is empty; nothing to plan against.")
+
+    llm = ChatOllama(
+        model=settings.CHAT_MODEL,
+        base_url=settings.OLLAMA_BASE_URL,
+        temperature=0,       # deterministic planning
+        format="json",       # enforce JSON output mode
+    )
+
+    user_message = (
+        f"Authorized document IDs: {json.dumps(authorized_manifest)}\n\n"
+        f"User question: {question}"
+    )
+
+    messages = [
+        SystemMessage(content=_SYSTEM_PROMPT),
+        HumanMessage(content=user_message),
+    ]
+
+    logger.debug("Planner LLM call #%d | question=%r", llm_call_count, question[:80])
+
+    raw_response = llm.invoke(messages)
+    raw_text: str = raw_response.content.strip()
+
+    logger.debug("Planner raw response: %s", raw_text[:300])
+
+    # ── Parse and validate ───────────────────────────────────────────────────
+    plan_dict: Dict[str, Any] = _parse_json_safely(raw_text)
+    plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
+
+    try:
+        plan = PlannerOutput(**plan_dict)
+    except ValidationError as exc:
+        logger.warning("Planner output failed validation; falling back to safe plan. Error: %s", exc)
+        plan = _fallback_plan(authorized_manifest, question)
+
+    logger.info(
+        "Planner produced plan: type=%s tasks=%d candidates=%d",
+        plan.query_type,
+        len(plan.tasks),
+        len(plan.candidate_document_ids),
+    )
+    return plan
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Internal helpers
+# ─────────────────────────────────────────────────────────────────────────────
+def _parse_json_safely(raw_text: str) -> Dict[str, Any]:
+    """
+    Attempts to parse the LLM's raw output as JSON.
+    Strips optional markdown fences defensively.
+    Returns an empty dict on failure (caller will trigger fallback plan).
+    """
+    # Strip markdown fences if the model added them despite being told not to
+    text = raw_text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        text = "\n".join(lines[1:-1]) if len(lines) > 2 else text
+
+    try:
+        result = json.loads(text)
+        if isinstance(result, dict):
+            return result
+        logger.warning("Planner returned non-dict JSON: %s", type(result))
+        return {}
+    except json.JSONDecodeError as exc:
+        logger.warning("Planner returned invalid JSON: %s | error: %s", text[:200], exc)
+        return {}
+
+
+def _sanitise_plan(plan_dict: Dict[str, Any], authorized_manifest: List[str]) -> Dict[str, Any]:
+    """
+    Enforces manifest restriction:
+      - Removes any candidate_document_ids not in authorized_manifest.
+      - If the resulting list is empty, defaults to ALL authorized IDs.
+    Also ensures 'tasks' is a non-empty list.
+    """
+    manifest_set = set(authorized_manifest)
+
+    raw_candidates: List[str] = plan_dict.get("candidate_document_ids") or []
+    filtered = [cid for cid in raw_candidates if cid in manifest_set]
+
+    if not filtered:
+        # Uncertain or empty → search all authorized documents
+        filtered = list(authorized_manifest)
+
+    plan_dict["candidate_document_ids"] = filtered
+
+    # Ensure tasks is a non-empty list
+    if not plan_dict.get("tasks"):
+        plan_dict["tasks"] = ["Answer the user question using available documents."]
+
+    # Ensure required_evidence_types is a list
+    if not plan_dict.get("required_evidence_types"):
+        plan_dict["required_evidence_types"] = ["text"]
+
+    return plan_dict
+
+
+def _fallback_plan(authorized_manifest: List[str], question: str) -> PlannerOutput:
+    """
+    Returns a safe default plan when the LLM output cannot be validated.
+    Searches all authorized documents with a single generic task.
+    """
+    logger.warning("Using fallback planner plan for question: %r", question[:80])
+    return PlannerOutput(
+        query_type="textual",
+        tasks=["Answer the user question using all available documents."],
+        required_evidence_types=["text"],
+        candidate_document_ids=list(authorized_manifest),
+        calculation_requirements=None,
+        comparison_required=False,
+        conflict_check_required=False,
+    )
