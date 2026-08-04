@@ -1,0 +1,11 @@
+multi_agent_document_query_project_charter.md
+.venv/
+venv/
+env/
+
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.coverage
+htmlcov/
