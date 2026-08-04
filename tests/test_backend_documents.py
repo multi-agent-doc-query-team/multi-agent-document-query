@@ -1,0 +1,208 @@
+import pytest
+from pydantic import ValidationError as PydanticValidationError
+from unittest.mock import MagicMock, patch
+import io
+
+from app.contracts import (
+    UploadRequest, ParsedDocument, SourceUnit, Chunk, 
+    PlannerOutput, EvidencePacket, CalculationPacket, FinalAnswer
+)
+from app.services import handle_upload, handle_question, ValidationError, validate_upload_request
+from app.ingestion.registry import registry, ParserError
+from app.ingestion.documents import PDFParser, PPTXParser, DOCXParser
+
+# ==========================================================
+# I2-U01: Shared Contract Validation
+# ==========================================================
+def test_contracts_validation():
+    # Test valid UploadRequest
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.pdf",
+        content_type="application/pdf",
+        size_bytes=1024
+    )
+    assert req.user_id == "user_123"
+
+    # Test malformed UploadRequest (missing user_id)
+    with pytest.raises(PydanticValidationError):
+        UploadRequest(
+            session_id="session_456",
+            filename="test.pdf",
+            content_type="application/pdf",
+            size_bytes=1024
+        )
+
+# ==========================================================
+# I2-U02: Upload limits/status
+# ==========================================================
+def test_upload_limits():
+    # Valid request
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.pdf",
+        content_type="application/pdf",
+        size_bytes=1024
+    )
+    # Count is within limits
+    validate_upload_request(req, b"%PDF-dummy", 4)
+    
+    # 5 files already uploaded -> 6th file should raise error
+    with pytest.raises(ValidationError, match="Session limit reached"):
+        validate_upload_request(req, b"%PDF-dummy", 5)
+
+    # File too large (>20MB)
+    large_req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="large.pdf",
+        content_type="application/pdf",
+        size_bytes=25 * 1024 * 1024
+    )
+    with pytest.raises(ValidationError, match="File too large"):
+        validate_upload_request(large_req, b"%PDF-dummy", 0)
+
+    # Unsupported format
+    unsupported_req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="bad.exe",
+        content_type="application/x-msdownload",
+        size_bytes=1024
+    )
+    with pytest.raises(ValidationError, match="Unsupported file type"):
+        validate_upload_request(unsupported_req, b"dummy", 0)
+
+    # Tabular 5000 rows limit test (CSV)
+    csv_req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="table.csv",
+        content_type="text/csv",
+        size_bytes=1024
+    )
+    bad_csv_bytes = b"col1,col2\n" + b"1,2\n" * 5001
+    with pytest.raises(ValidationError, match="CSV file exceeds the 5,000-row limit"):
+        validate_upload_request(csv_req, bad_csv_bytes, 0)
+
+# ==========================================================
+# I2-U03: PDF/PPT/PPTX/DOCX parsing
+# ==========================================================
+@patch("fitz.open")
+def test_pdf_parsing(mock_fitz_open):
+    # Mock PyMuPDF Document
+    mock_doc = MagicMock()
+    mock_page = MagicMock()
+    mock_page.get_text.return_value = "Hello PDF World"
+    mock_page.find_tables.return_value = []
+    mock_doc.__len__.return_value = 1
+    mock_doc.__getitem__.return_value = mock_page
+    mock_fitz_open.return_value = mock_doc
+
+    parser = PDFParser()
+    parsed = parser.parse(b"%PDF-1.4", "test.pdf")
+
+    assert parsed.detected_type == "application/pdf"
+    assert len(parsed.source_units) == 1
+    assert parsed.source_units[0].content == "Hello PDF World"
+    assert parsed.source_units[0].citation_locator == "Page 1"
+
+@patch("app.ingestion.documents.Presentation")
+def test_pptx_parsing(mock_presentation):
+    # Mock python-pptx Presentation
+    mock_prs = MagicMock()
+    mock_slide = MagicMock()
+    mock_shape = MagicMock()
+    mock_shape.text = "Hello PPTX Slide"
+    mock_shape.has_table = False
+    mock_slide.shapes = [mock_shape]
+    mock_slide.has_notes_slide = False
+    mock_prs.slides = [mock_slide]
+    mock_presentation.return_value = mock_prs
+
+    parser = PPTXParser()
+    parsed = parser.parse(b"PK\x03\x04dummy", "test.pptx")
+
+    assert parsed.detected_type == "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    assert len(parsed.source_units) == 1
+    assert parsed.source_units[0].content == "Hello PPTX Slide"
+    assert parsed.source_units[0].citation_locator == "Slide 1"
+
+@patch("app.ingestion.documents.Document")
+def test_docx_parsing(mock_docx_document):
+    from docx.oxml.text.paragraph import CT_P
+    
+    # Mock python-docx Document
+    mock_doc = MagicMock()
+    
+    # Mock child elements
+    mock_child = MagicMock(spec=CT_P)
+    mock_body = MagicMock()
+    mock_body.iterchildren.return_value = [mock_child]
+    mock_doc.element.body = mock_body
+    mock_docx_document.return_value = mock_doc
+
+    # Mock Paragraph wrapping
+    mock_para = MagicMock()
+    mock_para.text = "Hello DOCX Paragraph"
+    mock_para.style.name = "Normal"
+    
+    with patch("app.ingestion.documents.Paragraph") as mock_para_class:
+        mock_para_class.return_value = mock_para
+        
+        parser = DOCXParser()
+        parsed = parser.parse(b"PK\x03\x04dummy", "test.docx")
+
+        assert parsed.detected_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        assert len(parsed.source_units) == 1
+        assert parsed.source_units[0].content == "Hello DOCX Paragraph"
+        assert parsed.source_units[0].citation_locator == "Section - Document Start"
+
+# ==========================================================
+# I2-U04: Corrupt/injection files
+# ==========================================================
+def test_corrupt_files():
+    parser = PDFParser()
+    with pytest.raises(Exception):
+        parser.parse(b"corrupt bytes", "corrupt.pdf")
+
+# ==========================================================
+# I2-INT01: All-adapter registry
+# ==========================================================
+def test_registry_routing():
+    mock_adapter = MagicMock()
+    mock_adapter.parse.return_value = ParsedDocument(
+        document_id="doc_stub",
+        detected_type="application/pdf",
+        parser_version="stub",
+        complete_normalized_content="content",
+        source_units=[],
+        table_metadata={},
+        warnings=[]
+    )
+    
+    registry.register_adapter("application/pdf", mock_adapter)
+    
+    res = registry.parse_file(b"%PDF-dummy", "file.pdf")
+    assert res.document_id == "doc_stub"
+    mock_adapter.parse.assert_called_once()
+
+# ==========================================================
+# I2-INT02: Backend failure recovery
+# ==========================================================
+def test_services_question():
+    res = handle_question(
+        question_text="What is this?",
+        user_id="user_123",
+        session_id="session_456",
+        authorized_manifest=["doc_1", "doc_2"]
+    )
+    assert res["status"] == "processing"
+    
+    with pytest.raises(ValueError, match="Question text cannot be empty"):
+        handle_question("", "user_123", "session_456", ["doc_1"])
+        
+    with pytest.raises(ValueError, match="No files available"):
+        handle_question("query", "user_123", "session_456", [])
