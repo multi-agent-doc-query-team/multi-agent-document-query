@@ -25,6 +25,8 @@ langchain-text-splitters>=1.0,<2
 # ============================================================
 psycopg[binary,pool]>=3.3,<4
 pgvector>=0.5,<1
+sqlalchemy>=2.0,<3
+plotly>=5.0,<7
 
 numpy>=2.0,<3
 
