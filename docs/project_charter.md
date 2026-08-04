@@ -157,9 +157,9 @@ On 3 August:
 3. **After 12:00:** Interns 1, 3, 5, 6 and 7 begin their parallel modules against v1.0. Intern 4 aligns migrations, and Intern 8 aligns validators/tests.
 4. **End-of-day integration checkpoint:** Every intern must provide one importable module, contract test or fixture; unfinished work remains behind a feature flag and is not merged.
 
-### 2.2 Intern 1 - HTML and XML ingestion only
+### 2.2 Intern 1 - HTML and XML ingestion 
 
-**Ownership boundary:** Intern 1 owns only HTML/XML detection, parsing, normalization, source units, citation paths, security hardening, fixtures and format-specific integration. Intern 1 does not own the backend, database, retrieval, agents, UI or other file formats.
+**Ownership boundary:** Intern 1 owns  HTML/XML detection, parsing, normalization, source units, citation paths, security hardening, fixtures and format-specific integration. Intern 1 does not own the backend, database, retrieval, agents, UI or other file formats.
 
 **Starts after:** Intern 2 publishes `ParsedDocument`, `SourceUnit`, warning and parser-adapter contracts at the Day 1 contract checkpoint.  
 **Unblocks:** Intern 4's unit/chunk storage for HTML/XML, Intern 5's HTML/XML citations and Intern 8's format/security tests.
