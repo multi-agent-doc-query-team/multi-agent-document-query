@@ -90,6 +90,8 @@ class GraphState(TypedDict):
     needs_calculation: bool             # planner signals tabular branch required
     errors: List[str]                   # non-fatal warnings / error messages
     execution_trace: List[str]          # compact ordered log of node visits
+    evidence_id_allowlist: Optional[List[str]]
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +131,7 @@ def make_initial_state(
         needs_calculation=False,
         errors=[],
         execution_trace=[],
+        evidence_id_allowlist=None,
     )
 
 
