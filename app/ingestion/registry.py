@@ -118,17 +118,23 @@ registry = ParserRegistry()
 
 # Automatically register Intern 2 document adapters
 from app.ingestion.documents import PDFParser, PPTXParser, DOCXParser
+from app.ingestion.html_xml import HTMLXMLParser
+from app.ingestion.tabular import TabularParser
 
 registry.register_adapter("application/pdf", PDFParser())
 registry.register_adapter("application/vnd.openxmlformats-officedocument.presentationml.presentation", PPTXParser())
 registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
 registry.register_adapter("application/vnd.openxmlformats-officedocument.wordprocessingml.document", DOCXParser())
 
-# Automatically register Intern 3 tabular adapters
-from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
+# HTML & XML
+html_xml_parser = HTMLXMLParser()
+registry.register_adapter("text/html", html_xml_parser)
+registry.register_adapter("application/xml", html_xml_parser)
 
-registry.register_adapter("text/csv", CSVParser())
-registry.register_adapter("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExcelParser())
-registry.register_adapter("application/vnd.ms-excel", ExcelParser())
-registry.register_adapter("application/vnd.las", LASParser())
+# Tabular (CSV, Excel, LAS)
+tabular_parser = TabularParser()
+registry.register_adapter("text/csv", tabular_parser)
+registry.register_adapter("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tabular_parser)
+registry.register_adapter("application/vnd.ms-excel", tabular_parser)
+registry.register_adapter("application/vnd.las", tabular_parser)
 
