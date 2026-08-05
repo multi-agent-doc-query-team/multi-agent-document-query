@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import text
 from app.storage.models import Base
+from app.config import settings
 
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -71,8 +72,8 @@ _pool: ConnectionPool[Connection[Row]] | None = None
 _pool_lock = Lock()
 
 def build_connection_info() -> str:
-    """Build a PostgreSQL connection string from settings or defaults."""
-    from app.config import settings
+    """Build a PostgreSQL connection string from application settings."""
+
     return make_conninfo(
         host=settings.POSTGRES_HOST,
         port=settings.POSTGRES_PORT,
@@ -82,7 +83,6 @@ def build_connection_info() -> str:
         connect_timeout=settings.POSTGRES_CONNECT_TIMEOUT_SECONDS,
         application_name="multi-agent-document-query",
     )
-
 def _configure_connection(connection: Connection[Row]) -> None:
     """Register pgvector types on every newly created connection."""
     register_vector(connection)
@@ -90,12 +90,13 @@ def _configure_connection(connection: Connection[Row]) -> None:
 
 def _create_pool() -> ConnectionPool[Connection[Row]]:
     """Create a closed pool that will be opened explicitly."""
-    from app.config import settings
+
     if settings.POSTGRES_POOL_MAX_SIZE < settings.POSTGRES_POOL_MIN_SIZE:
         raise ValueError(
             "POSTGRES_POOL_MAX_SIZE must be greater than or equal to "
             "POSTGRES_POOL_MIN_SIZE"
         )
+
     return ConnectionPool(
         conninfo=build_connection_info(),
         min_size=settings.POSTGRES_POOL_MIN_SIZE,
@@ -110,7 +111,6 @@ def _create_pool() -> ConnectionPool[Connection[Row]]:
         name="document-query-postgres",
         open=False,
     )
-
 def get_pool() -> ConnectionPool[Connection[Row]]:
     """Return the process-wide lazy connection pool."""
     global _pool
@@ -119,12 +119,20 @@ def get_pool() -> ConnectionPool[Connection[Row]]:
             _pool = _create_pool()
         return _pool
 
-def open_pool(*, wait: bool = True) -> ConnectionPool[Connection[Row]]:
+def open_pool(
+    *,
+    wait: bool = True,
+) -> ConnectionPool[Connection[Row]]:
     """Open the pool and optionally wait for its connections."""
-    pool = get_pool()
-    pool.open(wait=wait, timeout=5)
-    return pool
 
+    pool = get_pool()
+
+    pool.open(
+        wait=wait,
+        timeout=settings.POSTGRES_CONNECT_TIMEOUT_SECONDS,
+    )
+
+    return pool
 def close_pool() -> None:
     """Close all connections and clear the shared pool."""
     global _pool
@@ -136,10 +144,14 @@ def close_pool() -> None:
 
 @contextmanager
 def database_connection() -> Iterator[Connection[Row]]:
-    pool = open_pool()
-    with pool.connection(timeout=10) as connection:
-        yield connection
+    """Yield a pooled database connection."""
 
+    pool = open_pool()
+
+    with pool.connection(
+        timeout=settings.POSTGRES_POOL_TIMEOUT_SECONDS
+    ) as connection:
+        yield connection
 @contextmanager
 def database_transaction() -> Iterator[Connection[Row]]:
     with database_connection() as connection:
