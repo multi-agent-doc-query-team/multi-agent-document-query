@@ -32,16 +32,28 @@ from typing import Any, Dict, List, Literal, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from app.config import settings  # noqa: F401
+from app.config import (
+    MAX_LLM_CALLS,
+    MAX_REFORMULATIONS,
+    MAX_CALC_CORRECTIONS,
+    MAX_SYNTHESIS_REVISIONS,
+    MAX_PLANNER_RESTARTS,
+)
 from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer, PlannerOutput
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Hard limits  (charter Section 1.1 "Bounded execution")
+# Hard limits — imported from app.config (charter Section 1.1)
+# Re-exported here so callers can still do:
+#   from app.agents.graph import MAX_LLM_CALLS
 # ─────────────────────────────────────────────────────────────────────────────
-MAX_LLM_CALLS: int = 8
-MAX_REFORMULATIONS: int = 2
-MAX_CALC_CORRECTIONS: int = 1
-MAX_SYNTHESIS_REVISIONS: int = 1
-MAX_PLANNER_RESTARTS: int = 1
+__all__ = [
+    "MAX_LLM_CALLS",
+    "MAX_REFORMULATIONS",
+    "MAX_CALC_CORRECTIONS",
+    "MAX_SYNTHESIS_REVISIONS",
+    "MAX_PLANNER_RESTARTS",
+]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -187,7 +199,7 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
 
     new_call_count = _guard_llm_calls(state, increment=1)
 
-    packets, new_reformulation_count = run_document_agent(
+    packets, new_reformulation_count, extra_llm_calls = run_document_agent(
         planner_output=state["planner_output"],
         user_id=state["user_id"],
         session_id=state["session_id"],
@@ -196,10 +208,14 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
         llm_call_count=new_call_count,
     )
 
+    # new_call_count already counts the initial doc-agent call (+1);
+    # add any extra calls consumed by reformulations inside the agent.
+    final_call_count = new_call_count + extra_llm_calls
+
     return {
         "evidence_packets": state["evidence_packets"] + packets,
         "reformulation_count": new_reformulation_count,
-        "llm_call_count": new_call_count,
+        "llm_call_count": final_call_count,
         "execution_trace": _trace(state, "document_evidence"),
     }
 
@@ -215,7 +231,12 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
     """
     from app.agents.tabular_agent import run_tabular_agent  # late import
 
-    packets, new_correction_count = run_tabular_agent(
+    # Guard BEFORE calling: tabular agent makes 1 LLM call (tool selection)
+    # and potentially 1 more (correction). We guard the first here; the
+    # total is reconciled after the call returns.
+    new_call_count = _guard_llm_calls(state, increment=1)
+
+    packets, new_correction_count, extra_llm_calls = run_tabular_agent(
         planner_output=state["planner_output"],
         user_id=state["user_id"],
         session_id=state["session_id"],
@@ -223,9 +244,14 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
         calculation_correction_count=state["calculation_correction_count"],
     )
 
+    # extra_llm_calls is 1 (tool selection) or 2 (tool selection + correction).
+    # We already accounted for 1 above; add any correction call now.
+    final_call_count = new_call_count + max(0, extra_llm_calls - 1)
+
     return {
         "calculation_packets": state["calculation_packets"] + packets,
         "calculation_correction_count": new_correction_count,
+        "llm_call_count": final_call_count,
         "execution_trace": _trace(state, "tabular_analysis"),
     }
 
@@ -278,10 +304,15 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             missing_evidence=["Synthesis (Intern 7) stub active"],
         )
 
+    # Only count a revision when we are *re-entering* synthesis after a REVISE
+    # decision.  The very first synthesis run must NOT consume the revision budget.
+    is_revision = state.get("route_decision") == "REVISE"
+    new_revision_count = state["synthesis_revision_count"] + (1 if is_revision else 0)
+
     return {
         "final_answer": final_answer,
         "llm_call_count": new_call_count,
-        "synthesis_revision_count": state["synthesis_revision_count"] + 1,
+        "synthesis_revision_count": new_revision_count,
         "execution_trace": _trace(state, "synthesis"),
     }
 

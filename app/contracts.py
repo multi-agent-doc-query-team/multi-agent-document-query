@@ -71,3 +71,4 @@ class FinalAnswer(BaseModel):
     partial_answers: List[str] = Field(default_factory=list)
     missing_evidence: List[str] = Field(default_factory=list)
     citations: List[str] = Field(default_factory=list)
+
