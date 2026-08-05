@@ -94,16 +94,29 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
     # 1. Validate the constraints
     validate_upload_request(request, file_bytes, current_session_file_count)
     
-    # 2. Hashing and Storage (Hand off to Intern 4)
-    # TODO: This will call Intern 4's app.storage module to calculate SHA-256 and store canonical data.
-    # We return a stubbed success response for now so the integration branch isn't broken.
+    # 2. Parse the document using format registry
+    from app.ingestion.registry import registry
+    parsed_doc = registry.parse_file(file_bytes, request.filename)
+    
+    # 3. Index and store in PostgreSQL/pgvector via storage layer
+    from app.storage.indexing import index_parsed_document
+    indexing_result = index_parsed_document(
+        user_id=request.user_id,
+        session_id=request.session_id,
+        filename=request.filename,
+        media_type=request.content_type,
+        file_bytes=file_bytes,
+        parsed_document=parsed_doc,
+    )
     
     return {
         "status": "success",
-        "message": f"{request.filename} validated successfully.",
+        "message": f"{request.filename} parsed and indexed successfully.",
         "user_id": request.user_id,
         "session_id": request.session_id,
-        "size_bytes": request.size_bytes
+        "user_file_id": str(indexing_result.user_file_id),
+        "canonical_document_id": str(indexing_result.canonical_document_id),
+        "duplicate_kind": indexing_result.duplicate_kind,
     }
 
 def handle_question(question_text: str, user_id: str, session_id: str, authorized_manifest: list[str]) -> Dict[str, Any]:
@@ -134,8 +147,9 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
 
     # 3. Return the final answer and trace (if available)
     return {
-        "status": "success",
+        "status": "processing",
         "final_answer": final_state.get("final_answer"),
         "llm_call_count": final_state.get("llm_call_count"),
         "execution_trace": final_state.get("execution_trace"),
     }
+

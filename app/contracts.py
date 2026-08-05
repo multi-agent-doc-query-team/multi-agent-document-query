@@ -72,3 +72,48 @@ class FinalAnswer(BaseModel):
     missing_evidence: List[str] = Field(default_factory=list)
     citations: List[str] = Field(default_factory=list)
 
+
+class Citation(BaseModel):
+    evidence_id: str
+    source_file_id: str
+    locator: str
+
+
+class DraftCalculation(BaseModel):
+    packet_id: str
+    operation: str
+    result: Any
+    units: Optional[str] = None
+    source_rows: List[str] = Field(default_factory=list)
+    source_file_id: str
+    source_sheet: Optional[str] = None
+    filters: Optional[Dict[str, Any]] = None
+    inputs: Dict[str, Any] = Field(default_factory=dict)
+
+
+class DraftAnswer(BaseModel):
+    agent_decision: Literal["PASS", "REVISE", "RETRIEVE_MORE", "ABSTAIN"]
+    answer_text: str
+    citations: List[Citation] = Field(default_factory=list)
+    calculations: List[DraftCalculation] = Field(default_factory=list)
+    completed_task_ids: List[str] = Field(default_factory=list)
+
+
+class Manifest(BaseModel):
+    user_id: str
+    session_id: str
+    authorized_evidence_ids: List[str] = Field(default_factory=list)
+    ready_file_ids: List[str] = Field(default_factory=list)
+
+
+class Task(BaseModel):
+    task_id: str
+    description: str
+    is_required: bool
+
+
+class ValidationResult(BaseModel):
+    passed: bool
+    failure_reasons: List[str] = Field(default_factory=list)
+
+
