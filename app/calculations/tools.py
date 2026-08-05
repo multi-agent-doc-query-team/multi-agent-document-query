@@ -1,9 +1,18 @@
 import math
-from typing import Dict, Any, Optional, List, Tuple, Union
+import logging
+from typing import Callable, Dict, Any, Optional, List, Tuple, Union
 import pandas as pd
 import numpy as np
 
 from app.contracts import CalculationPacket
+
+logger = logging.getLogger(__name__)
+
+
+def _source_row_id(index: Any) -> str:
+    """Preserve parser-generated row IDs instead of inventing new provenance."""
+    value = str(index)
+    return value if value.startswith("row_") else f"row_{value}"
 
 
 def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple[pd.DataFrame, List[str]]:
@@ -17,7 +26,7 @@ def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple
         raise ValueError("Filters must be a mapping of column names to conditions.")
 
     if df is None or df.empty or not filters:
-        source_rows = [f"row_{i}" for i in df.index] if df is not None else []
+        source_rows = [_source_row_id(i) for i in df.index] if df is not None else []
         return (df if df is not None else pd.DataFrame()), source_rows
 
     filtered_df = df.copy()
@@ -84,7 +93,7 @@ def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple
                 f"Filter value for column '{col}' is incompatible with its data type: {exc}"
             ) from exc
 
-    source_rows = [f"row_{i}" for i in filtered_df.index]
+    source_rows = [_source_row_id(i) for i in filtered_df.index]
     return filtered_df, source_rows
 
 
@@ -113,7 +122,7 @@ def _validated_numeric_series(series: pd.Series, column: str) -> pd.Series:
     converted = pd.to_numeric(series, errors="coerce")
     invalid_mask = series.notna() & converted.isna()
     if invalid_mask.any():
-        invalid_rows = [f"row_{index}" for index in series.index[invalid_mask]]
+        invalid_rows = [_source_row_id(index) for index in series.index[invalid_mask]]
         raise ValueError(
             f"Column '{column}' contains non-numeric values at {invalid_rows}; "
             "calculation was not executed."
@@ -174,7 +183,7 @@ def inspect_schema(df: pd.DataFrame, source_file: str, source_sheet: Optional[st
         operation="inspect_schema",
         inputs={"source_file": source_file, "source_sheet": source_sheet},
         result=result,
-        source_rows=[f"row_{i}" for i in df.index],
+        source_rows=[_source_row_id(i) for i in df.index],
         source_file=source_file,
         source_sheet=source_sheet,
         status="success"
@@ -545,7 +554,7 @@ def analyze_las_interval(
     mask = (depth_series >= min_d) & (depth_series <= max_d)
     interval_df = las_df[mask]
 
-    source_rows = [f"row_{idx}" for idx in interval_df.index]
+    source_rows = [_source_row_id(idx) for idx in interval_df.index]
 
     raw_vals = interval_df[curve]
     # Filter null markers
@@ -599,7 +608,7 @@ APPROVED_OPERATIONS = {
 }
 
 
-def execute_calculation(
+def _execute_dataframe_calculation(
     operation: str,
     df: Optional[pd.DataFrame] = None,
     kwargs: Optional[Dict[str, Any]] = None,
@@ -679,4 +688,149 @@ def execute_calculation(
             source_sheet=source_sheet,
             status="error",
             error_message=f"Execution error in '{operation}': {str(e)}"
+        )
+
+
+# Intern 4/5 supplies this loader at application composition time. It must return
+# a tabular_schema only after applying active-user/current-session authorization.
+AuthorizedTableLoader = Callable[[str, str, str, Optional[str], Optional[str]], Dict[str, Any]]
+_authorized_table_loader: Optional[AuthorizedTableLoader] = None
+
+
+def configure_authorized_table_loader(loader: AuthorizedTableLoader) -> None:
+    """Inject the authorization-aware table loader without coupling tools to storage."""
+    global _authorized_table_loader
+    if not callable(loader):
+        raise TypeError("Authorized table loader must be callable.")
+    _authorized_table_loader = loader
+
+
+def _error_packet(operation: str, inputs: Dict[str, Any], message: str) -> CalculationPacket:
+    return CalculationPacket(
+        operation=operation,
+        inputs=inputs,
+        filters=inputs.get("filters"),
+        result=None,
+        source_file="",
+        status="error",
+        error_message=message,
+    )
+
+
+def _required_argument(arguments: Dict[str, Any], name: str, *aliases: str) -> Any:
+    for key in (name, *aliases):
+        value = arguments.get(key)
+        if value is not None and value != "":
+            return value
+    raise ValueError(f"Missing required calculation argument '{name}'.")
+
+
+def _dataframe_from_schema(schema: Dict[str, Any]) -> pd.DataFrame:
+    rows = schema.get("rows")
+    columns = schema.get("columns")
+    if not isinstance(rows, list) or not isinstance(columns, list):
+        raise ValueError("Authorized table data is missing tabular_schema rows or columns.")
+    records: List[Dict[str, Any]] = []
+    row_ids: List[str] = []
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("row_id") or not isinstance(row.get("values"), dict):
+            raise ValueError("Authorized table contains a row without stable row_id/values metadata.")
+        row_ids.append(str(row["row_id"]))
+        records.append(row["values"])
+    return pd.DataFrame(records, index=row_ids)
+
+
+def _column_units(schema: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    return {
+        str(column.get("name")): column.get("units")
+        for column in schema.get("columns", [])
+        if isinstance(column, dict) and column.get("name") is not None
+    }
+
+
+def execute_calculation(
+    operation: str,
+    df: Optional[pd.DataFrame] = None,
+    kwargs: Optional[Dict[str, Any]] = None,
+    source_file: str = "",
+    source_sheet: Optional[str] = None,
+    *,
+    arguments: Optional[Dict[str, Any]] = None,
+    user_id: Optional[str] = None,
+    session_id: Optional[str] = None,
+    authorized_manifest: Optional[List[str]] = None,
+) -> CalculationPacket:
+    """Execute directly for tests or through Agent 3's authorized table boundary."""
+    if arguments is None:
+        return _execute_dataframe_calculation(operation, df, kwargs, source_file, source_sheet)
+
+    inputs = dict(arguments)
+    if operation not in APPROVED_OPERATIONS:
+        return _error_packet(operation, inputs, f"Operation '{operation}' is not approved.")
+    if not user_id or not session_id:
+        return _error_packet(operation, inputs, "Immutable user_id and session_id are required.")
+
+    try:
+        file_id = str(_required_argument(inputs, "file_id"))
+    except ValueError as exc:
+        return _error_packet(operation, inputs, str(exc))
+    if file_id not in set(authorized_manifest or []):
+        return _error_packet(operation, inputs, "Selected file is not in the authorized session manifest.")
+    if _authorized_table_loader is None:
+        return _error_packet(operation, inputs, "Authorized tabular-data loader is not configured.")
+
+    table_id = inputs.get("table_id")
+    requested_sheet = inputs.get("sheet_name")
+    try:
+        schema = _authorized_table_loader(user_id, session_id, file_id, table_id, requested_sheet)
+        frame = _dataframe_from_schema(schema)
+        units = _column_units(schema)
+
+        normalized = dict(inputs)
+        if operation == "group_and_sum":
+            normalized["group_column"] = _required_argument(inputs, "group_column", "group_by")
+            normalized["sum_column"] = _required_argument(inputs, "sum_column", "column")
+        elif operation == "calculate_percentage_change":
+            normalized["val1"] = _required_argument(inputs, "val1", "value_a")
+            normalized["val2"] = _required_argument(inputs, "val2", "value_b")
+        elif operation == "compare_columns":
+            normalized["col1"] = _required_argument(inputs, "col1", "group_by")
+            normalized["col2"] = _required_argument(inputs, "col2", "column")
+            unit1, unit2 = units.get(str(normalized["col1"])), units.get(str(normalized["col2"]))
+            if unit1 != unit2 and (unit1 or unit2):
+                raise ValueError(f"Cannot compare columns with incompatible units: {unit1!r} and {unit2!r}.")
+        elif operation == "analyze_las_interval":
+            normalized["curve"] = _required_argument(inputs, "curve", "column")
+            normalized["start_depth"] = _required_argument(inputs, "start_depth", "depth_start")
+            normalized["stop_depth"] = _required_argument(inputs, "stop_depth", "depth_end")
+        elif operation in {"sum_column", "average_column"}:
+            normalized["column"] = _required_argument(inputs, "column")
+
+        packet = _execute_dataframe_calculation(
+            operation,
+            frame,
+            normalized,
+            str(schema.get("file_name") or file_id),
+            schema.get("sheet_name"),
+        )
+        result_unit: Optional[str] = None
+        if operation in {"sum_column", "average_column"}:
+            result_unit = units.get(str(normalized["column"]))
+        elif operation == "group_and_sum":
+            result_unit = units.get(str(normalized["sum_column"]))
+        elif operation == "analyze_las_interval":
+            result_unit = units.get(str(normalized["curve"]))
+        elif operation == "calculate_percentage_change":
+            result_unit = "%"
+        elif operation == "compare_columns":
+            result_unit = units.get(str(normalized["col1"]))
+        return packet.model_copy(update={"units": result_unit})
+    except (TypeError, ValueError, KeyError) as exc:
+        return _error_packet(operation, inputs, str(exc))
+    except Exception:
+        logger.exception("Authorized calculation loader/execution failed for operation=%s", operation)
+        return _error_packet(
+            operation,
+            inputs,
+            "Authorized table data could not be loaded or calculated safely.",
         )

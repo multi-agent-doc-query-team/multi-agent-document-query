@@ -403,6 +403,18 @@ Implements 8 fixed, deterministic calculation tools for **Agent 3 (Tabular Analy
 8. `analyze_las_interval`: Computes curve metrics (min, max, mean, null count) within a depth interval.
 - **Safety**: Rejects arbitrary SQL/Python string execution attempts and returns schema-validated `CalculationPacket` objects. Contract immutability is tracked separately under Intern 3 task 7.
 
+##### Agent 3 calculation boundary
+
+`execute_calculation` supports two deliberate entry paths. Direct DataFrame execution remains available for isolated deterministic-tool tests. The application path accepts `operation`, `arguments`, immutable `user_id`/`session_id`, and `authorized_manifest`. It first requires the selected `file_id` to be present in that manifest, then calls an authorization-aware loader installed with `configure_authorized_table_loader`. Intern 4/5 owns that loader and its database authorization query; Intern 3 does not query ownership tables.
+
+The loader returns the versioned `tabular_schema` emitted by ingestion. The calculation facade reconstructs rows using their stable parser-generated `row_id` values, so `CalculationPacket.source_rows` remains traceable to file/sheet citations. The schema also supplies column units. Sum, average, grouped-sum and LAS results propagate their source unit; percentage change returns `%`; comparison across known incompatible units is rejected. Missing units are not guessed and implicit unit conversion is not performed.
+
+The canonical argument names are `column`, `filters`, `group_column`, `sum_column`, `val1`, `val2`, `col1`, `col2`, `curve`, `depth_curve`, `start_depth`, and `stop_depth`. Intern 6 currently emits a generic argument structure, so the Intern 3 boundary applies operation-specific compatibility mappings: `group_and_sum` maps `group_by` to `group_column` and `column` to `sum_column`; `compare_columns` maps `group_by` to `col1` and `column` to `col2`; `calculate_percentage_change` maps `value_a`/`value_b` to `val1`/`val2`; and `analyze_las_interval` maps `column` to `curve` and `depth_start`/`depth_end` to `start_depth`/`stop_depth`. Canonical names remain accepted. Missing required arguments produce an immutable error packet rather than defaulting numeric values to zero.
+
+Unexpected authorization-loader or repository failures are logged server-side and converted to a sanitized error packet; database/credential details are not returned to Agent 3. The generic compatibility contract is also advertised in each `tabular_schema` under `agent3_argument_contract`.
+
+CSV decoding is strict: undecodable bytes are never silently replaced. Comma, semicolon, tab and pipe delimiters are detected deterministically, and encoding/header decisions are exposed in `csv_dialect`. Every CSV, Excel and LAS `SourceUnit` exposes `metadata["tabular_schema"]`; LAS additionally exposes its depth column/unit, null marker and curve metadata.
+
 #### 3. Test Coverage (`tests/test_tabular_calculations.py`)
 
 - `I3-U01`: Row limits; deterministic table IDs; filename-independent identity; content-change identity; stable and unique row IDs; duplicate-row traceability; row-level `SourceUnit` exposure; explicit units without guessing.
@@ -410,6 +422,7 @@ Implements 8 fixed, deterministic calculation tools for **Agent 3 (Tabular Analy
 - `I3-U03`: LAS curve metadata, authoritative units, null values, depth intervals, stable rows, and depth citations.
 - `I3-U04`: Tool safety, column validation, divide-by-zero, rejection of unapproved operations.
 - `I3-INT01`: Agent 3 tool handoff returning a schema-valid `CalculationPacket` with operation, inputs, filters, result, source rows, file, and sheet.
+- `I3-INT01` also covers the authorized facade, manifest rejection, every Intern 6 generic argument mapping, sanitized loader failures, stable row provenance and result-unit propagation. `I3-U04` covers incompatible-unit rejection.
 
 
 ### Intern 4

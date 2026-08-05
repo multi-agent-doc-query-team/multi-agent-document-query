@@ -444,3 +444,153 @@ def test_i3_int01_calculation_packet_is_deeply_immutable():
     with pytest.raises(TypeError, match="immutable"):
         packet.inputs["group_column"] = "Forged"
 
+
+def test_i3_int01_agent3_authorized_facade_preserves_rows_and_units():
+    """Agent 3's public signature resolves authorized schema and preserves provenance."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    parsed = CSVParser().parse(
+        b"Department,Budget [USD]\nSales,100\nSales,250\nEngineering,400\n",
+        "budgets.csv",
+    )
+    schema = parsed.source_units[0].metadata["tabular_schema"]
+
+    def loader(user_id, session_id, file_id, table_id, sheet_name):
+        assert (user_id, session_id, file_id) == ("u1", "s1", "uf1")
+        return schema
+
+    configure_authorized_table_loader(loader)
+    packet = execute_calculation(
+        operation="group_and_sum",
+        arguments={
+            "file_id": "uf1",
+            "group_by": "Department",  # Agent 6 alias is normalized.
+            "column": "Budget [USD]",  # Agent 6 generic value-column field.
+        },
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    expected_row_ids = {row["row_id"] for row in schema["rows"]}
+    assert packet.status == "success"
+    assert packet.result["Sales"] == 350
+    assert packet.units == "USD"
+    assert set(packet.source_rows) == expected_row_ids
+    assert packet.source_file == "budgets.csv"
+
+
+def test_i3_int01_agent3_facade_rejects_manifest_and_missing_arguments():
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    schema = CSVParser().parse(b"Amount [USD]\n10\n", "amount.csv").source_units[0].metadata[
+        "tabular_schema"
+    ]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    unauthorized = execute_calculation(
+        "sum_column",
+        arguments={"file_id": "uf-other", "column": "Amount [USD]"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+    missing_column = execute_calculation(
+        "sum_column",
+        arguments={"file_id": "uf1"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert unauthorized.status == "error"
+    assert "authorized session manifest" in unauthorized.error_message
+    assert missing_column.status == "error"
+    assert "Missing required calculation argument 'column'" in missing_column.error_message
+
+
+def test_i3_u04_agent3_facade_rejects_incompatible_column_units():
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    schema = CSVParser().parse(
+        b"Length [m],Cost [USD]\n10,20\n",
+        "mixed.csv",
+    ).source_units[0].metadata["tabular_schema"]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    packet = execute_calculation(
+        "compare_columns",
+        arguments={"file_id": "uf1", "col1": "Length [m]", "col2": "Cost [USD]"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert packet.status == "error"
+    assert "incompatible units" in packet.error_message
+
+
+def test_i3_int01_intern6_generic_compare_and_las_argument_aliases():
+    """Intern 6's generic fields map deterministically to controlled tool fields."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    compare_schema = CSVParser().parse(
+        b"Actual [USD],Forecast [USD]\n100,110\n200,190\n",
+        "comparison.csv",
+    ).source_units[0].metadata["tabular_schema"]
+    configure_authorized_table_loader(lambda *_: compare_schema)
+    comparison = execute_calculation(
+        "compare_columns",
+        arguments={"file_id": "uf1", "group_by": "Actual [USD]", "column": "Forecast [USD]"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    las_schema = {
+        "file_name": "well.las",
+        "sheet_name": None,
+        "columns": [
+            {"name": "DEPT", "units": "FT"},
+            {"name": "GR", "units": "API"},
+        ],
+        "rows": [
+            {"row_id": "row_depth_100", "values": {"DEPT": 100.0, "GR": 50.0}},
+            {"row_id": "row_depth_101", "values": {"DEPT": 101.0, "GR": 60.0}},
+        ],
+    }
+    configure_authorized_table_loader(lambda *_: las_schema)
+    interval = execute_calculation(
+        "analyze_las_interval",
+        arguments={"file_id": "uf2", "column": "GR", "depth_start": 100, "depth_end": 101},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf2"],
+    )
+
+    assert comparison.status == "success"
+    assert comparison.units == "USD"
+    assert interval.status == "success"
+    assert interval.units == "API"
+    assert set(interval.source_rows) == {"row_depth_100", "row_depth_101"}
+
+
+def test_i3_int01_authorized_loader_failure_is_sanitized():
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    def failing_loader(*_):
+        raise RuntimeError("database password or internal connection detail")
+
+    configure_authorized_table_loader(failing_loader)
+    packet = execute_calculation(
+        "sum_column",
+        arguments={"file_id": "uf1", "column": "Amount"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert packet.status == "error"
+    assert "could not be loaded" in packet.error_message
+    assert "password" not in packet.error_message
+

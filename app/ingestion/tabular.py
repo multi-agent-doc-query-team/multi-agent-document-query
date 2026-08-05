@@ -151,7 +151,7 @@ def _source_unit_row_metadata(rows: List[TabularRowSchema]) -> List[Dict[str, An
 
 def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
     """Return the stable, JSON-safe boundary consumed by storage/calculations."""
-    return {
+    schema = {
         "schema_version": "tabular-v1",
         "table_id": table_meta["table_id"],
         "file_name": table_meta["file_name"],
@@ -161,7 +161,20 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
         "columns": table_meta["columns"],
         "rows": table_meta["rows"],
         "formula_policy": table_meta.get("formula_policy", "not_applicable"),
+        "agent3_argument_contract": {
+            "file_id": "authorized user_file_id",
+            "column": "primary/value/curve column",
+            "group_by": "grouping or first comparison column",
+            "value_a": "percentage-change starting value",
+            "value_b": "percentage-change ending value",
+            "depth_start": "LAS interval start",
+            "depth_end": "LAS interval end",
+        },
     }
+    for key in ("csv_dialect", "depth_column", "depth_unit", "null_value", "curve_metadata"):
+        if key in table_meta:
+            schema[key] = table_meta[key]
+    return schema
 
 
 def _decode_text_strict(file_bytes: bytes, filename: str) -> tuple[str, str, List[str]]:
@@ -208,6 +221,13 @@ def _detect_csv_dialect(text: str, filename: str) -> tuple[str, bool]:
         dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
         has_header = csv.Sniffer().has_header(sample)
     except csv.Error as exc:
+        # A valid one-column CSV has no delimiter to sniff. Treat it as a
+        # comma dialect while still applying header detection.
+        if not any(delimiter in sample for delimiter in (",", ";", "\t", "|")):
+            try:
+                return ",", csv.Sniffer().has_header(sample)
+            except csv.Error:
+                return ",", True
         raise ParserError(
             f"Could not detect a supported CSV delimiter in {filename}; "
             "supported delimiters are comma, semicolon, tab and pipe."
@@ -624,6 +644,14 @@ class LASParser:
             columns=col_schemas,
             rows=rows,
         ).model_dump()
+        table_meta.update(
+            {
+                "depth_column": index_name,
+                "depth_unit": depth_unit,
+                "null_value": las.well.NULL.value if hasattr(las.well, "NULL") else -999.25,
+                "curve_metadata": [column.model_dump(mode="json") for column in col_schemas],
+            }
+        )
 
         unit.metadata["tabular_schema"] = _shared_tabular_schema(table_meta)
 
