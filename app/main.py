@@ -342,24 +342,24 @@ with tab1:
                                 st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: {ve}"))
                                 continue
 
-                        # Store in DB
-                        try:
-                            notice = asyncio.run(
-                                _add_file_to_session(
-                                    st.session_state.user_id,
-                                    st.session_state.session_id,
-                                    filename,
-                                    file_bytes,
-                                    file_count + success_count,
+                            # Store in DB
+                            try:
+                                notice = asyncio.run(
+                                    _add_file_to_session(
+                                        st.session_state.user_id,
+                                        st.session_state.session_id,
+                                        filename,
+                                        file_bytes,
+                                        file_count + success_count,
+                                    )
                                 )
-                            )
-                            if notice:
-                                st.info(notice)
-                            else:
-                                st.success(f"✅ `{filename}` uploaded successfully.")
-                            success_count += 1
-                        except Exception as e:
-                            st.error(f"❌ `{filename}`: Upload failed — {e}")
+                                if notice:
+                                    st.session_state.setdefault("upload_notices", []).append(("info", notice))
+                                else:
+                                    st.session_state.setdefault("upload_notices", []).append(("success", f"✅ `{filename}` uploaded successfully."))
+                                    success_count += 1
+                            except Exception as e:
+                                st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: Upload failed — {e}"))
 
                         progress.progress(1.0, text="Done!")
                         st.session_state.manifest_file_count = file_count + success_count

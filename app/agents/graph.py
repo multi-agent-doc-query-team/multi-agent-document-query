@@ -295,6 +295,7 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
+            evidence_id_allowlist=state["evidence_id_allowlist"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – keeps graph runnable until Intern 7 delivers
