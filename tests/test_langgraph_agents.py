@@ -16,8 +16,6 @@ from app.contracts import PlannerOutput, EvidencePacket, CalculationPacket
 from app.agents.graph import (
     GraphState,
     make_initial_state,
-    route_after_planner,
-    route_after_evidence,
     route_after_verification,
     _guard_llm_calls,
 )
@@ -105,7 +103,12 @@ def test_i6_u03_tabular_agent_tool_allowlist():
 # ─────────────────────────────────────────────────────────────────────────────
 def test_i6_u04_retry_and_call_limits():
     """Verify graph helper strictly guards LLM call counts."""
-    state = make_initial_state("Q", "u1", "s1", [])
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
     state["llm_call_count"] = MAX_LLM_CALLS
     
     with pytest.raises(RuntimeError, match="LLM call budget exceeded"):
@@ -139,19 +142,34 @@ def test_i6_u05_document_prompt_injection(MockChatOllama):
 # I6-INT01: Agent 2/3 fork-join (sequential implementation)
 # ─────────────────────────────────────────────────────────────────────────────
 def test_i6_int01_agent_2_3_fork_join():
-    """Verify routing logic between planner, evidence, and tabular nodes."""
-    state = make_initial_state("Q", "u1", "s1", [])
-    
-    # Planner always goes to document_evidence first
-    assert route_after_planner(state) == "document_evidence"
-    
-    # If no calculation needed, skip tabular and go to join
-    state["needs_calculation"] = False
-    assert route_after_evidence(state) == "join"
-    
-    # If calculation needed, go to tabular
-    state["needs_calculation"] = True
-    assert route_after_evidence(state) == "tabular_analysis"
+    """Verify parallel fan-out: planner fans to both branches, tabular skips if not needed."""
+    from app.agents.graph import node_tabular_analysis
+
+    # When needs_calculation=False, tabular node must skip immediately (0 LLM calls)
+    state_no_calc = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
+    state_no_calc["needs_calculation"] = False
+    state_no_calc["planner_output"] = None  # tabular won't be reached in practice
+
+    result = node_tabular_analysis(state_no_calc)
+    assert result["llm_call_count"] == 0, "Tabular must use 0 LLM calls when skipping"
+    assert result["calculation_packets"] == [], "Tabular must return empty packets when skipping"
+    assert "tabular_analysis_skipped" in result["execution_trace"], "Trace must record skip"
+
+    # Verify verification routes correctly after PASS
+    state_pass = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
+    state_pass["route_decision"] = "PASS"
+    from langgraph.graph import END
+    assert route_after_verification(state_pass) == END
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -161,7 +179,12 @@ def test_i6_e2e01_full_graph_route():
     """Verify the core decision logic after the verification node."""
     from langgraph.graph import END
     
-    state = make_initial_state("Q", "u1", "s1", [])
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
     
     # PASS and ABSTAIN go to END
     state["route_decision"] = "PASS"

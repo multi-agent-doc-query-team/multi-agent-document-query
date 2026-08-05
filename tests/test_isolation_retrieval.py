@@ -629,3 +629,48 @@ async def test_empty_hits_return_no_citations():
 
     assert citations == ()
     assert repository.calls == []
+
+
+@pytest.mark.parametrize(
+    "locator_text",
+    [
+        "Section: Financial Summary",
+        "Table 1 in Section: Sales Breakdown",
+        "Element: /report[1]/section[1]/metric[3]",
+    ],
+)
+@pytest.mark.asyncio
+async def test_citation_resolver_preserves_parser_locator_formats(
+    locator_text,
+):
+    user_file_id = uuid4()
+    context = make_context(user_file_id)
+
+    locator = {
+        "citation": locator_text,
+        "metadata": {},
+    }
+
+    hit = make_hit(
+        context,
+        score=0.80,
+    ).model_copy(
+        update={
+            "citation_locator": locator,
+        }
+    )
+
+    repository = FakeCitationRepository(
+        [hit.evidence_id]
+    )
+
+    resolver = CitationResolver(repository)
+
+    citations = await resolver.resolve(
+        context=context,
+        hits=(hit,),
+    )
+
+    assert len(citations) == 1
+    assert citations[0].locator == locator
+    assert citations[0].locator["citation"] == locator_text
