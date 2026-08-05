@@ -116,5 +116,10 @@ class ParserRegistry:
 # Initialize the global registry instance
 registry = ParserRegistry()
 
-# Note: The actual adapters from Intern 1, 2, and 3 will be imported and 
-# registered here once they are implemented.
+# Automatically register Intern 2 document adapters
+from app.ingestion.documents import PDFParser, PPTXParser, DOCXParser
+
+registry.register_adapter("application/pdf", PDFParser())
+registry.register_adapter("application/vnd.openxmlformats-officedocument.presentationml.presentation", PPTXParser())
+registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
+registry.register_adapter("application/vnd.openxmlformats-officedocument.wordprocessingml.document", DOCXParser())

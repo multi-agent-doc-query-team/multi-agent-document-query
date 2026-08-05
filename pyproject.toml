@@ -57,7 +57,8 @@ markers = [
     "e2e: Tests the complete upload-to-answer workflow",
     "slow: Tests that take longer because they use Ollama or PostgreSQL",
     "security: Tests user isolation, authorization, citations, and prompt injection",
-    "deduplication: Tests file, document, source-unit, chunk, and embedding reuse"
+    "deduplication: Tests file, document, source-unit, chunk, and embedding reuse",
+    "asyncio: Mark test as an async test"
 ]
 
 
