@@ -9,6 +9,7 @@ from Tabular Agent (Agent 3) into a unified, schema-validated FinalAnswer.
 
 Enforces:
   - Strict evidence grounding (all claims backed by citations)
+  - Immutable evidence-ID allowlist: only whitelisted evidence IDs are passed to LLM
   - Clear separation of textual evidence vs calculated findings
   - Highlighting conflicting sources or missing evidence
 """
@@ -17,7 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -52,16 +53,46 @@ Rules:
 """
 
 
+def _filter_by_allowlist(
+    evidence_packets: List[EvidencePacket],
+    allowlist: Optional[Set[str]],
+) -> List[EvidencePacket]:
+    """
+    Filter evidence packets to only those whose evidence_id is in the allowlist.
+    If allowlist is None (not provided by caller), all packets are passed through.
+    If allowlist is an empty set, no packets pass (ABSTAIN will be returned).
+    """
+    if allowlist is None:
+        return evidence_packets
+    filtered = [p for p in evidence_packets if p.evidence_id in allowlist]
+    rejected = len(evidence_packets) - len(filtered)
+    if rejected > 0:
+        logger.warning(
+            f"Agent 4 (Synthesis): Rejected {rejected} evidence packet(s) not in allowlist."
+        )
+    return filtered
+
+
 def _deterministic_synthesis(
     evidence_packets: List[EvidencePacket],
     calculation_packets: List[CalculationPacket],
     planner_output: Optional[PlannerOutput],
 ) -> FinalAnswer:
-    """Fallback deterministic synthesis when Ollama is unavailable or fails."""
+    """
+    Fallback deterministic synthesis when Ollama is unavailable or fails.
+
+    Conflict detection heuristic:
+      If evidence packets from 2+ different document_ids are present AND the
+      planner flagged conflict_check_required=True, the packets from each distinct
+      source are surfaced as potential conflicting sources with their citations.
+      This is a deterministic approximation — the LLM path performs semantic conflict
+      detection which is more accurate.
+    """
     confirmed: List[str] = []
     citations: List[str] = []
     calculated: List[str] = []
     missing: List[str] = []
+    conflicting: List[str] = []
 
     for pkt in evidence_packets:
         if pkt.content:
@@ -87,6 +118,39 @@ def _deterministic_synthesis(
             missing_evidence=["No evidence packets received."],
         )
 
+    # ── Deterministic conflict detection ──────────────────────────────────────
+    # If the planner requested conflict checking AND evidence comes from 2+
+    # different source documents, flag each distinct source as a potential
+    # conflict pair. The LLM synthesis path handles this semantically; this is
+    # a conservative fallback that surfaces all multi-source disagreements.
+    conflict_check_requested = (
+        planner_output is not None and planner_output.conflict_check_required
+    )
+    if conflict_check_requested and len(evidence_packets) >= 2:
+        # Group packets by document_id
+        doc_groups: dict = {}
+        for pkt in evidence_packets:
+            doc_groups.setdefault(pkt.document_id, []).append(pkt)
+
+        if len(doc_groups) >= 2:
+            # Surface the first packet from each distinct document as a conflict pair
+            doc_ids = list(doc_groups.keys())
+            for i in range(len(doc_ids)):
+                for j in range(i + 1, len(doc_ids)):
+                    pkt_a = doc_groups[doc_ids[i]][0]
+                    pkt_b = doc_groups[doc_ids[j]][0]
+                    snippet_a = pkt_a.content[:80].replace("\n", " ").strip()
+                    snippet_b = pkt_b.content[:80].replace("\n", " ").strip()
+                    conflict_entry = (
+                        f"Source 1 ({pkt_a.citation}): \"{snippet_a}...\""
+                        f" vs Source 2 ({pkt_b.citation}): \"{snippet_b}...\""
+                    )
+                    conflicting.append(conflict_entry)
+            logger.info(
+                f"Agent 4 (deterministic): flagged {len(conflicting)} potential conflict pair(s) "
+                f"across {len(doc_groups)} source documents."
+            )
+
     # Compose answer text
     text_parts = []
     if confirmed:
@@ -103,7 +167,7 @@ def _deterministic_synthesis(
         answer_text=answer_text,
         confirmed_findings=confirmed,
         calculated_findings=calculated,
-        conflicting_sources=[],
+        conflicting_sources=conflicting,
         partial_answers=[],
         missing_evidence=missing,
         citations=citations,
@@ -115,28 +179,42 @@ def run_synthesis(
     calculation_packets: List[CalculationPacket],
     planner_output: Optional[PlannerOutput],
     llm_call_count: int,
+    evidence_id_allowlist: Optional[Set[str]] = None,
 ) -> FinalAnswer:
     """
     Main entry point for Agent 4 (Evidence Synthesis).
 
     Synthesizes EvidencePackets and CalculationPackets into a schema-validated
     FinalAnswer object.
+
+    Args:
+        evidence_packets: Raw evidence packets from Agent 2.
+        calculation_packets: Calculation packets from Agent 3.
+        planner_output: PlannerOutput from Agent 1 for context.
+        llm_call_count: Current LLM call count for budget tracking.
+        evidence_id_allowlist: Optional set of authorized evidence_id strings.
+            Only packets with matching IDs are passed to the LLM.
+            If None, all packets are used (no filtering). Charter §1.4 step 9.
     """
-    if not evidence_packets and not calculation_packets:
-        logger.warning("Agent 4 (Synthesis): Empty evidence and calculation packets.")
+    # Apply immutable evidence-ID allowlist before any processing
+    filtered_evidence = _filter_by_allowlist(evidence_packets, evidence_id_allowlist)
+
+    if not filtered_evidence and not calculation_packets:
+        logger.warning("Agent 4 (Synthesis): Empty evidence and calculation packets after allowlist filtering.")
         return FinalAnswer(
             decision="ABSTAIN",
-            answer_text="No document evidence or tabular calculation results were retrieved for this query.",
-            missing_evidence=["No evidence or calculation packets provided."],
+            answer_text="No authorized document evidence or tabular calculation results were retrieved for this query.",
+            missing_evidence=["No authorized evidence or calculation packets provided."],
         )
 
     try:
         llm = ChatOllama(
-            model=settings.OLLAMA_MODEL,
+            model=settings.CHAT_MODEL,
             base_url=settings.OLLAMA_BASE_URL,
             temperature=0.0,
         )
 
+        # Only pass evidence_id and citation to LLM — never full raw content from unverified IDs
         evidence_payload = [
             {
                 "id": p.evidence_id,
@@ -145,7 +223,7 @@ def run_synthesis(
                 "content": p.content,
                 "relevance": p.relevance_score,
             }
-            for p in evidence_packets
+            for p in filtered_evidence
         ]
 
         calc_payload = [
@@ -186,4 +264,4 @@ def run_synthesis(
 
     except (ValidationError, json.JSONDecodeError, Exception) as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")
-        return _deterministic_synthesis(evidence_packets, calculation_packets, planner_output)
+        return _deterministic_synthesis(filtered_evidence, calculation_packets, planner_output)

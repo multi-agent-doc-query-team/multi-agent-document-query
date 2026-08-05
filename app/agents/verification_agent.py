@@ -10,6 +10,11 @@ evidence packets, calculation packets, and deterministic validation errors.
 Returns a routing decision tuple:
   (decision, retrieval_gap)
   where decision is one of: "PASS" | "REVISE" | "RETRIEVE_MORE" | "ABSTAIN"
+
+Charter enforcement:
+  §1.4 step 11 — Agent 5 CANNOT return PASS if the deterministic gate (Intern 8)
+  raised validation errors. This is enforced both in the LLM path (post-LLM
+  override) and in the deterministic fallback path.
 """
 
 from __future__ import annotations
@@ -42,6 +47,7 @@ Rules:
 - If the answer text contains minor formatting issues or needs re-synthesis, output "REVISE".
 - If key evidence is missing to answer the user query, output "RETRIEVE_MORE" and specify retrieval_gap.
 - If the query cannot be answered or evidence is completely absent, output "ABSTAIN".
+- IMPORTANT: If validation_errors are present in the input, you must NOT output "PASS". Output "REVISE" instead.
 """
 
 
@@ -63,8 +69,8 @@ def _deterministic_verification(
     if final_answer.decision == "ABSTAIN":
         return "ABSTAIN", None
 
+    # Charter §1.4 step 11: CANNOT pass if deterministic gate raised errors
     if errors:
-        # If severe validation errors exist
         return "REVISE", f"Validation errors found: {'; '.join(errors)}"
 
     if not evidence_packets and not calculation_packets:
@@ -89,6 +95,11 @@ def run_verification(
 
     Evaluates the FinalAnswer and returns a decision tuple:
     (decision, retrieval_gap)
+
+    Charter §1.4 step 11 enforcement:
+      If the deterministic validation gate (Intern 8) raised any errors,
+      this function will NEVER return PASS — even if the LLM suggests it.
+      The post-LLM hard-block overrides the LLM decision in that case.
     """
     if not final_answer:
         logger.warning("Agent 5 (Verification): final_answer is None.")
@@ -99,7 +110,7 @@ def run_verification(
 
     try:
         llm = ChatOllama(
-            model=settings.OLLAMA_MODEL,
+            model=settings.CHAT_MODEL,
             base_url=settings.OLLAMA_BASE_URL,
             temperature=0.0,
         )
@@ -131,7 +142,21 @@ def run_verification(
             raw_text = "\n".join(lines).strip()
 
         parsed = VerificationResult.model_validate_json(raw_text)
-        return parsed.decision, parsed.retrieval_gap
+        decision = parsed.decision
+        retrieval_gap = parsed.retrieval_gap
+
+        # ── Hard-block: Charter §1.4 step 11 ─────────────────────────────────
+        # Even if LLM returns PASS, override to REVISE if validation errors exist.
+        # The LLM is advisory; the deterministic gate is authoritative.
+        if decision == "PASS" and errors:
+            logger.warning(
+                "Agent 5: LLM returned PASS despite validation errors — "
+                "overriding to REVISE (charter §1.4 step 11)."
+            )
+            decision = "REVISE"
+            retrieval_gap = f"Deterministic gate errors: {'; '.join(errors)}"
+
+        return decision, retrieval_gap
 
     except Exception as err:
         logger.warning(f"Agent 5 LLM verification failed: {err}. Falling back to deterministic verification.")
