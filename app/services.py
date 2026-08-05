@@ -109,6 +109,26 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
         parsed_document=parsed_doc,
     )
     
+    # 4. Process the exact embedding rows claimed by the indexing result
+    from app.storage.embeddings import embed_claimed_chunk_ids
+    from app.storage.database import database_transaction
+    try:
+        embed_claimed_chunk_ids(
+            embedding_model_id=indexing_result.embedding_model_id,
+            canonical_chunk_ids=indexing_result.claimed_embedding_chunk_ids,
+        )
+    except Exception as e:
+        with database_transaction() as connection:
+            connection.execute(
+                """
+                UPDATE user_files
+                SET status = 'failed', error_code = %s
+                WHERE user_file_id = %s
+                """,
+                (str(e), indexing_result.user_file_id),
+            )
+        raise e
+    
     return {
         "status": "success",
         "message": f"{request.filename} parsed and indexed successfully.",

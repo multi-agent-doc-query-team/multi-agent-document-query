@@ -16,19 +16,24 @@ Interns 7 and 8. They are imported from their respective modules
 and wrapped here. Until those modules are ready, safe no-op stubs
 keep the graph importable and testable.
 
-Routing summary
----------------
-verification → PASS      → END
-             → ABSTAIN   → END
-             → REVISE    → synthesis  (if synthesis_revision_count < 1, else ABSTAIN)
-             → RETRIEVE_MORE → document_evidence or tabular_analysis
-                              (if reformulation_count < 2, else partial-answer/ABSTAIN)
-             → planner restart (if planner_restart_count < 1, else ABSTAIN)
+Graph architecture (charter §2.7)
+----------------------------------
+planner ──┬──→ document_evidence ──┐
+          └──→ tabular_analysis  ──┤ (parallel branches join here)
+                                   ↓
+                                  join → synthesis → validation → verification
+                                                                       │
+                             ┌── PASS/ABSTAIN → END                   │
+                             ├── REVISE       → synthesis (≤1 time)   │
+                             └── RETRIEVE_MORE→ document_evidence or  ┘
+                                                tabular_analysis (≤2 reformulations)
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional, TypedDict
+import operator
+
+from typing import Annotated, Any, Dict, List, Literal, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
 
@@ -55,6 +60,9 @@ __all__ = [
     "MAX_PLANNER_RESTARTS",
 ]
 
+import logging
+
+logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Graph State
@@ -78,7 +86,9 @@ class GraphState(TypedDict):
     final_answer: Optional[FinalAnswer]
 
     # ── Counter fields (enforce hard limits) ─────────────────────────────────
-    llm_call_count: int
+    # Annotated[int, operator.add] means LangGraph will SUM the deltas returned
+    # by parallel branches rather than overwriting with the last writer's value.
+    llm_call_count: Annotated[int, operator.add]
     reformulation_count: int            # retrieval reformulations (≤ 2)
     calculation_correction_count: int   # calc-tool corrections   (≤ 1)
     synthesis_revision_count: int       # synthesis revisions      (≤ 1)
@@ -89,7 +99,10 @@ class GraphState(TypedDict):
     retrieval_gap: Optional[str]        # precise gap for RETRIEVE_MORE
     needs_calculation: bool             # planner signals tabular branch required
     errors: List[str]                   # non-fatal warnings / error messages
-    execution_trace: List[str]          # compact ordered log of node visits
+    # Annotated[List[str], operator.add] means LangGraph will CONCATENATE the
+    # trace entries returned by parallel branches (each node returns just its
+    # own entry, not the full accumulated list).
+    execution_trace: Annotated[List[str], operator.add]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +142,7 @@ def make_initial_state(
         needs_calculation=False,
         errors=[],
         execution_trace=[],
+        evidence_id_allowlist=None,
     )
 
 
@@ -136,8 +150,12 @@ def make_initial_state(
 # Node helpers
 # ─────────────────────────────────────────────────────────────────────────────
 def _trace(state: GraphState, node_name: str) -> List[str]:
-    """Appends node_name to the execution trace and returns the new list."""
-    return state["execution_trace"] + [node_name]
+    """Returns a one-element list with node_name.
+    LangGraph concatenates this with the existing trace via the
+    operator.add reducer defined on execution_trace.
+    Each node must return only its OWN entry — never the full trace.
+    """
+    return [node_name]
 
 
 def _guard_llm_calls(state: GraphState, increment: int = 1) -> int:
@@ -180,7 +198,7 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
     return {
         "planner_output": planner_output,
         "needs_calculation": bool(planner_output.calculation_requirements),
-        "llm_call_count": new_call_count,
+        "llm_call_count": 1,  # delta: planner always makes exactly 1 LLM call
         "execution_trace": _trace(state, "planner"),
     }
 
@@ -208,14 +226,11 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
         llm_call_count=new_call_count,
     )
 
-    # new_call_count already counts the initial doc-agent call (+1);
-    # add any extra calls consumed by reformulations inside the agent.
-    final_call_count = new_call_count + extra_llm_calls
-
     return {
         "evidence_packets": state["evidence_packets"] + packets,
         "reformulation_count": new_reformulation_count,
-        "llm_call_count": final_call_count,
+        # delta: 1 (initial retrieval call) + extra_llm_calls (each reformulation)
+        "llm_call_count": 1 + extra_llm_calls,
         "execution_trace": _trace(state, "document_evidence"),
     }
 
@@ -228,13 +243,25 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
     Calls Agent 3 (Tabular Analysis) which selects and calls only the
     approved deterministic tools from Intern 3 (app/calculations/tools.py).
     No arbitrary SQL/Python is ever executed here.
+
+    In the parallel graph this node is ALWAYS entered from the planner.
+    If needs_calculation is False, it skips immediately with 0 LLM calls.
     """
     from app.agents.tabular_agent import run_tabular_agent  # late import
 
-    # Guard BEFORE calling: tabular agent makes 1 LLM call (tool selection)
-    # and potentially 1 more (correction). We guard the first here; the
-    # total is reconciled after the call returns.
-    new_call_count = _guard_llm_calls(state, increment=1)
+    # In the parallel graph, this node is always entered from the planner.
+    # If no calculations are required, skip immediately — no LLM calls consumed.
+    if not state["needs_calculation"]:
+        logger.info("Tabular analysis: no calculation required by planner; skipping.")
+        return {
+            "calculation_packets": [],
+            "calculation_correction_count": state["calculation_correction_count"],
+            "llm_call_count": 0,  # delta: 0 LLM calls
+            "execution_trace": _trace(state, "tabular_analysis_skipped"),
+        }
+
+    # Guard for worst case: 1 tool-selection call + 1 correction call = 2.
+    _guard_llm_calls(state, increment=2)
 
     packets, new_correction_count, extra_llm_calls = run_tabular_agent(
         planner_output=state["planner_output"],
@@ -244,16 +271,14 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
         calculation_correction_count=state["calculation_correction_count"],
     )
 
-    # extra_llm_calls is 1 (tool selection) or 2 (tool selection + correction).
-    # We already accounted for 1 above; add any correction call now.
-    final_call_count = new_call_count + max(0, extra_llm_calls - 1)
-
     return {
         "calculation_packets": state["calculation_packets"] + packets,
         "calculation_correction_count": new_correction_count,
-        "llm_call_count": final_call_count,
+        # delta: actual LLM calls consumed (1 = tool selection only, 2 = + correction)
+        "llm_call_count": extra_llm_calls,
         "execution_trace": _trace(state, "tabular_analysis"),
     }
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -295,6 +320,7 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
+            evidence_id_allowlist=state["evidence_id_allowlist"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – keeps graph runnable until Intern 7 delivers
@@ -311,7 +337,7 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
 
     return {
         "final_answer": final_answer,
-        "llm_call_count": new_call_count,
+        "llm_call_count": 1,  # delta: synthesis always makes exactly 1 LLM call
         "synthesis_revision_count": new_revision_count,
         "execution_trace": _trace(state, "synthesis"),
     }
@@ -373,31 +399,9 @@ def node_verification(state: GraphState) -> Dict[str, Any]:
     return {
         "route_decision": decision,
         "retrieval_gap": retrieval_gap,
-        "llm_call_count": new_call_count,
+        "llm_call_count": 1,  # delta: verification always makes exactly 1 LLM call
         "execution_trace": _trace(state, "verification"),
     }
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Routing functions
-# ─────────────────────────────────────────────────────────────────────────────
-def route_after_planner(state: GraphState) -> Literal["document_evidence", "tabular_analysis"]:
-    """
-    After the planner runs, always start with document_evidence.
-    Tabular analysis is then chained from there via route_after_evidence.
-    (Sequential execution – both branches are logically independent.)
-    """
-    return "document_evidence"
-
-
-def route_after_evidence(state: GraphState) -> Literal["tabular_analysis", "join"]:
-    """
-    After document_evidence, run tabular_analysis only if the planner
-    flagged calculation requirements; otherwise go straight to join.
-    """
-    if state["needs_calculation"]:
-        return "tabular_analysis"
-    return "join"
 
 
 def route_after_verification(
@@ -442,7 +446,20 @@ def route_after_verification(
 def build_graph():
     """
     Builds and compiles the LangGraph StateGraph.
-    Returns the compiled graph ready to be invoked.
+
+    Architecture (charter §2.7):
+      planner ──┬──→ document_evidence ──┐
+                └──→ tabular_analysis  ──┤  (true parallel branches)
+                                         ↓
+                                        join → synthesis → validation → verification
+
+    document_evidence and tabular_analysis run in parallel because:
+      - They operate on completely different data (text vs. tabular).
+      - They share zero resources at runtime.
+      - Ollama queues concurrent requests internally; no GPU contention.
+
+    llm_call_count and execution_trace use operator.add reducers so LangGraph
+    correctly accumulates deltas from parallel branches instead of last-write-wins.
     """
     builder = StateGraph(GraphState)
 
@@ -458,29 +475,26 @@ def build_graph():
     # Entry point
     builder.set_entry_point("planner")
 
-    # Planner → document_evidence (always first branch)
-    builder.add_conditional_edges(
-        "planner",
-        route_after_planner,
-        {"document_evidence": "document_evidence", "tabular_analysis": "tabular_analysis"},
-    )
+    # ── Parallel fan-out from planner ────────────────────────────────────────
+    # Both branches start immediately after planner completes.
+    # tabular_analysis checks needs_calculation internally and skips if False.
+    builder.add_edge("planner", "document_evidence")
+    builder.add_edge("planner", "tabular_analysis")
 
-    # Document evidence → tabular or join
-    builder.add_conditional_edges(
-        "document_evidence",
-        route_after_evidence,
-        {"tabular_analysis": "tabular_analysis", "join": "join"},
-    )
-
-    # Tabular analysis always feeds join
+    # ── Both parallel branches converge at join ───────────────────────────────
+    # LangGraph waits for BOTH to finish before executing join.
+    builder.add_edge("document_evidence", "join")
     builder.add_edge("tabular_analysis", "join")
 
-    # Linear pipeline after join
+    # ── Linear pipeline after join ────────────────────────────────────────────
     builder.add_edge("join", "synthesis")
     builder.add_edge("synthesis", "validation")
     builder.add_edge("validation", "verification")
 
-    # Verification router (PASS/ABSTAIN → END, REVISE → synthesis, RETRIEVE_MORE → evidence/tabular)
+    # ── Verification router ───────────────────────────────────────────────────
+    # PASS/ABSTAIN → END
+    # REVISE       → synthesis (up to MAX_SYNTHESIS_REVISIONS times)
+    # RETRIEVE_MORE→ targeted single branch (not full parallel re-run)
     builder.add_conditional_edges(
         "verification",
         route_after_verification,
