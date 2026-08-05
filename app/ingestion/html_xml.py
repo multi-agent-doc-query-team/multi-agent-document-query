@@ -8,12 +8,25 @@ from defusedxml import ElementTree as DefusedET
 from app.contracts import ParsedDocument, SourceUnit
 from app.ingestion.registry import registry
 
+# ---------------------------------------------------------------------------
+# Shared utilities
+# ---------------------------------------------------------------------------
 
 def _normalize_whitespace(text: str) -> str:
     """Collapses repeated whitespace/newlines into single spaces and trims."""
     if not text:
         return ""
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _generate_deterministic_id(prefix: str, content: str) -> str:
+    """
+    Generates a stable, SHA-256-based ID from a prefix and content string.
+    Identical inputs always produce identical IDs across runs and processes.
+    Extracted here so both HTMLParser and XMLParser share the same implementation.
+    """
+    content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
+    return f"{prefix}_{content_hash[:16]}"
 
 
 class HTMLParser:
@@ -25,11 +38,6 @@ class HTMLParser:
 
     def __init__(self):
         self.parser_version = "beautifulsoup4-lxml-1.0"
-
-    def _generate_deterministic_id(self, prefix: str, content: str) -> str:
-        """Generates a stable ID based on content hash."""
-        content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
-        return f"{prefix}_{content_hash[:16]}"
 
     def _extract_table(self, table_tag: Tag, table_idx: int, section_title: str) -> Dict[str, Any]:
         """
@@ -87,7 +95,7 @@ class HTMLParser:
 
         if not file_bytes or not file_bytes.strip():
             warnings.append(f"{filename} is empty or contains no content.")
-            doc_id = self._generate_deterministic_id("doc_html", filename)
+            doc_id = _generate_deterministic_id("doc_html", filename)
             return ParsedDocument(
                 document_id=doc_id,
                 detected_type="text/html",
@@ -122,7 +130,7 @@ class HTMLParser:
                 nonlocal current_section_content
                 content_str = "\n".join([c for c in current_section_content if c]).strip()
                 if content_str:
-                    unit_id = self._generate_deterministic_id(
+                    unit_id = _generate_deterministic_id(
                         "unit_html_sec", f"{current_section_title}_{content_str}"
                     )
                     citation = f"Section: {current_section_title}"
@@ -215,9 +223,15 @@ class HTMLParser:
                         continue
 
                     table_text = extracted["text_repr"]
-                    table_unit_id = self._generate_deterministic_id("unit_html_tab", table_text)
+                    table_unit_id = _generate_deterministic_id("unit_html_tab", table_text)
                     table_citation = f"Table {table_idx + 1} in Section: {current_section_title}"
 
+                    # unit_type is intentionally "section" because the SourceUnit
+                    # contract (contracts.py) does not include a "table" literal.
+                    # Tables are distinguished by the is_table=True metadata flag
+                    # and by the structured citation_locator format
+                    # ("Table N in Section: ..."), which Intern 5 uses for citation
+                    # resolution.
                     unit = SourceUnit(
                         unit_id=table_unit_id,
                         unit_type="section",
@@ -246,7 +260,7 @@ class HTMLParser:
             raise Exception(f"BeautifulSoup failed to parse {filename}: {str(e)}") from e
 
         complete_content = "\n\n".join(full_text_blocks)
-        doc_id = self._generate_deterministic_id("doc_html", complete_content or filename)
+        doc_id = _generate_deterministic_id("doc_html", complete_content or filename)
 
         return ParsedDocument(
             document_id=doc_id,
@@ -275,11 +289,6 @@ class XMLParser:
     def __init__(self):
         self.parser_version = "defusedxml-etree-1.0"
 
-    def _generate_deterministic_id(self, prefix: str, content: str) -> str:
-        """Generates a stable ID based on content hash."""
-        content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
-        return f"{prefix}_{content_hash[:16]}"
-
     def _strip_namespace(self, tag: str) -> str:
         """Strips the '{namespace}' prefix from an ElementTree tag name."""
         if tag.startswith("{"):
@@ -297,9 +306,14 @@ class XMLParser:
         full_text_blocks: List[str] = []
         table_metadata: Dict[str, Any] = {}
 
+        MAX_XML_SIZE = 20 * 1024 * 1024  # 20 MB — matches the HTML size guard
+
+        if len(file_bytes) > MAX_XML_SIZE:
+            raise Exception(f"{filename} exceeds maximum supported XML size (20 MB).")
+
         if not file_bytes or not file_bytes.strip():
             warnings.append(f"{filename} is empty or contains no content.")
-            doc_id = self._generate_deterministic_id("doc_xml", filename)
+            doc_id = _generate_deterministic_id("doc_xml", filename)
             return ParsedDocument(
                 document_id=doc_id,
                 detected_type="application/xml",
@@ -353,7 +367,7 @@ class XMLParser:
                         unit_content_parts.append(f"(attributes: {attr_str})")
                     unit_content = " ".join(unit_content_parts)
 
-                    unit_id = self._generate_deterministic_id(
+                    unit_id = _generate_deterministic_id(
                         "unit_xml_el", f"{element_path}_{unit_content}"
                     )
                     citation = f"Element: {element_path}"
@@ -385,12 +399,12 @@ class XMLParser:
                 warnings.append(f"{filename} produced no extractable content after parsing.")
 
         except Exception as e:
-            if "failed to parse" in str(e).lower() or "not permitted" in str(e).lower() or "Malformed" in str(e):
+            if "failed to parse" in str(e).lower() or "not permitted" in str(e).lower() or "Malformed" in str(e) or "exceeds maximum" in str(e).lower():
                 raise
             raise Exception(f"defusedxml failed to parse {filename}: {str(e)}") from e
 
         complete_content = "\n\n".join(full_text_blocks)
-        doc_id = self._generate_deterministic_id("doc_xml", complete_content or filename)
+        doc_id = _generate_deterministic_id("doc_xml", complete_content or filename)
 
         return ParsedDocument(
             document_id=doc_id,

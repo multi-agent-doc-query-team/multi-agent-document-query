@@ -357,3 +357,163 @@ class TestParsedDocumentContract:
             assert unit.unit_id
             assert unit.content
             assert unit.citation_locator
+
+
+# ---------------------------------------------------------------------------
+# 10. Integration test — I1-INT01
+# ---------------------------------------------------------------------------
+
+class TestI1INT01ParserToStorageCitationHandoff:
+    """
+    I1-INT01: Valid HTML and XML adapters through registry → Source units
+    stored and evidence resolves to section/element locator.
+
+    Pass condition (full): Intern 4 storage IDs and Intern 5 citation
+    resolution match the citation_locator strings emitted by the parsers
+    (e.g. "Section: Financial Summary", "Element: /report[1]/title[1]").
+
+    Currently marked xfail because:
+    - Intern 4 (storage) module is not yet confirmed to consume
+      ParsedDocument source_units and expose stable storage IDs.
+    - Intern 5 (retrieval/citations) has not formally confirmed that
+      its citation resolution logic accepts the "Section: ..." and
+      "Element: /path/..." locator formats.
+
+    Smoke tests that CAN run today exercise the contract boundary up to
+    but not including Intern 4/5 storage — they verify the locator format
+    and SourceUnit structure that downstream modules must consume.
+    """
+
+    # -- Smoke tests: verifiable without Intern 4 / Intern 5 ----------------
+
+    def test_html_citation_locators_use_section_prefix(self):
+        """
+        All HTML section SourceUnits must emit citation_locator strings that
+        start with "Section: " so Intern 5 can resolve them correctly.
+        """
+        parser = HTMLParser()
+        html = b"""
+        <html><body>
+            <h1>Financial Summary</h1>
+            <p>Revenue increased by 15 percent.</p>
+            <h2>Risk Factors</h2>
+            <p>Supply chain risk remains elevated.</p>
+        </body></html>
+        """
+        result = parser.parse(html, "valid_document.html")
+        section_units = [u for u in result.source_units if not u.metadata.get("is_table")]
+        assert len(section_units) > 0, "Expected at least one section SourceUnit"
+        for unit in section_units:
+            assert unit.citation_locator.startswith("Section: "), (
+                f"Expected 'Section: ...' prefix but got: {unit.citation_locator!r}"
+            )
+
+    def test_html_table_citation_locators_use_table_in_section_format(self):
+        """
+        Table SourceUnits must emit citation_locator strings in the format
+        'Table N in Section: ...' so Intern 5 can identify them as tables.
+        """
+        parser = HTMLParser()
+        html = b"""
+        <html><body>
+            <h1>Sales Breakdown</h1>
+            <table>
+                <thead><tr><th>Region</th><th>Revenue</th></tr></thead>
+                <tbody>
+                    <tr><td>North America</td><td>1000</td></tr>
+                </tbody>
+            </table>
+        </body></html>
+        """
+        result = parser.parse(html, "sales.html")
+        table_units = [u for u in result.source_units if u.metadata.get("is_table")]
+        assert len(table_units) > 0, "Expected at least one table SourceUnit"
+        for unit in table_units:
+            assert "Table" in unit.citation_locator and "Section:" in unit.citation_locator, (
+                f"Expected 'Table N in Section: ...' format but got: {unit.citation_locator!r}"
+            )
+
+    def test_xml_citation_locators_use_element_xpath_format(self):
+        """
+        All XML SourceUnits must emit citation_locator strings that start
+        with "Element: /" and use XPath-style slash-delimited paths,
+        e.g. "Element: /report[1]/title[1]".
+        """
+        parser = XMLParser()
+        xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <report>
+            <title>Quarterly Operations Report</title>
+            <period>Q1 2023</period>
+        </report>
+        """
+        result = parser.parse(xml, "valid_report.xml")
+        assert len(result.source_units) > 0, "Expected at least one XML SourceUnit"
+        for unit in result.source_units:
+            assert unit.citation_locator.startswith("Element: /"), (
+                f"Expected 'Element: /...' XPath prefix but got: {unit.citation_locator!r}"
+            )
+
+    def test_registry_html_parse_returns_section_locators(self):
+        """
+        Verifies that the full registry dispatch path (detect_format →
+        HTMLParser.parse) also produces well-formed citation locators, not
+        just the direct HTMLParser().parse() path.
+        """
+        html = b"""
+        <html><body>
+            <h1>Annual Report</h1>
+            <p>Operating income rose by 8 percent.</p>
+        </body></html>
+        """
+        result = registry.parse_file(html, "annual_report.html")
+        assert result.detected_type == "text/html"
+        assert all(u.citation_locator for u in result.source_units)
+
+    def test_registry_xml_parse_returns_element_locators(self):
+        """
+        Verifies that the full registry dispatch path (detect_format →
+        XMLParser.parse) also produces well-formed citation locators.
+        """
+        xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <records>
+            <record><name>Alpha</name><value>100</value></record>
+            <record><name>Beta</name><value>200</value></record>
+        </records>
+        """
+        result = registry.parse_file(xml, "records.xml")
+        assert result.detected_type == "application/xml"
+        assert all(u.citation_locator.startswith("Element: /") for u in result.source_units)
+
+    # -- Full handoff test: requires Intern 4 storage + Intern 5 citations ---
+
+    @pytest.mark.xfail(
+        reason=(
+            "I1-INT01: Requires Intern 4 to confirm storage of ParsedDocument "
+            "source_units and expose stable storage IDs, AND requires Intern 5 "
+            "to confirm that 'Section: ...' / 'Element: /path/...' citation_locator "
+            "formats are accepted by its citation resolution logic. "
+            "Remove xfail once both downstream modules are verified."
+        ),
+        strict=False,
+    )
+    def test_full_pipeline_storage_and_citation_resolution(self):
+        """
+        I1-INT01 (full): Parses fixture files through the registry, stores
+        the resulting source_units via Intern 4's storage interface, then
+        queries Intern 5's citation resolver to verify the citation_locator
+        strings resolve back to the correct document sections/elements.
+
+        Expected outcome:
+        - Intern 4 assigns a stable storage_id to each SourceUnit.
+        - Intern 5's resolver, given a citation_locator like
+          "Section: Financial Summary" or "Element: /report[1]/title[1]",
+          returns a result that matches the SourceUnit's content.
+        - The resolver must NOT cross user boundaries (isolation check).
+        """
+        # This test body intentionally left as a placeholder.
+        # Implement once Intern 4's store_source_units() and Intern 5's
+        # resolve_citation() interfaces are confirmed and importable.
+        raise NotImplementedError(
+            "I1-INT01 full handoff test: implement when Intern 4 and Intern 5 "
+            "modules expose confirmed stable interfaces."
+        )
