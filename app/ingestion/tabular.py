@@ -74,13 +74,20 @@ _HEADER_UNIT_PATTERN = re.compile(
 def _column_schema(name: Any, data_type: Any) -> TabularColumnSchema:
     """Build column metadata, accepting units only when declared in the header."""
     column_name = str(name)
+    # Pandas 3 reports inferred text columns as ``str`` while Pandas 2 used
+    # ``object``.  Keep the shared tabular-v1 contract independent of the
+    # installed pandas version so ingestion and storage produce identical
+    # schemas across supported environments.
+    normalized_data_type = str(data_type)
+    if normalized_data_type == "str":
+        normalized_data_type = "object"
     match = _HEADER_UNIT_PATTERN.match(column_name)
     declared_unit = None
     if match:
         declared_unit = (match.group("bracket") or match.group("paren") or "").strip()
     return TabularColumnSchema(
         name=column_name,
-        data_type=str(data_type),
+        data_type=normalized_data_type,
         units=declared_unit or None,
         unit_source="header" if declared_unit else "unspecified",
     )
