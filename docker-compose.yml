@@ -1,6 +1,16 @@
 name: multi-agent-document-query
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Services
+#   postgres        — Intern 4's pgvector database (unchanged)
+#   migrate         — one-shot migration runner (Intern 8, B04)
+#   app             — Streamlit UI + agent graph (Intern 8, B04)
+#   ollama          — local LLM service for the laptop demo (Intern 8, B04)
+# ─────────────────────────────────────────────────────────────────────────────
+
 services:
+
+  # ── Intern 4's PostgreSQL / pgvector database ───────────────────────────────
   postgres:
     image: pgvector/pgvector:pg16
 
@@ -23,5 +33,70 @@ services:
       timeout: 5s
       retries: 10
 
+  # ── Migration runner — runs SQL migrations then exits ───────────────────────
+  migrate:
+    image: pgvector/pgvector:pg16
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.example         # override with .env if present
+    environment:
+      PGPASSWORD: app_password
+    volumes:
+      - ./migrations:/migrations:ro
+    command: >
+      sh -c "for f in /migrations/*.sql; do
+               echo 'Running migration:' $$f;
+               psql -h postgres -U app_user -d document_query -f $$f;
+             done"
+    restart: "no"
+
+  # ── Ollama — local LLM for the laptop demo ──────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  # ── Application (Streamlit + agent graph) ───────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    env_file:
+      - .env.example         # override with .env if present
+    environment:
+      POSTGRES_HOST: postgres   # override localhost → service name inside compose
+      OLLAMA_BASE_URL: http://ollama:11434
+      AUDIT_LOG_DIR: /app/evidence
+    ports:
+      - "8501:8501"
+    volumes:
+      - audit_evidence:/app/evidence
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    restart: unless-stopped
+
 volumes:
   postgres_data:
+  ollama_models:
+  audit_evidence:

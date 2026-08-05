@@ -201,8 +201,175 @@ cd multi-agent-document-query
 
 *(To be filled by respective interns)*
 
-### Intern 1
-*Pending.*
+### Intern 1 — HTML & XML Ingestion Adapters
+
+**Owner:** Intern 1
+**Files:** `app/ingestion/html_xml.py`, `tests/test_html_xml.py`, `tests/test_end_to_end.py`
+**Dependencies:** `app/ingestion/registry.py` (Intern 2), `app/contracts.py`
+
+---
+
+#### 1. Overview
+
+Intern 1 implements two deterministic document adapters — `HTMLParser` and `XMLParser` — that convert raw HTML and XML files into normalized `ParsedDocument` objects. Both parsers:
+
+- Are registered with Intern 2's `ParserRegistry` at module import time under the MIME types they handle.
+- Return `ParsedDocument` objects that satisfy Intern 2's `ParserAdapter` protocol contract.
+- Never execute document content as code (no `eval`, no external entity resolution, no JavaScript rendering).
+- Produce stable, deterministic `document_id` and `unit_id` values from SHA-256 content hashes, so re-ingesting an unchanged file always returns identical IDs.
+
+---
+
+#### 2. Supported HTML Structures
+
+**Parser class:** `HTMLParser`
+**Backend:** [BeautifulSoup](https://pypi.org/project/beautifulsoup4/) (primary: `lxml`; fallback: `html.parser`)
+**Registered MIME types:** `text/html`
+**Size limit:** 20 MB (raises `Exception` for oversized inputs)
+
+| HTML Element     | Handling                                                                                           |
+|------------------|----------------------------------------------------------------------------------------------------|
+| `<h1>`–`<h6>`    | Treated as section boundary markers. Text becomes the section title and appears in `citation_locator` as `"Section: <title>"`. |
+| `<p>`            | Text extracted and appended to the current section's content block.                                |
+| `<ul>`, `<ol>`   | Items prefixed with `- ` (unordered) or `1. ` (ordered). Nested lists are flattened.              |
+| `<li>`           | Extracted only as part of their parent `<ul>`/`<ol>` — never double-processed via `processed_ids` guard. |
+| `<a>`            | Formatted as `[Link: <text>](<href>)` and appended to the current section's content.              |
+| `<table>`        | Extracted separately as its own `SourceUnit`. Headers from `<thead>`/`<th>` rows; data from `<tbody>`/`<td>`. Represented as a CSV-like text block. |
+| `<script>`       | **Stripped before any extraction.** Content never reaches normalized output.                       |
+| `<style>`        | **Stripped before any extraction.** Content never reaches normalized output.                       |
+
+**Section boundary strategy:**
+- Parsing starts in an implicit `"Document Start"` section.
+- Each heading tag (`h1`–`h6`) finalizes the current section (flushing it as a `SourceUnit`) and opens a new section named after the heading text.
+- Tables always trigger a section finalization before being emitted as their own `SourceUnit`.
+- After the last element, the final section is flushed via `finalize_section()`.
+
+**Nested tag guard:**
+The `already_inside_processed(tag)` helper and `processed_ids` set prevent `<a>`, `<li>`, or other elements nested inside an already-processed `<p>` or `<ul>` from being double-counted.
+
+---
+
+#### 3. Supported XML Patterns
+
+**Parser class:** `XMLParser`
+**Backend:** [`defusedxml.ElementTree`](https://pypi.org/project/defusedxml/) (safe XML parsing)
+**Registered MIME types:** `application/xml`, `text/xml`
+**Size limit:** 20 MB (raises `Exception` for oversized inputs)
+
+| XML Pattern                 | Handling                                                                                                              |
+|-----------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| Flat root-level elements    | Each element with text content becomes a `SourceUnit`.                                                                |
+| Namespaced elements         | Namespace URIs (`{http://...}tagname`) are stripped; only the local name is used. Namespaces do not affect XPath locators. |
+| Nested/hierarchical XML     | Fully recursive walk. Each element with text content at any depth becomes a `SourceUnit` with a depth-aware XPath locator. |
+| Repeated sibling elements   | Disambiguated by occurrence index: `/records[1]/record[2]` is the second `<record>` child of the first `<records>` element. |
+| Element attributes          | Attributes are captured in `SourceUnit.metadata["attributes"]` and appended to the content string as `(attributes: key=value, ...)`. |
+| Empty elements              | Elements with no text and no attributes are silently skipped (no `SourceUnit` emitted for them).                      |
+
+**Namespace stripping:**
+`_strip_namespace(tag)` removes the `{URI}` prefix from ElementTree tag strings. This means `{http://example.com/catalog}book` becomes `book` in all IDs, XPaths, and metadata.
+
+---
+
+#### 4. Citation Locator Format
+
+Citation locators are the strings Intern 5 uses to resolve citations back to specific locations within a document.
+
+| Parser      | Locator format                                    | Example                                        |
+|-------------|---------------------------------------------------|------------------------------------------------|
+| HTMLParser  | `"Section: <heading text>"`                       | `"Section: Financial Summary"`                 |
+| HTMLParser  | `"Table N in Section: <heading text>"` (tables)   | `"Table 1 in Section: Sales Breakdown"`        |
+| XMLParser   | `"Element: /<path>"`                              | `"Element: /report[1]/section[1]/metric[3]"`   |
+
+**Note for Intern 5:** The `citation_locator` field is on every `SourceUnit` object within `ParsedDocument.source_units`. Tables are additionally identifiable by `SourceUnit.metadata["is_table"] == True` and the `"Table N in Section: ..."` locator prefix.
+
+---
+
+#### 5. Warning Types
+
+Both parsers emit non-fatal warnings to `ParsedDocument.warnings` (a `List[str]`). Warnings never prevent a `ParsedDocument` from being returned.
+
+| Warning message pattern                                                              | Cause                                                                                    |
+|--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+| `"{filename} is empty or contains no content."`                                      | `file_bytes` is `b""` or whitespace-only.                                                |
+| `"{filename} contains no recognizable content elements (headings, paragraphs, ...)."` | HTML body has no `h1`–`h6`, `p`, `ul`, `ol`, `a`, or `table` tags.                     |
+| `"{filename} produced no extractable content after parsing."`                        | Parsing completed but all elements were empty.                                           |
+| `"List found in section '...' contained no extractable items."`                      | A `<ul>`/`<ol>` element existed but all `<li>` children were empty or whitespace.        |
+| `"Table extraction failed for table N in section '...': <reason>"`                   | A `<table>` was found but cell extraction raised an exception.                           |
+| `"lxml parsing encountered issues, falling back to html.parser: <reason>"`          | lxml backend failed; html.parser was used as fallback.                                   |
+| `"Maximum XML depth exceeded at <path>"`                                             | XML nesting exceeded `MAX_XML_DEPTH = 100`; subtree below that depth is skipped.         |
+
+---
+
+#### 6. Normalization Approach
+
+**Whitespace normalization** (`_normalize_whitespace`):
+All extracted text strings are passed through `re.sub(r"\s+", " ", text).strip()` before being stored. This collapses newlines, tabs, and repeated spaces into a single space and removes leading/trailing whitespace. Applied to every heading, paragraph, list item, cell, and element text value.
+
+**Section-based chunking (HTML):**
+HTML content is divided into sections by heading tags. Each heading starts a new section. A section's content is the concatenation (newline-joined) of all paragraphs, list item groups, and link texts that follow the heading before the next heading. Sections with no content after normalization are silently dropped.
+
+**Element-based units (XML):**
+Each XML element that has non-empty text content becomes exactly one `SourceUnit`. The `citation_locator` uses a slash-delimited XPath built from ancestor element names and occurrence indices, ensuring uniqueness even for repeated sibling elements.
+
+**Deterministic IDs** (`_generate_deterministic_id`):
+`SourceUnit.unit_id` and `ParsedDocument.document_id` are both derived from `SHA-256(prefix + content)[:16]`. This means:
+- Re-ingesting the same file always produces the same IDs.
+- Any change to the file content changes all affected IDs.
+- IDs are safe for use as stable database keys (Intern 4 storage).
+
+---
+
+#### 7. Security Measures
+
+| Threat                        | Defense                                                                                                   |
+|-------------------------------|-----------------------------------------------------------------------------------------------------------|
+| Prompt injection via HTML     | `<script>` and `<style>` tags are decomposed (removed) **before** any text extraction begins.            |
+| JavaScript execution          | No JavaScript engine is invoked. BeautifulSoup is a static DOM parser only.                               |
+| XXE / external entities (XML) | `defusedxml` blocks DTD parsing, external entity references, and entity expansion bombs at library level. |
+| XML entity bombs              | `defusedxml` prevents expansion of recursive/billion-laughs-style entity attacks.                         |
+| Deeply nested XML / stack OOM | `MAX_XML_DEPTH = 100` in the recursive `walk()` function. Exceeding this emits a warning and stops recursion. |
+| Oversized files / memory OOM  | `MAX_HTML_SIZE = 20 MB` and `MAX_XML_SIZE = 20 MB` size guards raise an exception before any parsing.     |
+| Code execution via processing instructions | `defusedxml` forbids processing instructions that could trigger external interactions.       |
+
+---
+
+#### 8. Known Limitations
+
+- **No JavaScript rendering:** HTML files that rely on JavaScript to inject content will only have their static DOM parsed. Server-side-rendered (SSR) or fully static HTML works correctly.
+- **No CDATA section text extraction:** XML `<![CDATA[...]]>` sections are not explicitly handled. ElementTree may expose their text content, but this is library-dependent.
+- **No XInclude / XPointer:** `defusedxml` disables XInclude processing. Documents that depend on `xi:include` will not have their included content resolved.
+- **No CSS/style-hidden content detection:** HTML elements with `display:none` or similar CSS are parsed as-is (their text content is extracted). The parser cannot determine visual visibility.
+- **Flat list extraction only:** Nested lists (`<ul>` inside `<li>`) are partially supported — the outer list is processed, but inner lists may be extracted as part of the `<li>` text rather than as separate structured items.
+- **"Document Start" implicit section:** If an HTML file has content before any heading, it is placed in a `"Document Start"` section. This is correct behaviour but may produce a slightly misleading citation (`"Section: Document Start"`) for documents with no explicit headings.
+- **No image / media extraction:** `<img>`, `<video>`, `<audio>`, and similar media elements are ignored. Only text content is extracted.
+- **XML attributes included in content:** Element attributes are appended to the content string as `(attributes: key=value, ...)`. This is intentional for data completeness but may add noise for attributes that carry no semantic value (e.g., `id="1"`).
+
+---
+
+#### 9. Test Coverage
+
+| Test ID    | Test class / method                                    | What it verifies                                                      |
+|------------|--------------------------------------------------------|-----------------------------------------------------------------------|
+| I1-U01     | `TestHTMLStructureParsing`                             | Headings, paragraphs, ordered and unordered list extraction           |
+| I1-U01     | `TestHTMLTableExtraction`                              | Table headers, rows, and `table_metadata` summary                     |
+| I1-U02     | `TestXMLNamespaceParsing`                              | Namespace stripping; element text extraction                          |
+| I1-U03     | `TestEmptyInputHandling`                               | Empty/whitespace-only inputs for both parsers; graceful degradation   |
+| I1-U03     | `TestMalformedAndUnsafeXMLHandling`                    | Malformed XML raises; exception references filename; XXE is blocked   |
+| I1-U04     | `TestScriptAndStyleRemoval`                            | `<script>` and `<style>` content never appears in output             |
+| I1-U04     | `TestDeterministicIDs`                                 | Same input → same IDs; different input → different IDs               |
+| —          | `TestRegistryRegistration`                             | Registry dispatches `.html` → `HTMLParser`, `.xml` → `XMLParser`     |
+| —          | `TestParsedDocumentContract`                           | All required `ParsedDocument` / `SourceUnit` fields present and typed |
+| I1-INT01   | `TestI1INT01ParserToStorageCitationHandoff` (smoke)    | Citation locator format contracts verified (runs today, no pipeline)  |
+| I1-INT01   | `test_full_pipeline_storage_and_citation_resolution`   | ⚠️ **xfail** — awaiting Intern 4 storage IDs + Intern 5 citation confirmation |
+| I1-E2E01   | `TestI1E2E01HTMLXMLEndToEnd` (smoke)                   | Fixture files parse correctly end-to-end through registry             |
+| I1-E2E01   | `test_user_a_uploads_html_xml_and_gets_cited_synthesis_answer` | ⚠️ **xfail** — awaiting full pipeline assembly           |
+
+Run all Intern 1 tests:
+```powershell
+.venv\Scripts\pytest tests/test_html_xml.py tests/test_end_to_end.py -v
+```
+
+---
 
 ### Intern 2
 *Pending.*
@@ -216,8 +383,36 @@ cd multi-agent-document-query
 ### Intern 5
 *Pending.*
 
-### Intern 6
-*Pending.*
+### Intern 6 (LangGraph Orchestration & Agents 1-3)
+
+**Owner:** Intern 6
+**Files:** `app/agents/graph.py`, `app/agents/planner.py`, `app/agents/document_agent.py`, `app/agents/tabular_agent.py`, `tests/test_langgraph_agents.py`
+
+#### 1. Graph State (`app/agents/graph.py`)
+- **Immutable Context:** `user_id`, `session_id`, `authorized_manifest`, `question`. These are set once by `make_initial_state` and never mutated by nodes.
+- **Mutable Accumulators:** `evidence_packets`, `calculation_packets`, `errors`.
+- **Counters:** `llm_call_count`, `reformulation_count`, `calculation_correction_count`, `synthesis_revision_count`, `planner_restart_count`.
+
+#### 2. Nodes and Routing
+- **Sequential Execution:** While the architecture diagram depicts Agent 2 (Document) and Agent 3 (Tabular) executing in parallel, they are currently implemented sequentially (`document_evidence` -> `tabular_analysis`). This is an intentional simplification for local Ollama setups, where parallel LLM calls can cause resource contention.
+- **Routing:**
+  - `route_after_planner` always routes to `document_evidence`.
+  - `route_after_evidence` routes to `tabular_analysis` if `needs_calculation` is True; otherwise, it jumps to `join`.
+  - `route_after_verification` routes to `END` on PASS or ABSTAIN, to `synthesis` on REVISE, and to `document_evidence`/`tabular_analysis` on RETRIEVE_MORE based on the `retrieval_gap`.
+
+#### 3. Execution Limits and Retry Policy
+- Defined centrally in `app/config.py`:
+  - `MAX_LLM_CALLS = 8`: Hard cap on LLM interactions across the entire graph. Enforced by `_guard_llm_calls`.
+  - `MAX_REFORMULATIONS = 2`: Maximum query reformulation attempts in Agent 2.
+  - `MAX_CALC_CORRECTIONS = 1`: Maximum error correction attempts in Agent 3.
+  - `MAX_SYNTHESIS_REVISIONS = 1`: Maximum times Agent 5 can reject Agent 4's answer.
+- **Deferred Implementation:** The `planner_restart_count` exists in the state, but `MAX_PLANNER_RESTARTS` logic is intentionally deferred. Currently, the graph does not route back to the planner.
+
+#### 4. Execution Trace Interpretation
+- The `execution_trace` in the graph state records the sequence of visited nodes (e.g., `['planner', 'document_evidence', 'tabular_analysis', ...]`). This trace is essential for debugging routing logic and identifying where execution budgets are consumed.
+
+#### 5. Task Mapping Note
+- `EvidencePacket` currently does not contain a `task_id`. Agent 4 (Synthesis) synthesizes the provided evidence collectively. Task-to-evidence mapping is deferred or left as an enhancement for Intern 5 (Retrieval) if strict per-task verification is needed later.
 
 ### Intern 8
 *Pending.*

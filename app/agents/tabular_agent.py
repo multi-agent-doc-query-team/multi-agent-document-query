@@ -29,9 +29,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
-from app.config import settings
+from app.config import settings, MAX_CALC_CORRECTIONS
 from app.contracts import CalculationPacket, PlannerOutput
-from app.agents.graph import MAX_CALC_CORRECTIONS
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +213,7 @@ def run_tabular_agent(
     session_id: str,
     authorized_manifest: List[str],
     calculation_correction_count: int,
-) -> Tuple[List[CalculationPacket], int]:
+) -> Tuple[List[CalculationPacket], int, int]:
     """
     Selects and executes approved calculation tools for the planner's
     calculation requirements.
@@ -234,17 +233,19 @@ def run_tabular_agent(
 
     Returns
     -------
-    Tuple[List[CalculationPacket], int]
-        (all calculation results, updated correction count)
+    Tuple[List[CalculationPacket], int, int]
+        (all calculation results, updated correction count,
+         number of LLM calls consumed by tool selection)
     """
     all_packets: List[CalculationPacket] = []
     current_correction_count = calculation_correction_count
+    extra_llm_calls = 0  # counts each _select_tool() LLM call
 
     calc_reqs = planner_output.calculation_requirements or {}
 
     if not calc_reqs:
         logger.info("Tabular agent: no calculation requirements in plan; skipping.")
-        return all_packets, current_correction_count
+        return all_packets, current_correction_count, 0
 
     # Use the first calculation-related task (or generic fallback)
     calc_tasks = [t for t in planner_output.tasks if any(
@@ -259,6 +260,7 @@ def run_tabular_agent(
         calculation_requirements=calc_reqs,
         task=task_text,
     )
+    extra_llm_calls += 1  # _select_tool makes one LLM call
 
     packet = _call_calculation_tool(
         operation=operation,
@@ -292,6 +294,7 @@ def run_tabular_agent(
             calculation_requirements=retry_reqs,
             task=f"RETRY: {task_text} (previous error: {packet.error_message})",
         )
+        extra_llm_calls += 1  # correction attempt is another LLM call
 
         packet2 = _call_calculation_tool(
             operation=operation2,
@@ -306,9 +309,10 @@ def run_tabular_agent(
             all_packets[-1] = packet2
 
     logger.info(
-        "Tabular agent complete: %d calculation packets, corrections used=%d",
+        "Tabular agent complete: %d calculation packets, corrections used=%d, LLM calls=%d",
         len(all_packets),
         current_correction_count,
+        extra_llm_calls,
     )
 
-    return all_packets, current_correction_count
+    return all_packets, current_correction_count, extra_llm_calls

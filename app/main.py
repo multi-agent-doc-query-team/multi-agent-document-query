@@ -133,61 +133,40 @@ async def _add_file_to_session(
     session_id: uuid.UUID,
     filename: str,
     file_bytes: bytes,
+    current_session_file_count: int,
 ) -> Optional[str]:
     """
-    Create a UserFile + SessionManifestEntry for the uploaded file.
-    Returns error message string on failure, None on success.
+    Processes the uploaded file via handle_upload service, which parses
+    and indexes the document.
+    Returns notice message string on success (e.g. duplicate notice), or None.
     """
-    import hashlib
-    _, ext = os.path.splitext(filename.lower())
-    raw_hash = hashlib.sha256(file_bytes).hexdigest()
+    from app.services import handle_upload
+    from app.contracts import UploadRequest
+    import mimetypes
 
-    async with async_session() as db:
-        # Check for duplicate in this session (same hash)
-        existing_stmt = select(UserFile).where(
-            UserFile.user_id == user_id,
-            UserFile.raw_file_hash == raw_hash,
-        )
-        existing = (await db.execute(existing_stmt)).scalar_one_or_none()
-        if existing:
-            # File already indexed — just add to manifest if not already there
-            manifest_check = select(SessionManifestEntry).where(
-                SessionManifestEntry.session_id == session_id,
-                SessionManifestEntry.user_file_id == existing.user_file_id,
-            )
-            already_in_manifest = (await db.execute(manifest_check)).scalar_one_or_none()
-            if already_in_manifest:
-                return f"♻️ '{filename}' was already uploaded in this session."
-            # Reuse existing file record — just add to manifest
-            entry = SessionManifestEntry(
-                session_id=session_id,
-                user_file_id=existing.user_file_id,
-                user_id=user_id,
-            )
-            db.add(entry)
-            await db.commit()
-            return f"♻️ '{filename}' already indexed — reused from previous upload."
+    mime_type, _ = mimetypes.guess_type(filename)
+    if not mime_type:
+        mime_type = "application/octet-stream"
 
-        # New file — create UserFile
-        user_file = UserFile(
-            user_id=user_id,
-            raw_file_hash=raw_hash,
-            original_filename=filename,
-            detected_type=ext.lstrip("."),
-            status="ready",
-        )
-        db.add(user_file)
-        await db.flush()  # get user_file_id
+    req = UploadRequest(
+        user_id=str(user_id),
+        session_id=str(session_id),
+        filename=filename,
+        content_type=mime_type,
+        size_bytes=len(file_bytes),
+    )
+    
+    # Run the synchronous handle_upload service (performs parsing, hashing, storage indexing)
+    res = handle_upload(req, file_bytes, current_session_file_count)
+    
+    dup_kind = res.get("duplicate_kind")
+    if dup_kind == "exact_file_reuse":
+        return f"♻️ '{filename}' already indexed — reused from previous upload."
+    elif dup_kind in ["normalized_document_reuse", "partial_content_reuse"]:
+        return f"♻️ '{filename}' shares content with another document — reused existing chunks."
+    
+    return None
 
-        # Add to session manifest
-        entry = SessionManifestEntry(
-            session_id=session_id,
-            user_file_id=user_file.user_file_id,
-            user_id=user_id,
-        )
-        db.add(entry)
-        await db.commit()
-    return None  # success
 
 
 async def _get_manifest_ids(user_id: uuid.UUID, session_id: uuid.UUID) -> List[str]:
@@ -363,23 +342,24 @@ with tab1:
                                 st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: {ve}"))
                                 continue
 
-                            # Store in DB
-                            try:
-                                notice = asyncio.run(
-                                    _add_file_to_session(
-                                        st.session_state.user_id,
-                                        st.session_state.session_id,
-                                        filename,
-                                        file_bytes,
-                                    )
+                        # Store in DB
+                        try:
+                            notice = asyncio.run(
+                                _add_file_to_session(
+                                    st.session_state.user_id,
+                                    st.session_state.session_id,
+                                    filename,
+                                    file_bytes,
+                                    file_count + success_count,
                                 )
-                                if notice:
-                                    st.session_state.setdefault("upload_notices", []).append(("info", notice))
-                                else:
-                                    st.session_state.setdefault("upload_notices", []).append(("success", f"✅ `{filename}` uploaded successfully."))
-                                    success_count += 1
-                            except Exception as e:
-                                st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: Upload failed — {e}"))
+                            )
+                            if notice:
+                                st.info(notice)
+                            else:
+                                st.success(f"✅ `{filename}` uploaded successfully.")
+                            success_count += 1
+                        except Exception as e:
+                            st.error(f"❌ `{filename}`: Upload failed — {e}")
 
                         progress.progress(1.0, text="Done!")
                         st.session_state.manifest_file_count = file_count + success_count
