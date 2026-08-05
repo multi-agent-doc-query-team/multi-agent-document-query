@@ -90,6 +90,8 @@ class GraphState(TypedDict):
     needs_calculation: bool             # planner signals tabular branch required
     errors: List[str]                   # non-fatal warnings / error messages
     execution_trace: List[str]          # compact ordered log of node visits
+    evidence_id_allowlist: Optional[List[str]]
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -129,6 +131,7 @@ def make_initial_state(
         needs_calculation=False,
         errors=[],
         execution_trace=[],
+        evidence_id_allowlist=None,
     )
 
 
@@ -295,6 +298,7 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
+            evidence_id_allowlist=state["evidence_id_allowlist"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – keeps graph runnable until Intern 7 delivers
