@@ -123,3 +123,13 @@ registry.register_adapter("application/pdf", PDFParser())
 registry.register_adapter("application/vnd.openxmlformats-officedocument.presentationml.presentation", PPTXParser())
 registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
 registry.register_adapter("application/vnd.openxmlformats-officedocument.wordprocessingml.document", DOCXParser())
+
+# Register Intern 1's HTML and XML adapters centrally.
+# html_xml.py defines TWO separate classes — HTMLParser and XMLParser.
+# There is NO HTMLXMLParser class. Registration is done here (not in
+# html_xml.py) to avoid circular imports and duplicate registration.
+from app.ingestion.html_xml import HTMLParser, XMLParser
+
+registry.register_adapter("text/html", HTMLParser())
+registry.register_adapter("application/xml", XMLParser())
+registry.register_adapter("text/xml", XMLParser())

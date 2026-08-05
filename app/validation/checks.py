@@ -8,7 +8,7 @@ queries.  The gate is deterministic: the same inputs always produce the
 same result, which is a hard requirement from §1.5 of the project charter.
 """
 
-from typing import List, Dict
+from typing import List, Dict, Optional
 from app.contracts import (
     DraftAnswer,
     Manifest,
@@ -16,6 +16,9 @@ from app.contracts import (
     Task,
     CalculationPacket,
     DraftCalculation,
+    Citation,
+    FinalAnswer,
+    EvidencePacket,
 )
 
 # ── Prompt-injection keywords (§1.5 hard constraint) ─────────────────────────
@@ -244,3 +247,79 @@ def validate_draft_answer(
     all_reasons.extend(inj_result.failure_reasons)
 
     return ValidationResult(passed=len(all_reasons) == 0, failure_reasons=all_reasons)
+
+
+def run_validation(
+    final_answer: Optional[FinalAnswer],
+    evidence_packets: List[EvidencePacket],
+    calculation_packets: List[CalculationPacket],
+    authorized_manifest: List[str],
+) -> List[str]:
+    """
+    Adapter function that converts the LangGraph state components into DraftAnswer
+    and Manifest objects, and runs the master validation checks.
+    Returns a list of validation failure reason strings.
+    """
+    if not final_answer:
+        return ["No final answer provided for validation."]
+
+    # 1. Reconstruct Citation objects from evidence_packets
+    citations = []
+    authorized_evidence_ids = [ep.evidence_id for ep in evidence_packets]
+    
+    for ep in evidence_packets:
+        citations.append(
+            Citation(
+                evidence_id=ep.evidence_id,
+                source_file_id=ep.document_id,
+                locator=ep.citation
+            )
+        )
+
+    # 2. Reconstruct DraftCalculation objects from calculation_packets
+    calculations = []
+    verified_packets = {}
+    for idx, cp in enumerate(calculation_packets):
+        packet_id = f"pkt_{idx}"
+        verified_packets[packet_id] = cp
+        calculations.append(
+            DraftCalculation(
+                packet_id=packet_id,
+                operation=cp.operation,
+                result=cp.result,
+                units=cp.units,
+                source_rows=cp.source_rows,
+                source_file_id=cp.source_file,
+                source_sheet=cp.source_sheet,
+                filters=cp.filters,
+                inputs=cp.inputs,
+            )
+        )
+
+    # 3. Create DraftAnswer
+    draft = DraftAnswer(
+        agent_decision=final_answer.decision,
+        answer_text=final_answer.answer_text,
+        citations=citations,
+        calculations=calculations,
+        completed_task_ids=[]
+    )
+
+    # 4. Create Manifest
+    manifest = Manifest(
+        user_id="current_user",
+        session_id="current_session",
+        authorized_evidence_ids=authorized_evidence_ids,
+        ready_file_ids=authorized_manifest
+    )
+
+    # 5. Run master validate_draft_answer
+    result = validate_draft_answer(
+        draft=draft,
+        manifest=manifest,
+        verified_packets=verified_packets,
+        tasks=[]
+    )
+
+    return result.failure_reasons
+
