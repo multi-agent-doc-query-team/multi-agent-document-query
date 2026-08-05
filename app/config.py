@@ -84,6 +84,7 @@ class Settings(BaseSettings):
     POSTGRES_POOL_MIN_SIZE: int = Field(default=1, ge=1)
     POSTGRES_POOL_MAX_SIZE: int = Field(default=5, ge=1)
     POSTGRES_POOL_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
+
     # ==========================================================
     # Ollama
     # ==========================================================
@@ -93,6 +94,7 @@ class Settings(BaseSettings):
     CHAT_MODEL: str = "llama3.1:8b"
     EMBEDDING_MODEL: str = "nomic-embed-text:v1.5"
     EMBEDDING_DIMENSION: int = Field(default=768, ge=1)
+
     # ==========================================================
     # Chunking
     # ==========================================================
@@ -145,4 +147,4 @@ MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
 MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
 MAX_CALC_CORRECTIONS: int = 1   # tabular-analysis correction attempts
 MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
-MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts
+MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts
