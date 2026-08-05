@@ -21,16 +21,25 @@ def check_csv_rows(file_bytes: bytes) -> int:
     except Exception:
         return 0
 
-def check_excel_rows(file_bytes: bytes) -> int:
+def check_excel_rows(file_bytes: bytes, filename: str) -> int:
     import openpyxl
+    import xlrd
     import io
+    _, ext = os.path.splitext(filename.lower())
     try:
-        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
-        max_rows = 0
-        for sheet in wb.worksheets:
-            if sheet.max_row:
-                max_rows = max(max_rows, sheet.max_row)
-        return max_rows
+        if ext == '.xls':
+            wb = xlrd.open_workbook(file_contents=file_bytes)
+            max_rows = 0
+            for sheet in wb.sheets():
+                max_rows = max(max_rows, sheet.nrows)
+            return max_rows
+        else:
+            wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
+            max_rows = 0
+            for sheet in wb.worksheets:
+                if sheet.max_row:
+                    max_rows = max(max_rows, sheet.max_row)
+            return max_rows
     except Exception:
         return 0
 
@@ -70,7 +79,7 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
         if rows > 5000:
             raise ValidationError(f"CSV file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext in ['.xls', '.xlsx']:
-        rows = check_excel_rows(file_bytes)
+        rows = check_excel_rows(file_bytes, request.filename)
         if rows > 5000:
             raise ValidationError(f"Excel file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext == '.las':
