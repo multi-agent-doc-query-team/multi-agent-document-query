@@ -13,6 +13,9 @@ def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple
     and `in` lists (`col: {in: [a, b]}`).
     Returns filtered DataFrame and source row indices.
     """
+    if filters is not None and not isinstance(filters, dict):
+        raise ValueError("Filters must be a mapping of column names to conditions.")
+
     if df is None or df.empty or not filters:
         source_rows = [f"row_{i}" for i in df.index] if df is not None else []
         return (df if df is not None else pd.DataFrame()), source_rows
@@ -21,44 +24,123 @@ def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple
 
     for col, cond in filters.items():
         if col not in filtered_df.columns:
-            continue
+            raise ValueError(f"Filter column '{col}' not found in dataset.")
 
-        if isinstance(cond, dict):
-            if "op" in cond and "val" in cond:
-                op, val = cond["op"], cond["val"]
-                if op == "==":
-                    filtered_df = filtered_df[filtered_df[col] == val]
-                elif op == "!=":
-                    filtered_df = filtered_df[filtered_df[col] != val]
-                elif op == ">":
-                    filtered_df = filtered_df[filtered_df[col] > val]
-                elif op == ">=":
-                    filtered_df = filtered_df[filtered_df[col] >= val]
-                elif op == "<":
-                    filtered_df = filtered_df[filtered_df[col] < val]
-                elif op == "<=":
-                    filtered_df = filtered_df[filtered_df[col] <= val]
-            elif "gt" in cond:
-                filtered_df = filtered_df[filtered_df[col] > cond["gt"]]
-            elif "gte" in cond:
-                filtered_df = filtered_df[filtered_df[col] >= cond["gte"]]
-            elif "lt" in cond:
-                filtered_df = filtered_df[filtered_df[col] < cond["lt"]]
-            elif "lte" in cond:
-                filtered_df = filtered_df[filtered_df[col] <= cond["lte"]]
-            elif "eq" in cond:
-                filtered_df = filtered_df[filtered_df[col] == cond["eq"]]
-            elif "neq" in cond:
-                filtered_df = filtered_df[filtered_df[col] != cond["neq"]]
-            elif "in" in cond and isinstance(cond["in"], list):
-                filtered_df = filtered_df[filtered_df[col].isin(cond["in"])]
-        elif isinstance(cond, (list, tuple)):
-            filtered_df = filtered_df[filtered_df[col].isin(cond)]
-        else:
-            filtered_df = filtered_df[filtered_df[col] == cond]
+        try:
+            if isinstance(cond, dict):
+                if set(cond) == {"op", "val"}:
+                    op, val = cond["op"], cond["val"]
+                    if op == "==":
+                        filtered_df = filtered_df[filtered_df[col] == val]
+                    elif op == "!=":
+                        filtered_df = filtered_df[filtered_df[col] != val]
+                    elif op == ">":
+                        filtered_df = filtered_df[filtered_df[col] > val]
+                    elif op == ">=":
+                        filtered_df = filtered_df[filtered_df[col] >= val]
+                    elif op == "<":
+                        filtered_df = filtered_df[filtered_df[col] < val]
+                    elif op == "<=":
+                        filtered_df = filtered_df[filtered_df[col] <= val]
+                    else:
+                        raise ValueError(f"Unsupported filter operator '{op}' for column '{col}'.")
+                elif len(cond) == 1:
+                    operator, value = next(iter(cond.items()))
+                    if operator == "gt":
+                        filtered_df = filtered_df[filtered_df[col] > value]
+                    elif operator == "gte":
+                        filtered_df = filtered_df[filtered_df[col] >= value]
+                    elif operator == "lt":
+                        filtered_df = filtered_df[filtered_df[col] < value]
+                    elif operator == "lte":
+                        filtered_df = filtered_df[filtered_df[col] <= value]
+                    elif operator == "eq":
+                        filtered_df = filtered_df[filtered_df[col] == value]
+                    elif operator == "neq":
+                        filtered_df = filtered_df[filtered_df[col] != value]
+                    elif operator == "in":
+                        if not isinstance(value, list):
+                            raise ValueError(f"Filter operator 'in' for column '{col}' requires a list.")
+                        filtered_df = filtered_df[filtered_df[col].isin(value)]
+                    else:
+                        raise ValueError(f"Unsupported filter operator '{operator}' for column '{col}'.")
+                else:
+                    raise ValueError(
+                        f"Malformed filter condition for column '{col}'; use {{'op': ..., 'val': ...}} "
+                        "or one supported shorthand operator."
+                    )
+            elif isinstance(cond, (list, tuple)):
+                filtered_df = filtered_df[filtered_df[col].isin(cond)]
+            else:
+                filtered_df = filtered_df[filtered_df[col] == cond]
+        except (TypeError, ValueError) as exc:
+            if isinstance(exc, ValueError) and (
+                "Unsupported filter" in str(exc)
+                or "Malformed filter" in str(exc)
+                or "requires a list" in str(exc)
+            ):
+                raise
+            raise ValueError(
+                f"Filter value for column '{col}' is incompatible with its data type: {exc}"
+            ) from exc
 
     source_rows = [f"row_{i}" for i in filtered_df.index]
     return filtered_df, source_rows
+
+
+def _filter_error_packet(
+    operation: str,
+    inputs: Dict[str, Any],
+    filters: Optional[Dict[str, Any]],
+    source_file: str,
+    source_sheet: Optional[str],
+    error: ValueError,
+) -> CalculationPacket:
+    return CalculationPacket(
+        operation=operation,
+        inputs=inputs,
+        filters=filters,
+        result=None,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="error",
+        error_message=str(error),
+    )
+
+
+def _validated_numeric_series(series: pd.Series, column: str) -> pd.Series:
+    """Convert numeric text while rejecting non-null values that cannot be converted."""
+    converted = pd.to_numeric(series, errors="coerce")
+    invalid_mask = series.notna() & converted.isna()
+    if invalid_mask.any():
+        invalid_rows = [f"row_{index}" for index in series.index[invalid_mask]]
+        raise ValueError(
+            f"Column '{column}' contains non-numeric values at {invalid_rows}; "
+            "calculation was not executed."
+        )
+    return converted
+
+
+def _numeric_error_packet(
+    operation: str,
+    inputs: Dict[str, Any],
+    filters: Optional[Dict[str, Any]],
+    source_rows: List[str],
+    source_file: str,
+    source_sheet: Optional[str],
+    error: ValueError,
+) -> CalculationPacket:
+    return CalculationPacket(
+        operation=operation,
+        inputs=inputs,
+        filters=filters,
+        result=None,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="error",
+        error_message=str(error),
+    )
 
 
 def inspect_schema(df: pd.DataFrame, source_file: str, source_sheet: Optional[str] = None) -> CalculationPacket:
@@ -112,7 +194,12 @@ def filter_rows(df: pd.DataFrame, filters: Dict[str, Any], source_file: str, sou
             error_message="DataFrame is None"
         )
 
-    filtered_df, source_rows = _apply_filters(df, filters)
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "filter_rows", {"filters": filters}, filters, source_file, source_sheet, exc
+        )
 
     result = {
         "matching_rows_count": len(filtered_df),
@@ -133,7 +220,7 @@ def filter_rows(df: pd.DataFrame, filters: Dict[str, Any], source_file: str, sou
 
 def sum_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """Calculates sum of a numeric column after applying optional row filters."""
-    inputs = {"column": column, "filters": filters}
+    inputs = {"column": column, "filters": filters, "null_policy": "exclude"}
 
     if df is None or column not in df.columns:
         return CalculationPacket(
@@ -146,19 +233,30 @@ def sum_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] 
             error_message=f"Column '{column}' not found in dataset."
         )
 
-    filtered_df, source_rows = _apply_filters(df, filters)
-    numeric_series = pd.to_numeric(filtered_df[column], errors='coerce')
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "sum_column", inputs, filters, source_file, source_sheet, exc
+        )
+    try:
+        numeric_series = _validated_numeric_series(filtered_df[column], column)
+    except ValueError as exc:
+        return _numeric_error_packet(
+            "sum_column", inputs, filters, source_rows, source_file, source_sheet, exc
+        )
 
     if numeric_series.dropna().empty:
         return CalculationPacket(
             operation="sum_column",
             inputs=inputs,
             filters=filters,
-            result=0.0,
+            result=None,
             source_rows=source_rows,
             source_file=source_file,
             source_sheet=source_sheet,
-            status="success"
+            status="error",
+            error_message=f"No valid numeric data in column '{column}' to compute sum."
         )
 
     total_sum = float(numeric_series.sum(skipna=True))
@@ -177,7 +275,7 @@ def sum_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] 
 
 def average_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """Calculates average/mean of a numeric column after applying optional row filters."""
-    inputs = {"column": column, "filters": filters}
+    inputs = {"column": column, "filters": filters, "null_policy": "exclude"}
 
     if df is None or column not in df.columns:
         return CalculationPacket(
@@ -190,8 +288,18 @@ def average_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, An
             error_message=f"Column '{column}' not found in dataset."
         )
 
-    filtered_df, source_rows = _apply_filters(df, filters)
-    numeric_series = pd.to_numeric(filtered_df[column], errors='coerce').dropna()
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "average_column", inputs, filters, source_file, source_sheet, exc
+        )
+    try:
+        numeric_series = _validated_numeric_series(filtered_df[column], column).dropna()
+    except ValueError as exc:
+        return _numeric_error_packet(
+            "average_column", inputs, filters, source_rows, source_file, source_sheet, exc
+        )
 
     if numeric_series.empty:
         return CalculationPacket(
@@ -222,7 +330,12 @@ def average_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, An
 
 def group_and_sum(df: pd.DataFrame, group_column: str, sum_column_name: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """Groups dataset by a category column and computes total sum for target numeric column."""
-    inputs = {"group_column": group_column, "sum_column": sum_column_name, "filters": filters}
+    inputs = {
+        "group_column": group_column,
+        "sum_column": sum_column_name,
+        "filters": filters,
+        "null_policy": "exclude",
+    }
 
     if df is None:
         return CalculationPacket(
@@ -247,9 +360,21 @@ def group_and_sum(df: pd.DataFrame, group_column: str, sum_column_name: str, fil
             error_message=f"Missing column(s) in dataset: {missing_cols}"
         )
 
-    filtered_df, source_rows = _apply_filters(df, filters)
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "group_and_sum", inputs, filters, source_file, source_sheet, exc
+        )
     filtered_df = filtered_df.copy()
-    filtered_df[sum_column_name] = pd.to_numeric(filtered_df[sum_column_name], errors='coerce')
+    try:
+        filtered_df[sum_column_name] = _validated_numeric_series(
+            filtered_df[sum_column_name], sum_column_name
+        )
+    except ValueError as exc:
+        return _numeric_error_packet(
+            "group_and_sum", inputs, filters, source_rows, source_file, source_sheet, exc
+        )
 
     grouped = filtered_df.groupby(group_column)[sum_column_name].sum(skipna=True).to_dict()
 
@@ -298,7 +423,7 @@ def calculate_percentage_change(val1: float, val2: float, source_file: str = "",
 
 def compare_columns(df: pd.DataFrame, col1: str, col2: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """Compares summary statistics (mean, sum, min, max) between two numeric columns."""
-    inputs = {"col1": col1, "col2": col2, "filters": filters}
+    inputs = {"col1": col1, "col2": col2, "filters": filters, "null_policy": "exclude"}
 
     if df is None:
         return CalculationPacket(
@@ -323,9 +448,19 @@ def compare_columns(df: pd.DataFrame, col1: str, col2: str, filters: Optional[Di
             error_message=f"Missing column(s) in dataset: {missing}"
         )
 
-    filtered_df, source_rows = _apply_filters(df, filters)
-    s1 = pd.to_numeric(filtered_df[col1], errors='coerce').dropna()
-    s2 = pd.to_numeric(filtered_df[col2], errors='coerce').dropna()
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "compare_columns", inputs, filters, source_file, source_sheet, exc
+        )
+    try:
+        s1 = _validated_numeric_series(filtered_df[col1], col1).dropna()
+        s2 = _validated_numeric_series(filtered_df[col2], col2).dropna()
+    except ValueError as exc:
+        return _numeric_error_packet(
+            "compare_columns", inputs, filters, source_rows, source_file, source_sheet, exc
+        )
 
     res = {
         col1: {

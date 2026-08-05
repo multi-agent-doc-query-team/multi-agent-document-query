@@ -214,9 +214,13 @@ cd multi-agent-document-query
 
 #### 1. Ingestion Adapters (`app/ingestion/tabular.py`)
 
-- **`CSVParser`**: Parses `.csv` files. Uses `charset-normalizer` for encoding detection and enforces a strict **5,000-row limit** per file. Emits `SourceUnit` (`unit_type="sheet"`).
-- **`ExcelParser`**: Parses `.xlsx` and `.xls` files. Reads all sheets, tracks cumulative row limits (max 5,000 rows across sheets), and stores cached displayed values (`formula_policy="cached_displayed_values"`). Emits `SourceUnit` per sheet (`unit_type="sheet"`).
-- **`LASParser`**: Parses Log ASCII Standard well-log files using `lasio`. Extracts header info (~Version, ~Well, ~Parameter), curve metadata, depth ranges `[start_depth, stop_depth]`, null markers (`-999.25`), and depth-indexed records. Emits `SourceUnit` (`unit_type="las_interval"`).
+- **Normalized table schema**: Every table exposes a deterministic `table_id`, file/sheet identity, row and column counts, typed column metadata, normalized rows, formula policy, and format-specific metadata.
+- **Stable row identity**: Every row contains a deterministic `row_id`, physical `row_number`, JSON-safe normalized `values`, and a source-specific `citation_locator`. Row identity includes table identity, physical position, and values, so duplicate values on different rows remain independently traceable.
+- **Shared integration boundary**: Normalized rows are also exposed through `SourceUnit.metadata["rows"]`, allowing storage, chunking, retrieval, and calculation modules to consume row traceability without importing Intern 3's internal models.
+- **Units policy**: CSV and Excel accept units only when explicitly declared in headers such as `Revenue [USD]` or `Depth (m)`. Missing units are not guessed. LAS units come from curve metadata. `unit_source` is `header`, `las_curve`, or `unspecified`.
+- **`CSVParser`**: Parses `.csv` files, detects encoding, enforces the 5,000-row limit, and emits a table-identified `SourceUnit` with normalized row metadata.
+- **`ExcelParser`**: Parses `.xlsx` and `.xls`, reads all sheets, and enforces a cumulative 5,000-row limit. Each sheet has independent table and row identities. For `.xlsx`, formula metadata records cell, formula text, cached displayed value, and availability without executing formulas. The policy is `cached_displayed_values_no_formula_execution`; missing cached values generate warnings. Merged ranges, hidden rows, and empty physical rows are recorded under `excel_structure`. Merged values remain at anchor cells, hidden-row values remain included, and empty-row positions are reported. Legacy `.xls` parsing remains available through pandas/xlrd, with a warning when openpyxl cannot inspect formula and structure metadata.
+- **`LASParser`**: Parses Log ASCII Standard well logs, including header data, curve metadata and units, depth ranges, null markers, and depth-indexed records with row IDs and depth citations. Emits `SourceUnit` (`unit_type="las_interval"`).
 - **`ParserRegistry` Integration**: All three parsers are registered in `app/ingestion/registry.py` for MIME types `text/csv`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/vnd.ms-excel`, and `application/vnd.las`.
 
 #### 2. Controlled Calculations Engine (`app/calculations/tools.py`)
@@ -230,15 +234,15 @@ Implements 8 fixed, deterministic calculation tools for **Agent 3 (Tabular Analy
 6. `calculate_percentage_change`: Computes relative percentage change `((v2 - v1) / abs(v1)) * 100`.
 7. `compare_columns`: Compares summary statistics across two columns.
 8. `analyze_las_interval`: Computes curve metrics (min, max, mean, null count) within a depth interval.
-- **Safety**: Rejects arbitrary SQL/Python string execution attempts and returns immutable `CalculationPacket` objects.
+- **Safety**: Rejects arbitrary SQL/Python string execution attempts and returns schema-validated `CalculationPacket` objects. Contract immutability is tracked separately under Intern 3 task 7.
 
 #### 3. Test Coverage (`tests/test_tabular_calculations.py`)
 
-- `I3-U01`: CSV/Excel row limit (5,000 rows pass, 5,001 rows raise `ParserError`).
-- `I3-U02`: Excel multi-sheet parsing and formula display policy.
-- `I3-U03`: LAS curve metadata, units, null values, and depth interval extraction.
+- `I3-U01`: Row limits; deterministic table IDs; filename-independent identity; content-change identity; stable and unique row IDs; duplicate-row traceability; row-level `SourceUnit` exposure; explicit units without guessing.
+- `I3-U02`: Excel multi-sheet identities and citations; formula/display metadata; no-formula-execution policy; merged ranges; hidden rows; empty-row handling.
+- `I3-U03`: LAS curve metadata, authoritative units, null values, depth intervals, stable rows, and depth citations.
 - `I3-U04`: Tool safety, column validation, divide-by-zero, rejection of unapproved operations.
-- `I3-INT01`: Agent 3 tool handoff returning immutable `CalculationPacket`.
+- `I3-INT01`: Agent 3 tool handoff returning a schema-valid `CalculationPacket` with operation, inputs, filters, result, source rows, file, and sheet.
 
 
 ### Intern 4

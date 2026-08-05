@@ -1,6 +1,9 @@
 import io
 import os
 import hashlib
+import json
+import re
+from datetime import date, datetime
 from typing import List, Dict, Any, Optional
 import pandas as pd
 from pydantic import BaseModel, Field
@@ -19,21 +22,230 @@ class TabularColumnSchema(BaseModel):
     name: str
     data_type: str
     units: Optional[str] = None
+    unit_source: str = "unspecified"
+
+
+class TabularRowSchema(BaseModel):
+    row_id: str
+    row_number: int
+    values: Dict[str, Any]
+    citation_locator: str
+
+
+class FormulaCellMetadata(BaseModel):
+    cell: str
+    formula: str
+    displayed_value: Any = None
+    displayed_value_available: bool
+
+
+class ExcelSheetStructure(BaseModel):
+    merged_ranges: List[str] = Field(default_factory=list)
+    hidden_rows: List[int] = Field(default_factory=list)
+    empty_rows: List[int] = Field(default_factory=list)
+    handling_policy: str = "preserve_values_and_record_structure"
 
 
 class TabularMetadata(BaseModel):
+    table_id: str
     file_name: str
     sheet_name: Optional[str] = None
     row_count: int
     column_count: int
     columns: List[TabularColumnSchema]
-    formula_policy: str = "cached_displayed_values"
+    rows: List[TabularRowSchema] = Field(default_factory=list)
+    formula_policy: str = "not_applicable"
+    formula_cells: List[FormulaCellMetadata] = Field(default_factory=list)
+    excel_structure: Optional[ExcelSheetStructure] = None
 
 
 def _generate_deterministic_id(prefix: str, content: str) -> str:
     """Generates a stable ID based on content hash."""
     content_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
     return f"{prefix}_{content_hash[:16]}"
+
+
+_HEADER_UNIT_PATTERN = re.compile(
+    r"^.+?\s*(?:\[\s*(?P<bracket>[^\[\]]+)\s*\]|\(\s*(?P<paren>[^()]+)\s*\))\s*$"
+)
+
+
+def _column_schema(name: Any, data_type: Any) -> TabularColumnSchema:
+    """Build column metadata, accepting units only when declared in the header."""
+    column_name = str(name)
+    match = _HEADER_UNIT_PATTERN.match(column_name)
+    declared_unit = None
+    if match:
+        declared_unit = (match.group("bracket") or match.group("paren") or "").strip()
+    return TabularColumnSchema(
+        name=column_name,
+        data_type=str(data_type),
+        units=declared_unit or None,
+        unit_source="header" if declared_unit else "unspecified",
+    )
+
+
+def _generate_table_id(table_kind: str, table_name: str, df: pd.DataFrame) -> str:
+    """Return a stable table identity derived from its name, schema, and values."""
+    normalized_table = df.to_json(
+        orient="split",
+        date_format="iso",
+        date_unit="us",
+        default_handler=str,
+    )
+    identity_content = f"{table_kind}\n{table_name}\n{normalized_table}"
+    return _generate_deterministic_id("table", identity_content)
+
+
+def _normalized_records(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Convert DataFrame values into deterministic, JSON-safe row dictionaries."""
+    return json.loads(
+        df.to_json(
+            orient="records",
+            date_format="iso",
+            date_unit="us",
+            default_handler=str,
+        )
+    )
+
+
+def _build_row_metadata(
+    df: pd.DataFrame,
+    table_id: str,
+    citation_prefix: str,
+    first_source_row: int = 2,
+    locator_values: Optional[List[Any]] = None,
+) -> List[TabularRowSchema]:
+    """Build stable row identities and source locators for normalized table rows."""
+    rows: List[TabularRowSchema] = []
+    records = _normalized_records(df)
+    for offset, values in enumerate(records):
+        row_number = first_source_row + offset
+        normalized_values = json.dumps(
+            values,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        row_id = _generate_deterministic_id(
+            "row",
+            f"{table_id}\n{row_number}\n{normalized_values}",
+        )
+        locator_value = locator_values[offset] if locator_values is not None else row_number
+        rows.append(
+            TabularRowSchema(
+                row_id=row_id,
+                row_number=row_number,
+                values=values,
+                citation_locator=f"{citation_prefix}{locator_value}",
+            )
+        )
+    return rows
+
+
+def _source_unit_row_metadata(rows: List[TabularRowSchema]) -> List[Dict[str, Any]]:
+    """Serialize normalized rows at the shared SourceUnit integration boundary."""
+    return [row.model_dump(mode="json") for row in rows]
+
+
+def _json_safe_scalar(value: Any) -> Any:
+    """Normalize an Excel cached value for metadata serialization."""
+    if value is None:
+        return None
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if hasattr(value, "item"):
+        value = value.item()
+    return value
+
+
+def _extract_excel_formula_metadata(
+    file_bytes: bytes,
+) -> tuple[
+    Dict[str, List[FormulaCellMetadata]],
+    Dict[str, ExcelSheetStructure],
+    List[str],
+]:
+    """Read formulas and cached displayed values without evaluating workbook code."""
+    try:
+        from openpyxl import load_workbook
+
+        formula_book = load_workbook(
+            io.BytesIO(file_bytes),
+            data_only=False,
+            read_only=False,
+            keep_links=False,
+        )
+        value_book = load_workbook(
+            io.BytesIO(file_bytes),
+            data_only=True,
+            read_only=True,
+            keep_links=False,
+        )
+    except Exception as exc:
+        return {}, {}, [f"Excel formula and structure metadata unavailable: {exc}"]
+
+    formulas_by_sheet: Dict[str, List[FormulaCellMetadata]] = {}
+    structures_by_sheet: Dict[str, ExcelSheetStructure] = {}
+    warnings: List[str] = []
+    try:
+        for sheet_name in formula_book.sheetnames:
+            formula_sheet = formula_book[sheet_name]
+            value_sheet = value_book[sheet_name]
+            formula_cells: List[FormulaCellMetadata] = []
+            merged_ranges = sorted(str(cell_range) for cell_range in formula_sheet.merged_cells.ranges)
+            hidden_rows = sorted(
+                row_number
+                for row_number, dimension in formula_sheet.row_dimensions.items()
+                if dimension.hidden
+            )
+            empty_rows = []
+            for row_number in range(1, formula_sheet.max_row + 1):
+                if all(
+                    formula_sheet.cell(row=row_number, column=column_number).value is None
+                    for column_number in range(1, formula_sheet.max_column + 1)
+                ):
+                    empty_rows.append(row_number)
+            structures_by_sheet[sheet_name] = ExcelSheetStructure(
+                merged_ranges=merged_ranges,
+                hidden_rows=hidden_rows,
+                empty_rows=empty_rows,
+            )
+            if merged_ranges:
+                warnings.append(
+                    f"Sheet '{sheet_name}' contains merged ranges {merged_ranges}; values are preserved at their anchor cells."
+                )
+            if hidden_rows:
+                warnings.append(
+                    f"Sheet '{sheet_name}' contains hidden rows {hidden_rows}; their values remain included."
+                )
+            if empty_rows:
+                warnings.append(
+                    f"Sheet '{sheet_name}' contains empty rows {empty_rows}; their positions are recorded."
+                )
+            for row in formula_sheet.iter_rows():
+                for cell in row:
+                    if cell.data_type != "f":
+                        continue
+                    displayed_value = _json_safe_scalar(value_sheet[cell.coordinate].value)
+                    available = displayed_value is not None
+                    formula_cells.append(
+                        FormulaCellMetadata(
+                            cell=cell.coordinate,
+                            formula=str(cell.value),
+                            displayed_value=displayed_value,
+                            displayed_value_available=available,
+                        )
+                    )
+                    if not available:
+                        warnings.append(
+                            f"Sheet '{sheet_name}' formula cell {cell.coordinate} has no cached displayed value."
+                        )
+            formulas_by_sheet[sheet_name] = formula_cells
+    finally:
+        formula_book.close()
+        value_book.close()
+    return formulas_by_sheet, structures_by_sheet, warnings
 
 
 class CSVParser:
@@ -71,15 +283,20 @@ class CSVParser:
             )
 
         col_schemas = [
-            TabularColumnSchema(name=str(col), data_type=str(df[col].dtype))
+            _column_schema(col, df[col].dtype)
             for col in df.columns
         ]
 
+        table_id = _generate_table_id("csv", "default_sheet", df)
+        rows = _build_row_metadata(df, table_id, "CSV row ")
+
         table_meta = TabularMetadata(
+            table_id=table_id,
             file_name=filename,
             row_count=row_count,
             column_count=len(df.columns),
-            columns=col_schemas
+            columns=col_schemas,
+            rows=rows,
         ).model_dump()
 
         # Markdown representation of the tabular data
@@ -93,7 +310,13 @@ class CSVParser:
             unit_id=unit_id,
             unit_type="sheet",
             content=content_summary,
-            metadata={"filename": filename, "row_count": row_count, "column_count": len(df.columns)},
+            metadata={
+                "filename": filename,
+                "table_id": table_id,
+                "row_count": row_count,
+                "column_count": len(df.columns),
+                "rows": _source_unit_row_metadata(rows),
+            },
             citation_locator=citation
         )
 
@@ -137,6 +360,8 @@ class ExcelParser:
         table_metadata: Dict[str, Any] = {}
         warnings: List[str] = []
         total_rows = 0
+        formulas_by_sheet, structures_by_sheet, formula_warnings = _extract_excel_formula_metadata(file_bytes)
+        warnings.extend(formula_warnings)
 
         for sheet_name in excel_file.sheet_names:
             try:
@@ -153,17 +378,28 @@ class ExcelParser:
                 )
 
             col_schemas = [
-                TabularColumnSchema(name=str(col), data_type=str(df[col].dtype))
+                _column_schema(col, df[col].dtype)
                 for col in df.columns
             ]
 
+            table_id = _generate_table_id("excel", sheet_name, df)
+            rows = _build_row_metadata(
+                df,
+                table_id,
+                f"Sheet '{sheet_name}' row ",
+            )
+
             table_meta = TabularMetadata(
+                table_id=table_id,
                 file_name=filename,
                 sheet_name=sheet_name,
                 row_count=sheet_rows,
                 column_count=len(df.columns),
                 columns=col_schemas,
-                formula_policy="cached_displayed_values"
+                rows=rows,
+                formula_policy="cached_displayed_values_no_formula_execution",
+                formula_cells=formulas_by_sheet.get(sheet_name, []),
+                excel_structure=structures_by_sheet.get(sheet_name),
             ).model_dump()
 
             table_metadata[sheet_name] = table_meta
@@ -179,7 +415,13 @@ class ExcelParser:
                 unit_id=unit_id,
                 unit_type="sheet",
                 content=sheet_content,
-                metadata={"filename": filename, "sheet_name": sheet_name, "row_count": sheet_rows},
+                metadata={
+                    "filename": filename,
+                    "table_id": table_id,
+                    "sheet_name": sheet_name,
+                    "row_count": sheet_rows,
+                    "rows": _source_unit_row_metadata(rows),
+                },
                 citation_locator=citation
             )
             source_units.append(unit)
@@ -246,7 +488,8 @@ class LASParser:
                 TabularColumnSchema(
                     name=curve.mnemonic,
                     data_type="float64",
-                    units=curve.unit if curve.unit else None
+                    units=curve.unit if curve.unit else None,
+                    unit_source="las_curve" if curve.unit else "unspecified",
                 )
             )
 
@@ -258,7 +501,10 @@ class LASParser:
         curve_unit = las.curves[0].unit if las.curves and hasattr(las.curves[0], 'unit') else ''
         depth_unit = (strt_unit.strip() or curve_unit.strip() or "FT")
 
-        data_md = df.head(100).to_markdown() if not df.empty else "[NO LOG DATA]"
+        # The normalized document must contain every accepted LAS record. Truncating
+        # this representation would make later records unavailable to hashing,
+        # storage, retrieval, and calculations.
+        data_md = df.to_markdown() if not df.empty else "[NO LOG DATA]"
         complete_content = (
             f"--- LAS File: {filename} ---\n"
             + "\n".join(header_info) + "\n"
@@ -269,6 +515,16 @@ class LASParser:
 
         unit_id = _generate_deterministic_id("unit_las", complete_content)
         citation = f"Depth Interval {start_depth}-{stop_depth} {depth_unit}"
+        las_table_df = df.reset_index()
+        table_id = _generate_table_id("las", "las_data", las_table_df)
+        depth_values = list(df.index)
+        rows = _build_row_metadata(
+            las_table_df,
+            table_id,
+            f"Depth {depth_unit} ",
+            first_source_row=1,
+            locator_values=depth_values,
+        )
 
         unit = SourceUnit(
             unit_id=unit_id,
@@ -276,11 +532,13 @@ class LASParser:
             content=complete_content,
             metadata={
                 "filename": filename,
+                "table_id": table_id,
                 "start_depth": start_depth,
                 "stop_depth": stop_depth,
                 "depth_unit": depth_unit,
                 "row_count": row_count,
-                "null_value": las.well.NULL.value if hasattr(las.well, 'NULL') else -999.25
+                "null_value": las.well.NULL.value if hasattr(las.well, 'NULL') else -999.25,
+                "rows": _source_unit_row_metadata(rows),
             },
             citation_locator=citation
         )
@@ -288,10 +546,12 @@ class LASParser:
         doc_id = _generate_deterministic_id("doc_las", complete_content)
 
         table_meta = TabularMetadata(
+            table_id=table_id,
             file_name=filename,
             row_count=row_count,
             column_count=len(las.curves),
-            columns=col_schemas
+            columns=col_schemas,
+            rows=rows,
         ).model_dump()
 
         return ParsedDocument(

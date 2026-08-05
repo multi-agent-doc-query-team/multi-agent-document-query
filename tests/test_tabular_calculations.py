@@ -23,6 +23,7 @@ def test_i3_u01_csv_excel_row_limits():
     assert isinstance(parsed_csv_5k, ParsedDocument)
     assert len(parsed_csv_5k.source_units) == 1
     assert parsed_csv_5k.source_units[0].metadata["row_count"] == 5000
+    assert parsed_csv_5k.table_metadata["default_sheet"]["table_id"].startswith("table_")
 
     # 2. Test CSV over limit (5,001 rows)
     data_5001 = {"id": list(range(5001)), "val": [x * 1.5 for x in range(5001)]}
@@ -63,7 +64,160 @@ def test_i3_u02_excel_multi_sheet_and_formula_policy():
     assert len(parsed_doc.source_units) == 2
     assert "Sales" in parsed_doc.table_metadata
     assert "Costs" in parsed_doc.table_metadata
-    assert parsed_doc.table_metadata["Sales"]["formula_policy"] == "cached_displayed_values"
+    assert parsed_doc.table_metadata["Sales"]["formula_policy"] == "cached_displayed_values_no_formula_execution"
+    assert parsed_doc.table_metadata["Sales"]["table_id"] != parsed_doc.table_metadata["Costs"]["table_id"]
+    assert parsed_doc.source_units[0].metadata["table_id"] == parsed_doc.table_metadata["Sales"]["table_id"]
+
+
+def test_i3_u01_table_ids_are_deterministic_and_filename_independent():
+    """Task 1: table identity is stable for the same normalized table content."""
+    csv_bytes = b"name,value\nalpha,10\nbeta,20\n"
+
+    first = CSVParser().parse(csv_bytes, "first-name.csv")
+    second = CSVParser().parse(csv_bytes, "renamed.csv")
+
+    first_id = first.table_metadata["default_sheet"]["table_id"]
+    second_id = second.table_metadata["default_sheet"]["table_id"]
+    assert first_id == second_id
+    assert first.source_units[0].metadata["table_id"] == first_id
+
+
+def test_i3_u01_row_ids_are_stable_unique_and_citation_ready():
+    """Task 1: every normalized row has a stable ID and source locator."""
+    csv_bytes = b"name,value\nalpha,10\nbeta,20\n"
+
+    first = CSVParser().parse(csv_bytes, "first-name.csv")
+    second = CSVParser().parse(csv_bytes, "renamed.csv")
+    first_rows = first.table_metadata["default_sheet"]["rows"]
+    second_rows = second.table_metadata["default_sheet"]["rows"]
+
+    assert [row["row_id"] for row in first_rows] == [row["row_id"] for row in second_rows]
+    assert len({row["row_id"] for row in first_rows}) == 2
+    assert first_rows[0]["row_number"] == 2
+    assert first_rows[0]["values"] == {"name": "alpha", "value": 10}
+    assert first_rows[0]["citation_locator"] == "CSV row 2"
+
+
+def test_i3_u01_source_units_expose_normalized_rows():
+    """Task 1 integration: shared SourceUnit metadata exposes row traceability."""
+    parsed = CSVParser().parse(b"name,value\nalpha,10\nbeta,20\n", "data.csv")
+
+    table_rows = parsed.table_metadata["default_sheet"]["rows"]
+    unit_rows = parsed.source_units[0].metadata["rows"]
+
+    assert unit_rows == table_rows
+    assert all(set(row) == {"row_id", "row_number", "values", "citation_locator"} for row in unit_rows)
+    assert [row["citation_locator"] for row in unit_rows] == ["CSV row 2", "CSV row 3"]
+
+
+def test_i3_u01_identity_changes_with_values_and_duplicate_rows_remain_unique():
+    """Task 1: content changes alter identity while repeated physical rows stay traceable."""
+    original = CSVParser().parse(b"name,value\nalpha,10\nalpha,10\n", "data.csv")
+    changed = CSVParser().parse(b"name,value\nalpha,10\nalpha,11\n", "data.csv")
+
+    original_meta = original.table_metadata["default_sheet"]
+    changed_meta = changed.table_metadata["default_sheet"]
+    original_rows = original_meta["rows"]
+
+    assert original_meta["table_id"] != changed_meta["table_id"]
+    assert original_rows[0]["values"] == original_rows[1]["values"]
+    assert original_rows[0]["row_id"] != original_rows[1]["row_id"]
+    assert [row["row_number"] for row in original_rows] == [2, 3]
+
+
+def test_i3_u01_column_units_require_explicit_source_metadata():
+    """Task 1: declared units are preserved and undeclared units are not guessed."""
+    parsed = CSVParser().parse(
+        b"Revenue [USD],Depth (m),Description\n100,20,first\n",
+        "measurements.csv",
+    )
+    columns = {
+        column["name"]: column
+        for column in parsed.table_metadata["default_sheet"]["columns"]
+    }
+
+    assert columns["Revenue [USD]"]["units"] == "USD"
+    assert columns["Revenue [USD]"]["unit_source"] == "header"
+    assert columns["Depth (m)"]["units"] == "m"
+    assert columns["Description"]["units"] is None
+    assert columns["Description"]["unit_source"] == "unspecified"
+
+
+def test_i3_u02_excel_formula_and_displayed_value_metadata():
+    """Task 1/3: formulas are recorded but never executed by the parser."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Calculations"
+    sheet.append(["Amount", "Double"])
+    sheet.append([10, "=A2*2"])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    parsed = ExcelParser().parse(buffer.getvalue(), "formulas.xlsx")
+    metadata = parsed.table_metadata["Calculations"]
+
+    assert metadata["formula_policy"] == "cached_displayed_values_no_formula_execution"
+    assert metadata["formula_cells"] == [{
+        "cell": "B2",
+        "formula": "=A2*2",
+        "displayed_value": None,
+        "displayed_value_available": False,
+    }]
+    assert any("B2 has no cached displayed value" in warning for warning in parsed.warnings)
+
+
+def test_i3_u02_excel_merged_hidden_and_empty_row_handling():
+    """Task 3: workbook structure is preserved or explicitly represented."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Structured"
+    sheet.merge_cells("A1:B1")
+    sheet["A1"] = "Measurements"
+    sheet.append([10, 20])
+    sheet.append([30, 40])
+    sheet.row_dimensions[3].hidden = True
+    sheet.append([None, None])
+    sheet.append([50, 60])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    parsed = ExcelParser().parse(buffer.getvalue(), "structured.xlsx")
+    structure = parsed.table_metadata["Structured"]["excel_structure"]
+
+    assert structure["merged_ranges"] == ["A1:B1"]
+    assert structure["hidden_rows"] == [3]
+    assert structure["empty_rows"] == [4]
+    assert structure["handling_policy"] == "preserve_values_and_record_structure"
+    assert any("anchor cells" in warning for warning in parsed.warnings)
+    assert any("values remain included" in warning for warning in parsed.warnings)
+
+
+def test_i3_u02_excel_rows_have_sheet_scoped_citations():
+    """Task 1: each Excel sheet exposes independent table and row identities."""
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame({"Value [kg]": [10, 20]}).to_excel(
+            writer, sheet_name="Mass", index=False
+        )
+        pd.DataFrame({"Value [kg]": [10, 20]}).to_excel(
+            writer, sheet_name="Backup", index=False
+        )
+
+    parsed = ExcelParser().parse(buffer.getvalue(), "measurements.xlsx")
+    mass = parsed.table_metadata["Mass"]
+    backup = parsed.table_metadata["Backup"]
+
+    assert mass["table_id"] != backup["table_id"]
+    assert mass["columns"][0]["units"] == "kg"
+    assert [row["citation_locator"] for row in mass["rows"]] == [
+        "Sheet 'Mass' row 2",
+        "Sheet 'Mass' row 3",
+    ]
+    assert parsed.source_units[0].metadata["rows"] == mass["rows"]
 
 
 def test_i3_u03_las_parsing():
@@ -105,6 +259,45 @@ def test_i3_u03_las_parsing():
     assert unit.metadata["stop_depth"] == 105.0
     assert unit.metadata["null_value"] == -999.25
     assert unit.citation_locator == "Depth Interval 100.0-105.0 M"
+    las_columns = parsed_doc.table_metadata["las_data"]["columns"]
+    assert next(column for column in las_columns if column["name"] == "GR")["units"] == "GAPI"
+    assert next(column for column in las_columns if column["name"] == "GR")["unit_source"] == "las_curve"
+    las_rows = parsed_doc.table_metadata["las_data"]["rows"]
+    assert len(las_rows) == 6
+    assert las_rows[0]["row_number"] == 1
+    assert las_rows[0]["citation_locator"] == "Depth M 100.0"
+    assert las_rows[-1]["citation_locator"] == "Depth M 105.0"
+    assert unit.metadata["rows"] == las_rows
+
+
+def test_i3_u03_las_normalized_content_includes_records_after_row_100():
+    """Task 4: complete LAS normalization must never truncate accepted records."""
+    def build_las(last_value: float) -> bytes:
+        records = [f"{1000 + index:.1f} {float(index):.1f}" for index in range(101)]
+        records[-1] = f"1100.0 {last_value:.1f}"
+        text = """~VERSION INFORMATION
+ VERS. 2.0 : CWLS LOG ASCII STANDARD
+ WRAP. NO : ONE LINE PER DEPTH STEP
+~WELL INFORMATION
+ STRT.M 1000.0 : START DEPTH
+ STOP.M 1100.0 : STOP DEPTH
+ STEP.M 1.0 : STEP
+ NULL. -999.25 : NULL VALUE
+~CURVE INFORMATION
+ DEPT.M : DEPTH
+ GR.GAPI : GAMMA RAY
+~ASCII LOG DATA
+""" + "\n".join(records) + "\n"
+        return text.encode("utf-8")
+
+    first = LASParser().parse(build_las(100.0), "complete.las")
+    changed_after_100 = LASParser().parse(build_las(999.0), "complete.las")
+
+    assert "1100" in first.complete_normalized_content
+    assert "100" in first.complete_normalized_content
+    assert len(first.table_metadata["las_data"]["rows"]) == 101
+    assert first.document_id != changed_after_100.document_id
+    assert first.table_metadata["las_data"]["table_id"] != changed_after_100.table_metadata["las_data"]["table_id"]
 
 
 def test_i3_u04_controlled_tool_safety():
@@ -131,10 +324,20 @@ def test_i3_u04_controlled_tool_safety():
     assert pkt.status == "error"
     assert "not found" in pkt.error_message
 
-    # 2. Text numeric conversion & robust sum
+    # 2. Non-null invalid numerics are rejected instead of silently discarded
     pkt_sum = sum_column(df, column="Amount", filters={"Category": "A"}, source_file="test.csv")
-    assert pkt_sum.status == "success"
-    assert pkt_sum.result == 100.0  # '100' converted to 100, 'invalid_num' skipped
+    assert pkt_sum.status == "error"
+    assert "non-numeric values" in pkt_sum.error_message
+
+    # Numeric text is converted when every non-null value is valid
+    clean_sum = sum_column(
+        pd.DataFrame({"Amount": ["100", "200", None]}),
+        column="Amount",
+        source_file="test.csv",
+    )
+    assert clean_sum.status == "success"
+    assert clean_sum.result == 300.0
+    assert clean_sum.inputs["null_policy"] == "exclude"
 
     # 3. Divide by zero in percentage change
     pkt_pct = calculate_percentage_change(val1=0.0, val2=150.0, source_file="test.csv")
@@ -145,6 +348,45 @@ def test_i3_u04_controlled_tool_safety():
     pkt_unapproved = execute_calculation("eval('import os; os.system(\"dir\")')", df=df, kwargs={}, source_file="test.csv")
     assert pkt_unapproved.status == "error"
     assert "not an approved controlled calculation tool" in pkt_unapproved.error_message
+
+
+def test_i3_u04_invalid_filters_are_rejected_before_calculation():
+    """Task 6: invalid filters must not silently broaden a calculation."""
+    from app.calculations.tools import filter_rows, sum_column
+
+    df = pd.DataFrame({"Category": ["A", "B"], "Amount": [100, 200]})
+
+    missing_column = sum_column(
+        df,
+        column="Amount",
+        filters={"Missing": "A"},
+        source_file="test.csv",
+    )
+    unsupported_operator = sum_column(
+        df,
+        column="Amount",
+        filters={"Amount": {"op": "contains", "val": 10}},
+        source_file="test.csv",
+    )
+    malformed_in = filter_rows(
+        df,
+        filters={"Category": {"in": "A"}},
+        source_file="test.csv",
+    )
+    incompatible_value = filter_rows(
+        df,
+        filters={"Amount": {"gt": "not-a-number"}},
+        source_file="test.csv",
+    )
+
+    assert missing_column.status == "error"
+    assert "Filter column 'Missing' not found" in missing_column.error_message
+    assert unsupported_operator.status == "error"
+    assert "Unsupported filter operator 'contains'" in unsupported_operator.error_message
+    assert malformed_in.status == "error"
+    assert "requires a list" in malformed_in.error_message
+    assert incompatible_value.status == "error"
+    assert "incompatible with its data type" in incompatible_value.error_message
 
 
 def test_i3_int01_agent3_tool_handoff():
@@ -178,4 +420,27 @@ def test_i3_int01_agent3_tool_handoff():
     assert pkt.source_file == "budgets.xlsx"
     assert pkt.source_sheet == "Sheet1"
     assert len(pkt.source_rows) == 4
+
+
+def test_i3_int01_calculation_packet_is_deeply_immutable():
+    """Task 7: packet fields and nested calculation evidence cannot be altered."""
+    from pydantic import ValidationError
+    from app.calculations.tools import execute_calculation
+
+    packet = execute_calculation(
+        operation="group_and_sum",
+        df=pd.DataFrame({"Department": ["Sales"], "Budget": [100]}),
+        kwargs={"group_column": "Department", "sum_column": "Budget"},
+        source_file="budgets.xlsx",
+        source_sheet="Sheet1",
+    )
+
+    with pytest.raises(ValidationError):
+        packet.result = {"Sales": 999}
+    with pytest.raises(TypeError, match="immutable"):
+        packet.result["Sales"] = 999
+    with pytest.raises(AttributeError):
+        packet.source_rows.append("row_forged")
+    with pytest.raises(TypeError, match="immutable"):
+        packet.inputs["group_column"] = "Forged"
 
