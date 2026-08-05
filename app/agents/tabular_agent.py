@@ -72,6 +72,7 @@ Output STRICT JSON with exactly these fields:
 {
   "operation": "<one of the tools above>",
   "arguments": {
+    "file_id": "<ID of the target document/table>",
     "column": "<column name if applicable>",
     "filters": {"<column>": "<value>"} or null,
     "group_by": "<column>" or null,
@@ -120,9 +121,9 @@ def _call_calculation_tool(
         )
 
     try:
-        from app.calculations.tools import execute_operation  # Intern 3 owns this
+        from app.calculations.tools import execute_calculation  # Intern 3 owns this
 
-        return execute_operation(
+        return execute_calculation(
             operation=operation,
             arguments=arguments,
             user_id=user_id,
