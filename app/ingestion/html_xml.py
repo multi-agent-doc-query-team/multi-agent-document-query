@@ -6,7 +6,6 @@ from bs4 import BeautifulSoup, Tag
 from defusedxml import ElementTree as DefusedET
 
 from app.contracts import ParsedDocument, SourceUnit
-from app.ingestion.registry import registry
 
 # ---------------------------------------------------------------------------
 # Shared utilities
@@ -273,10 +272,6 @@ class HTMLParser:
         )
 
 
-# Register the HTML parser with the central registry
-html_parser = HTMLParser()
-registry.register_adapter("text/html", html_parser)
-
 
 class XMLParser:
     """
@@ -415,9 +410,4 @@ class XMLParser:
             table_metadata=table_metadata,
             warnings=warnings
         )
-
-
-# Register the XML parser with the central registry
-xml_parser = XMLParser()
-registry.register_adapter("application/xml", xml_parser)
-registry.register_adapter("text/xml", xml_parser)
+
