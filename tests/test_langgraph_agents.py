@@ -105,7 +105,12 @@ def test_i6_u03_tabular_agent_tool_allowlist():
 # ─────────────────────────────────────────────────────────────────────────────
 def test_i6_u04_retry_and_call_limits():
     """Verify graph helper strictly guards LLM call counts."""
-    state = make_initial_state("Q", "u1", "s1", [])
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
     state["llm_call_count"] = MAX_LLM_CALLS
     
     with pytest.raises(RuntimeError, match="LLM call budget exceeded"):
@@ -140,7 +145,12 @@ def test_i6_u05_document_prompt_injection(MockChatOllama):
 # ─────────────────────────────────────────────────────────────────────────────
 def test_i6_int01_agent_2_3_fork_join():
     """Verify routing logic between planner, evidence, and tabular nodes."""
-    state = make_initial_state("Q", "u1", "s1", [])
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
     
     # Planner always goes to document_evidence first
     assert route_after_planner(state) == "document_evidence"
@@ -161,7 +171,12 @@ def test_i6_e2e01_full_graph_route():
     """Verify the core decision logic after the verification node."""
     from langgraph.graph import END
     
-    state = make_initial_state("Q", "u1", "s1", [])
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
     
     # PASS and ABSTAIN go to END
     state["route_decision"] = "PASS"
