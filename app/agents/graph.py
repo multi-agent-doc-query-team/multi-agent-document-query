@@ -231,10 +231,10 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
     """
     from app.agents.tabular_agent import run_tabular_agent  # late import
 
-    # Guard BEFORE calling: tabular agent makes 1 LLM call (tool selection)
-    # and potentially 1 more (correction). We guard the first here; the
-    # total is reconciled after the call returns.
-    new_call_count = _guard_llm_calls(state, increment=1)
+    # Guard BEFORE calling: tabular agent makes up to 2 LLM calls
+    # (1 tool selection + 1 possible correction). We guard for the
+    # worst case upfront so the budget is never silently exceeded.
+    new_call_count = _guard_llm_calls(state, increment=2)
 
     packets, new_correction_count, extra_llm_calls = run_tabular_agent(
         planner_output=state["planner_output"],
@@ -244,9 +244,9 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
         calculation_correction_count=state["calculation_correction_count"],
     )
 
-    # extra_llm_calls is 1 (tool selection) or 2 (tool selection + correction).
-    # We already accounted for 1 above; add any correction call now.
-    final_call_count = new_call_count + max(0, extra_llm_calls - 1)
+    # We guarded for 2 calls above. If the agent only used 1 (no correction),
+    # give the unused call back so downstream nodes get an accurate budget.
+    final_call_count = new_call_count - max(0, 2 - extra_llm_calls)
 
     return {
         "calculation_packets": state["calculation_packets"] + packets,
