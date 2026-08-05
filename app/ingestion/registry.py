@@ -133,3 +133,14 @@ from app.ingestion.html_xml import HTMLParser, XMLParser
 registry.register_adapter("text/html", HTMLParser())
 registry.register_adapter("application/xml", XMLParser())
 registry.register_adapter("text/xml", XMLParser())
+
+# Register Intern 3's deterministic tabular adapters.
+from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
+
+registry.register_adapter("text/csv", CSVParser())
+registry.register_adapter(
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ExcelParser(),
+)
+registry.register_adapter("application/vnd.ms-excel", ExcelParser())
+registry.register_adapter("application/vnd.las", LASParser())
