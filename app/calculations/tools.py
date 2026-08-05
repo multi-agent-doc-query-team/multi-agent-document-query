@@ -1,0 +1,547 @@
+import math
+from typing import Dict, Any, Optional, List, Tuple, Union
+import pandas as pd
+import numpy as np
+
+from app.contracts import CalculationPacket
+
+
+def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple[pd.DataFrame, List[str]]:
+    """
+    Applies deterministic filters to a DataFrame.
+    Supports equality (`col: val`), comparison ops (`col: {op: '>', val: 10}` or `col: {gt: 10}`),
+    and `in` lists (`col: {in: [a, b]}`).
+    Returns filtered DataFrame and source row indices.
+    """
+    if df is None or df.empty or not filters:
+        source_rows = [f"row_{i}" for i in df.index] if df is not None else []
+        return (df if df is not None else pd.DataFrame()), source_rows
+
+    filtered_df = df.copy()
+
+    for col, cond in filters.items():
+        if col not in filtered_df.columns:
+            continue
+
+        if isinstance(cond, dict):
+            if "op" in cond and "val" in cond:
+                op, val = cond["op"], cond["val"]
+                if op == "==":
+                    filtered_df = filtered_df[filtered_df[col] == val]
+                elif op == "!=":
+                    filtered_df = filtered_df[filtered_df[col] != val]
+                elif op == ">":
+                    filtered_df = filtered_df[filtered_df[col] > val]
+                elif op == ">=":
+                    filtered_df = filtered_df[filtered_df[col] >= val]
+                elif op == "<":
+                    filtered_df = filtered_df[filtered_df[col] < val]
+                elif op == "<=":
+                    filtered_df = filtered_df[filtered_df[col] <= val]
+            elif "gt" in cond:
+                filtered_df = filtered_df[filtered_df[col] > cond["gt"]]
+            elif "gte" in cond:
+                filtered_df = filtered_df[filtered_df[col] >= cond["gte"]]
+            elif "lt" in cond:
+                filtered_df = filtered_df[filtered_df[col] < cond["lt"]]
+            elif "lte" in cond:
+                filtered_df = filtered_df[filtered_df[col] <= cond["lte"]]
+            elif "eq" in cond:
+                filtered_df = filtered_df[filtered_df[col] == cond["eq"]]
+            elif "neq" in cond:
+                filtered_df = filtered_df[filtered_df[col] != cond["neq"]]
+            elif "in" in cond and isinstance(cond["in"], list):
+                filtered_df = filtered_df[filtered_df[col].isin(cond["in"])]
+        elif isinstance(cond, (list, tuple)):
+            filtered_df = filtered_df[filtered_df[col].isin(cond)]
+        else:
+            filtered_df = filtered_df[filtered_df[col] == cond]
+
+    source_rows = [f"row_{i}" for i in filtered_df.index]
+    return filtered_df, source_rows
+
+
+def inspect_schema(df: pd.DataFrame, source_file: str, source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Inspects DataFrame schema, row count, column data types, and missing values."""
+    if df is None:
+        return CalculationPacket(
+            operation="inspect_schema",
+            inputs={"source_file": source_file, "source_sheet": source_sheet},
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="DataFrame is None"
+        )
+
+    col_info = {}
+    for col in df.columns:
+        col_info[str(col)] = {
+            "dtype": str(df[col].dtype),
+            "null_count": int(df[col].isnull().sum()),
+            "non_null_count": int(df[col].notnull().sum())
+        }
+
+    result = {
+        "row_count": len(df),
+        "column_count": len(df.columns),
+        "columns": col_info
+    }
+
+    return CalculationPacket(
+        operation="inspect_schema",
+        inputs={"source_file": source_file, "source_sheet": source_sheet},
+        result=result,
+        source_rows=[f"row_{i}" for i in df.index],
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def filter_rows(df: pd.DataFrame, filters: Dict[str, Any], source_file: str, source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Filters table rows based on input criteria."""
+    if df is None:
+        return CalculationPacket(
+            operation="filter_rows",
+            inputs={"filters": filters},
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="DataFrame is None"
+        )
+
+    filtered_df, source_rows = _apply_filters(df, filters)
+
+    result = {
+        "matching_rows_count": len(filtered_df),
+        "sample_data": filtered_df.head(10).to_dict(orient="records")
+    }
+
+    return CalculationPacket(
+        operation="filter_rows",
+        inputs={"filters": filters},
+        filters=filters,
+        result=result,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def sum_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Calculates sum of a numeric column after applying optional row filters."""
+    inputs = {"column": column, "filters": filters}
+
+    if df is None or column not in df.columns:
+        return CalculationPacket(
+            operation="sum_column",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Column '{column}' not found in dataset."
+        )
+
+    filtered_df, source_rows = _apply_filters(df, filters)
+    numeric_series = pd.to_numeric(filtered_df[column], errors='coerce')
+
+    if numeric_series.dropna().empty:
+        return CalculationPacket(
+            operation="sum_column",
+            inputs=inputs,
+            filters=filters,
+            result=0.0,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="success"
+        )
+
+    total_sum = float(numeric_series.sum(skipna=True))
+
+    return CalculationPacket(
+        operation="sum_column",
+        inputs=inputs,
+        filters=filters,
+        result=total_sum,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def average_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Calculates average/mean of a numeric column after applying optional row filters."""
+    inputs = {"column": column, "filters": filters}
+
+    if df is None or column not in df.columns:
+        return CalculationPacket(
+            operation="average_column",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Column '{column}' not found in dataset."
+        )
+
+    filtered_df, source_rows = _apply_filters(df, filters)
+    numeric_series = pd.to_numeric(filtered_df[column], errors='coerce').dropna()
+
+    if numeric_series.empty:
+        return CalculationPacket(
+            operation="average_column",
+            inputs=inputs,
+            filters=filters,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"No valid numeric data in column '{column}' to compute average."
+        )
+
+    avg_val = float(numeric_series.mean())
+
+    return CalculationPacket(
+        operation="average_column",
+        inputs=inputs,
+        filters=filters,
+        result=avg_val,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def group_and_sum(df: pd.DataFrame, group_column: str, sum_column_name: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Groups dataset by a category column and computes total sum for target numeric column."""
+    inputs = {"group_column": group_column, "sum_column": sum_column_name, "filters": filters}
+
+    if df is None:
+        return CalculationPacket(
+            operation="group_and_sum",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="DataFrame is None"
+        )
+
+    missing_cols = [c for c in [group_column, sum_column_name] if c not in df.columns]
+    if missing_cols:
+        return CalculationPacket(
+            operation="group_and_sum",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Missing column(s) in dataset: {missing_cols}"
+        )
+
+    filtered_df, source_rows = _apply_filters(df, filters)
+    filtered_df = filtered_df.copy()
+    filtered_df[sum_column_name] = pd.to_numeric(filtered_df[sum_column_name], errors='coerce')
+
+    grouped = filtered_df.groupby(group_column)[sum_column_name].sum(skipna=True).to_dict()
+
+    return CalculationPacket(
+        operation="group_and_sum",
+        inputs=inputs,
+        filters=filters,
+        result=grouped,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def calculate_percentage_change(val1: float, val2: float, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """
+    Calculates percentage change from val1 to val2: ((val2 - val1) / abs(val1)) * 100.
+    Handles divide-by-zero safely.
+    """
+    inputs = {"val1": val1, "val2": val2}
+
+    if val1 == 0:
+        return CalculationPacket(
+            operation="calculate_percentage_change",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="Cannot calculate percentage change when initial value (val1) is zero."
+        )
+
+    pct_change = float(((val2 - val1) / abs(val1)) * 100.0)
+
+    return CalculationPacket(
+        operation="calculate_percentage_change",
+        inputs=inputs,
+        result=pct_change,
+        units="%",
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def compare_columns(df: pd.DataFrame, col1: str, col2: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Compares summary statistics (mean, sum, min, max) between two numeric columns."""
+    inputs = {"col1": col1, "col2": col2, "filters": filters}
+
+    if df is None:
+        return CalculationPacket(
+            operation="compare_columns",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="DataFrame is None"
+        )
+
+    missing = [c for c in [col1, col2] if c not in df.columns]
+    if missing:
+        return CalculationPacket(
+            operation="compare_columns",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Missing column(s) in dataset: {missing}"
+        )
+
+    filtered_df, source_rows = _apply_filters(df, filters)
+    s1 = pd.to_numeric(filtered_df[col1], errors='coerce').dropna()
+    s2 = pd.to_numeric(filtered_df[col2], errors='coerce').dropna()
+
+    res = {
+        col1: {
+            "mean": float(s1.mean()) if not s1.empty else None,
+            "sum": float(s1.sum()) if not s1.empty else None,
+            "min": float(s1.min()) if not s1.empty else None,
+            "max": float(s1.max()) if not s1.empty else None,
+            "count": len(s1)
+        },
+        col2: {
+            "mean": float(s2.mean()) if not s2.empty else None,
+            "sum": float(s2.sum()) if not s2.empty else None,
+            "min": float(s2.min()) if not s2.empty else None,
+            "max": float(s2.max()) if not s2.empty else None,
+            "count": len(s2)
+        },
+        "mean_difference": float(s2.mean() - s1.mean()) if (not s1.empty and not s2.empty) else None
+    }
+
+    return CalculationPacket(
+        operation="compare_columns",
+        inputs=inputs,
+        filters=filters,
+        result=res,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
+def analyze_las_interval(
+    las_df: pd.DataFrame,
+    curve: str,
+    start_depth: float,
+    stop_depth: float,
+    depth_curve: str = "DEPT",
+    null_value: float = -999.25,
+    source_file: str = ""
+) -> CalculationPacket:
+    """
+    Analyzes LAS curve values (min, max, mean, sample count, null count)
+    within a specified depth interval [start_depth, stop_depth].
+    """
+    inputs = {
+        "curve": curve,
+        "start_depth": start_depth,
+        "stop_depth": stop_depth,
+        "depth_curve": depth_curve,
+        "null_value": null_value
+    }
+
+    if las_df is None or las_df.empty:
+        return CalculationPacket(
+            operation="analyze_las_interval",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            status="error",
+            error_message="LAS DataFrame is empty or None"
+        )
+
+    # Determine depth index / column
+    if depth_curve in las_df.columns:
+        depth_series = las_df[depth_curve]
+    elif las_df.index.name and las_df.index.name.upper().startswith("DEP"):
+        depth_series = las_df.index.to_series()
+    else:
+        depth_series = las_df.index.to_series()
+
+    if curve not in las_df.columns:
+        return CalculationPacket(
+            operation="analyze_las_interval",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            status="error",
+            error_message=f"Curve '{curve}' not found in LAS dataset. Available curves: {list(las_df.columns)}"
+        )
+
+    min_d, max_d = min(start_depth, stop_depth), max(start_depth, stop_depth)
+    mask = (depth_series >= min_d) & (depth_series <= max_d)
+    interval_df = las_df[mask]
+
+    source_rows = [f"row_{idx}" for idx in interval_df.index]
+
+    raw_vals = interval_df[curve]
+    # Filter null markers
+    valid_vals = raw_vals[(raw_vals != null_value) & (raw_vals.notnull())]
+
+    if valid_vals.empty:
+        result = {
+            "curve": curve,
+            "start_depth": start_depth,
+            "stop_depth": stop_depth,
+            "total_samples": len(interval_df),
+            "valid_samples": 0,
+            "null_count": len(raw_vals) - len(valid_vals),
+            "mean": None,
+            "min": None,
+            "max": None
+        }
+    else:
+        result = {
+            "curve": curve,
+            "start_depth": start_depth,
+            "stop_depth": stop_depth,
+            "total_samples": len(interval_df),
+            "valid_samples": len(valid_vals),
+            "null_count": int((raw_vals == null_value).sum() + raw_vals.isnull().sum()),
+            "mean": float(valid_vals.mean()),
+            "min": float(valid_vals.min()),
+            "max": float(valid_vals.max())
+        }
+
+    return CalculationPacket(
+        operation="analyze_las_interval",
+        inputs=inputs,
+        result=result,
+        source_rows=source_rows,
+        source_file=source_file,
+        status="success"
+    )
+
+
+# Approved operation registry allowlist
+APPROVED_OPERATIONS = {
+    "inspect_schema": inspect_schema,
+    "filter_rows": filter_rows,
+    "sum_column": sum_column,
+    "average_column": average_column,
+    "group_and_sum": group_and_sum,
+    "calculate_percentage_change": calculate_percentage_change,
+    "compare_columns": compare_columns,
+    "analyze_las_interval": analyze_las_interval,
+}
+
+
+def execute_calculation(
+    operation: str,
+    df: Optional[pd.DataFrame] = None,
+    kwargs: Optional[Dict[str, Any]] = None,
+    source_file: str = "",
+    source_sheet: Optional[str] = None
+) -> CalculationPacket:
+    """
+    Central dispatcher facade for Agent 3 tool execution.
+    Only allows pre-approved deterministic operations. Rejects arbitrary code/SQL.
+    """
+    kwargs = kwargs or {}
+
+    if operation not in APPROVED_OPERATIONS:
+        return CalculationPacket(
+            operation=operation,
+            inputs=kwargs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Operation '{operation}' is not an approved controlled calculation tool."
+        )
+
+    op_func = APPROVED_OPERATIONS[operation]
+
+    try:
+        if operation == "calculate_percentage_change":
+            val1 = float(kwargs.get("val1", 0))
+            val2 = float(kwargs.get("val2", 0))
+            return op_func(val1=val1, val2=val2, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "inspect_schema":
+            return op_func(df=df, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "filter_rows":
+            filters = kwargs.get("filters", {})
+            return op_func(df=df, filters=filters, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "sum_column":
+            column = kwargs.get("column", "")
+            filters = kwargs.get("filters")
+            return op_func(df=df, column=column, filters=filters, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "average_column":
+            column = kwargs.get("column", "")
+            filters = kwargs.get("filters")
+            return op_func(df=df, column=column, filters=filters, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "group_and_sum":
+            group_col = kwargs.get("group_column", "")
+            sum_col = kwargs.get("sum_column", "")
+            filters = kwargs.get("filters")
+            return op_func(df=df, group_column=group_col, sum_column_name=sum_col, filters=filters, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "compare_columns":
+            col1 = kwargs.get("col1", "")
+            col2 = kwargs.get("col2", "")
+            filters = kwargs.get("filters")
+            return op_func(df=df, col1=col1, col2=col2, filters=filters, source_file=source_file, source_sheet=source_sheet)
+        elif operation == "analyze_las_interval":
+            curve = kwargs.get("curve", "")
+            start_depth = float(kwargs.get("start_depth", 0))
+            stop_depth = float(kwargs.get("stop_depth", 0))
+            depth_curve = kwargs.get("depth_curve", "DEPT")
+            null_val = float(kwargs.get("null_value", -999.25))
+            return op_func(las_df=df, curve=curve, start_depth=start_depth, stop_depth=stop_depth, depth_curve=depth_curve, null_value=null_val, source_file=source_file)
+        else:
+            return CalculationPacket(
+                operation=operation,
+                inputs=kwargs,
+                result=None,
+                source_file=source_file,
+                source_sheet=source_sheet,
+                status="error",
+                error_message=f"Unhandled operation dispatch: {operation}"
+            )
+    except Exception as e:
+        return CalculationPacket(
+            operation=operation,
+            inputs=kwargs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Execution error in '{operation}': {str(e)}"
+        )

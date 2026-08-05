@@ -207,8 +207,39 @@ cd multi-agent-document-query
 ### Intern 2
 *Pending.*
 
-### Intern 3
-*Pending.*
+### Intern 3 — CSV, Excel, LAS Ingestion & Controlled Calculations
+
+**Owner:** Intern 3  
+**Files:** `app/ingestion/tabular.py`, `app/calculations/tools.py`, `app/ingestion/registry.py`, `tests/test_tabular_calculations.py`
+
+#### 1. Ingestion Adapters (`app/ingestion/tabular.py`)
+
+- **`CSVParser`**: Parses `.csv` files. Uses `charset-normalizer` for encoding detection and enforces a strict **5,000-row limit** per file. Emits `SourceUnit` (`unit_type="sheet"`).
+- **`ExcelParser`**: Parses `.xlsx` and `.xls` files. Reads all sheets, tracks cumulative row limits (max 5,000 rows across sheets), and stores cached displayed values (`formula_policy="cached_displayed_values"`). Emits `SourceUnit` per sheet (`unit_type="sheet"`).
+- **`LASParser`**: Parses Log ASCII Standard well-log files using `lasio`. Extracts header info (~Version, ~Well, ~Parameter), curve metadata, depth ranges `[start_depth, stop_depth]`, null markers (`-999.25`), and depth-indexed records. Emits `SourceUnit` (`unit_type="las_interval"`).
+- **`ParserRegistry` Integration**: All three parsers are registered in `app/ingestion/registry.py` for MIME types `text/csv`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/vnd.ms-excel`, and `application/vnd.las`.
+
+#### 2. Controlled Calculations Engine (`app/calculations/tools.py`)
+
+Implements 8 fixed, deterministic calculation tools for **Agent 3 (Tabular Analysis Agent)**:
+1. `inspect_schema`: Returns column names, data types, row counts, null counts.
+2. `filter_rows`: Applies criteria filtering (`==`, `>`, `<`, `>=`, `<=`, `!=`, `in`).
+3. `sum_column`: Computes total sum of a numeric column.
+4. `average_column`: Computes average of a numeric column.
+5. `group_and_sum`: Performs group-by aggregation and sums target column.
+6. `calculate_percentage_change`: Computes relative percentage change `((v2 - v1) / abs(v1)) * 100`.
+7. `compare_columns`: Compares summary statistics across two columns.
+8. `analyze_las_interval`: Computes curve metrics (min, max, mean, null count) within a depth interval.
+- **Safety**: Rejects arbitrary SQL/Python string execution attempts and returns immutable `CalculationPacket` objects.
+
+#### 3. Test Coverage (`tests/test_tabular_calculations.py`)
+
+- `I3-U01`: CSV/Excel row limit (5,000 rows pass, 5,001 rows raise `ParserError`).
+- `I3-U02`: Excel multi-sheet parsing and formula display policy.
+- `I3-U03`: LAS curve metadata, units, null values, and depth interval extraction.
+- `I3-U04`: Tool safety, column validation, divide-by-zero, rejection of unapproved operations.
+- `I3-INT01`: Agent 3 tool handoff returning immutable `CalculationPacket`.
+
 
 ### Intern 4
 *Pending.*
