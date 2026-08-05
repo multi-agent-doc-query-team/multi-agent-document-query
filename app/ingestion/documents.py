@@ -100,9 +100,7 @@ class PDFParser:
             warnings=warnings
         )
 
-# Register the PDF parser with the central registry
-from app.ingestion.registry import registry
-registry.register_adapter("application/pdf", PDFParser())
+
 
 import io
 from pptx import Presentation
@@ -129,11 +127,13 @@ class PPTXParser:
             temp_dir = settings.TEMP_DIR
             os.makedirs(temp_dir, exist_ok=True)
             
-            with tempfile.NamedTemporaryFile(suffix=".ppt", dir=temp_dir, delete=False) as temp_in:
-                temp_in.write(file_bytes)
-                temp_in_path = temp_in.name
-                
+            temp_in_path = None
+            temp_out_path = None
             try:
+                with tempfile.NamedTemporaryFile(suffix=".ppt", dir=temp_dir, delete=False) as temp_in:
+                    temp_in.write(file_bytes)
+                    temp_in_path = temp_in.name
+                
                 # Run soffice conversion
                 cmd = ["soffice", "--headless", "--convert-to", "pptx", temp_in_path, "--outdir", str(temp_dir)]
                 subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -143,13 +143,19 @@ class PPTXParser:
                 
                 with open(temp_out_path, "rb") as f:
                     file_bytes = f.read()
-                    
-                os.remove(temp_in_path)
-                os.remove(temp_out_path)
             except Exception as e:
-                if os.path.exists(temp_in_path):
-                    os.remove(temp_in_path)
                 raise Exception(f"Failed to convert legacy .ppt to .pptx: {str(e)}") from e
+            finally:
+                if temp_in_path and os.path.exists(temp_in_path):
+                    try:
+                        os.remove(temp_in_path)
+                    except Exception:
+                        pass
+                if temp_out_path and os.path.exists(temp_out_path):
+                    try:
+                        os.remove(temp_out_path)
+                    except Exception:
+                        pass
             
         source_units: List[SourceUnit] = []
         warnings: List[str] = []
@@ -225,10 +231,6 @@ class PPTXParser:
             warnings=warnings
         )
 
-# Register the PPTX parser
-registry.register_adapter("application/vnd.openxmlformats-officedocument.presentationml.presentation", PPTXParser())
-# Legacy PPT is mapped to the same parser but will hit the NotImplementedError stub
-registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
 
 from docx import Document
 try:
@@ -322,14 +324,14 @@ class DOCXParser:
                     table_citation = f"Table {table_idx+1} in Section - {current_section_title}"
                     
                     unit = SourceUnit(
-                        table_unit_id,
-                        "row_group",
-                        table_content,
-                        {
+                        unit_id=table_unit_id,
+                        unit_type="row_group",
+                        content=table_content,
+                        metadata={
                             "section": current_section_title,
                             "table_index": table_idx + 1
                         },
-                        table_citation
+                        citation_locator=table_citation
                     )
                     source_units.append(unit)
                     full_text_blocks.append(table_content)
@@ -362,5 +364,4 @@ class DOCXParser:
             warnings=warnings
         )
 
-# Register the DOCX parser
-registry.register_adapter("application/vnd.openxmlformats-officedocument.wordprocessingml.document", DOCXParser())
+

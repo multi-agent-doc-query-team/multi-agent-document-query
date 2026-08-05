@@ -87,6 +87,22 @@ def test_upload_limits():
     with pytest.raises(ValidationError, match="CSV file exceeds the 5,000-row limit"):
         validate_upload_request(csv_req, bad_csv_bytes, 0)
 
+    # Tabular 5000 rows limit test (XLS)
+    xls_req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="table.xls",
+        content_type="application/vnd.ms-excel",
+        size_bytes=1024
+    )
+    mock_wb = MagicMock()
+    mock_sheet = MagicMock()
+    mock_sheet.nrows = 5001
+    mock_wb.sheets.return_value = [mock_sheet]
+    with patch("xlrd.open_workbook", return_value=mock_wb):
+        with pytest.raises(ValidationError, match="Excel file exceeds the 5,000-row limit"):
+            validate_upload_request(xls_req, b"dummy xls", 0)
+
 # ==========================================================
 # I2-U03: PDF/PPT/PPTX/DOCX parsing
 # ==========================================================
@@ -206,3 +222,55 @@ def test_services_question():
         
     with pytest.raises(ValueError, match="No files available"):
         handle_question("query", "user_123", "session_456", [])
+
+@patch("app.ingestion.documents.Document")
+def test_docx_parsing_with_table(mock_docx_document):
+    from docx.oxml.text.paragraph import CT_P
+    from docx.oxml.table import CT_Tbl
+    
+    mock_doc = MagicMock()
+    
+    mock_para = MagicMock(spec=CT_P)
+    mock_table = MagicMock(spec=CT_Tbl)
+    
+    mock_body = MagicMock()
+    mock_body.iterchildren.return_value = [mock_para, mock_table]
+    mock_doc.element.body = mock_body
+    mock_docx_document.return_value = mock_doc
+
+    mock_para_instance = MagicMock()
+    mock_para_instance.text = "Heading Section"
+    mock_para_instance.style.name = "Heading 1"
+    
+    mock_table_instance = MagicMock()
+    mock_row = MagicMock()
+    mock_cell = MagicMock()
+    mock_cell.text = "Cell Content"
+    mock_row.cells = [mock_cell]
+    mock_table_instance.rows = [mock_row]
+    mock_table_instance.columns = [mock_cell]
+    
+    with patch("app.ingestion.documents.Paragraph") as mock_para_class, \
+         patch("app.ingestion.documents.Table") as mock_table_class:
+        mock_para_class.return_value = mock_para_instance
+        mock_table_class.return_value = mock_table_instance
+        
+        parser = DOCXParser()
+        parsed = parser.parse(b"PK\x03\x04dummy", "test.docx")
+        
+        assert parsed.detected_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        assert len(parsed.source_units) == 2 # 1 section + 1 table
+        assert parsed.source_units[0].content == "Heading Section"
+        assert parsed.source_units[1].content == "--- Table 1 in Section - Heading Section ---\nCell Content"
+        assert parsed.source_units[1].citation_locator == "Table 1 in Section - Heading Section"
+
+# ==========================================================
+# I2-INT03: Autoloading verification
+# ==========================================================
+def test_registry_autoloading():
+    # Verify that registry already has PDF, PPTX, DOCX, and PPT adapters registered
+    assert "application/pdf" in registry._adapters
+    assert "application/vnd.openxmlformats-officedocument.presentationml.presentation" in registry._adapters
+    assert "application/vnd.ms-powerpoint" in registry._adapters
+    assert "application/vnd.openxmlformats-officedocument.wordprocessingml.document" in registry._adapters
+
