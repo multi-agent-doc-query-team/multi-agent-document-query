@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<report>
+    <title>Quarterly Operations Report</title>
+    <period>Q1 2023</period>
+    <section name="production">
+        <metric name="units_produced">12500</metric>
+        <metric name="units_sold">11800</metric>
+        <metric name="defect_rate_pct">0.8</metric>
+    </section>
+    <section name="summary">
+        <text>Operations remained within budget. Supply chain risk identified in Q2 outlook.</text>
+    </section>
+</report>
