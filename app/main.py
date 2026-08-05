@@ -28,13 +28,23 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # ── path fix for local dev ────────────────────────────────────────────────────
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # ── Windows async fix ─────────────────────────────────────────────────────────
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-from app.services import MAX_FILES_PER_SESSION, ALLOWED_EXTENSIONS, ValidationError, validate_upload_request
+import importlib.util
+_services_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "services.py")
+_spec = importlib.util.spec_from_file_location("app.services_local", _services_path)
+_services_module = importlib.util.module_from_spec(_spec)
+sys.modules["app.services_local"] = _services_module
+_spec.loader.exec_module(_services_module)
+
+MAX_FILES_PER_SESSION = _services_module.MAX_FILES_PER_SESSION
+ALLOWED_EXTENSIONS = _services_module.ALLOWED_EXTENSIONS
+ValidationError = _services_module.ValidationError
+validate_upload_request = _services_module.validate_upload_request
 from app.contracts import UploadRequest
 from app.storage.database import async_session, init_models
 from app.storage.models import User, Session as DBSession, UserFile, SessionManifestEntry
@@ -293,9 +303,20 @@ with tab1:
         file_count = st.session_state.get("manifest_file_count", 0)
         remaining = MAX_FILES_PER_SESSION - file_count
 
+        # Display any accumulated notices from the last upload run
+        if "upload_notices" in st.session_state and st.session_state.upload_notices:
+            for n_type, n_msg in st.session_state.upload_notices:
+                if n_type == "error":
+                    st.error(n_msg)
+                elif n_type == "success":
+                    st.success(n_msg)
+                else:
+                    st.info(n_msg)
+            st.session_state.upload_notices = []
+
         if remaining <= 0:
             st.error(
-                f"📋 Session limit reached: you have already uploaded {MAX_FILES_PER_SESSION} files. "
+                f"📋 File limit exceeded: you have already uploaded {MAX_FILES_PER_SESSION} files. "
                 "Start a **New Session** in the sidebar to upload more."
             )
         else:
@@ -310,62 +331,59 @@ with tab1:
             )
 
             if uploaded_files:
-                if st.button("🚀 Upload & Process", type="primary"):
-                    files_to_process = uploaded_files[:remaining]
-                    skipped = len(uploaded_files) - len(files_to_process)
+                if len(uploaded_files) > remaining:
+                    st.error(f"❌ File limit exceeded: You selected {len(uploaded_files)} files, but you only have room for {remaining} more in this session. Please click the 'X' on some files to remove them.")
+                    st.button("🚀 Upload & Process", type="primary", disabled=True)
+                else:
+                    if st.button("🚀 Upload & Process", type="primary"):
+                        st.session_state.upload_notices = []
+                        files_to_process = uploaded_files
+                        progress = st.progress(0, text="Starting upload...")
+                        success_count = 0
 
-                    if skipped > 0:
-                        st.warning(
-                            f"⚠️ Session limit: only the first {remaining} file(s) will be uploaded. "
-                            f"{skipped} file(s) skipped."
-                        )
-
-                    progress = st.progress(0, text="Starting upload...")
-                    success_count = 0
-
-                    for i, uploaded_file in enumerate(files_to_process):
-                        file_bytes = uploaded_file.read()
-                        filename = uploaded_file.name
-                        progress.progress(
-                            (i) / len(files_to_process),
-                            text=f"Processing `{filename}`...",
-                        )
-
-                        # Validate via services.py
-                        try:
-                            req = UploadRequest(
-                                user_id=str(st.session_state.user_id),
-                                session_id=str(st.session_state.session_id),
-                                filename=filename,
-                                content_type=uploaded_file.type or "application/octet-stream",
-                                size_bytes=len(file_bytes),
+                        for i, uploaded_file in enumerate(files_to_process):
+                            file_bytes = uploaded_file.read()
+                            filename = uploaded_file.name
+                            progress.progress(
+                                (i) / len(files_to_process),
+                                text=f"Processing `{filename}`...",
                             )
-                            validate_upload_request(req, file_bytes, file_count + success_count)
-                        except ValidationError as ve:
-                            st.error(f"❌ `{filename}`: {ve}")
-                            continue
 
-                        # Store in DB
-                        try:
-                            notice = asyncio.run(
-                                _add_file_to_session(
-                                    st.session_state.user_id,
-                                    st.session_state.session_id,
-                                    filename,
-                                    file_bytes,
+                            # Validate via services.py
+                            try:
+                                req = UploadRequest(
+                                    user_id=str(st.session_state.user_id),
+                                    session_id=str(st.session_state.session_id),
+                                    filename=filename,
+                                    content_type=uploaded_file.type or "application/octet-stream",
+                                    size_bytes=len(file_bytes),
                                 )
-                            )
-                            if notice:
-                                st.info(notice)
-                            else:
-                                st.success(f"✅ `{filename}` uploaded successfully.")
-                            success_count += 1
-                        except Exception as e:
-                            st.error(f"❌ `{filename}`: Upload failed — {e}")
+                                validate_upload_request(req, file_bytes, file_count + success_count)
+                            except ValidationError as ve:
+                                st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: {ve}"))
+                                continue
 
-                    progress.progress(1.0, text="Done!")
-                    st.session_state.manifest_file_count = file_count + success_count
-                    st.rerun()
+                            # Store in DB
+                            try:
+                                notice = asyncio.run(
+                                    _add_file_to_session(
+                                        st.session_state.user_id,
+                                        st.session_state.session_id,
+                                        filename,
+                                        file_bytes,
+                                    )
+                                )
+                                if notice:
+                                    st.session_state.setdefault("upload_notices", []).append(("info", notice))
+                                else:
+                                    st.session_state.setdefault("upload_notices", []).append(("success", f"✅ `{filename}` uploaded successfully."))
+                                    success_count += 1
+                            except Exception as e:
+                                st.session_state.setdefault("upload_notices", []).append(("error", f"❌ `{filename}`: Upload failed — {e}"))
+
+                        progress.progress(1.0, text="Done!")
+                        st.session_state.manifest_file_count = file_count + success_count
+                        st.rerun()
 
     # ── Document manifest table ───────────────────────────────────────────────
     st.divider()
