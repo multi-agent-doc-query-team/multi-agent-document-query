@@ -1,6 +1,7 @@
 import math
 import logging
 from typing import Callable, Dict, Any, Optional, List, Tuple, Union
+from uuid import UUID
 import pandas as pd
 import numpy as np
 
@@ -12,7 +13,13 @@ logger = logging.getLogger(__name__)
 def _source_row_id(index: Any) -> str:
     """Preserve parser-generated row IDs instead of inventing new provenance."""
     value = str(index)
-    return value if value.startswith("row_") else f"row_{value}"
+    if value.startswith("row_"):
+        return value
+    try:
+        UUID(value)
+        return value
+    except (ValueError, AttributeError):
+        return f"row_{value}"
 
 
 def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple[pd.DataFrame, List[str]]:
@@ -697,12 +704,76 @@ AuthorizedTableLoader = Callable[[str, str, str, Optional[str], Optional[str]], 
 _authorized_table_loader: Optional[AuthorizedTableLoader] = None
 
 
-def configure_authorized_table_loader(loader: AuthorizedTableLoader) -> None:
+def configure_authorized_table_loader(loader: Optional[AuthorizedTableLoader]) -> None:
     """Inject the authorization-aware table loader without coupling tools to storage."""
     global _authorized_table_loader
-    if not callable(loader):
+    if loader is not None and not callable(loader):
         raise TypeError("Authorized table loader must be callable.")
     _authorized_table_loader = loader
+
+
+def _load_authorized_schema_from_storage(
+    user_id: str,
+    session_id: str,
+    file_id: str,
+    table_id: Optional[str],
+    sheet_name: Optional[str],
+) -> Dict[str, Any]:
+    """Adapt Intern 4's authorized repository objects to Intern 3's schema."""
+    from app.storage.tabular_repository import list_authorized_tables, load_authorized_table
+
+    selected_table_id = table_id
+    if not selected_table_id:
+        summaries = list_authorized_tables(
+            user_id=user_id,
+            session_id=session_id,
+            user_file_id=file_id,
+        )
+        if sheet_name:
+            matches = [
+                summary for summary in summaries
+                if summary.sheet_name.casefold() == str(sheet_name).strip().casefold()
+            ]
+        else:
+            matches = list(summaries)
+        if not matches:
+            raise ValueError("No authorized tabular data matches the selected file/sheet.")
+        if len(matches) > 1:
+            raise ValueError(
+                "The selected file contains multiple tables; provide table_id or a unique sheet_name."
+            )
+        selected_table_id = str(matches[0].table_id)
+
+    table = load_authorized_table(
+        user_id=user_id,
+        session_id=session_id,
+        user_file_id=file_id,
+        table_id=selected_table_id,
+    )
+    return {
+        "file_name": table.filename,
+        "sheet_name": table.sheet_name,
+        "table_id": str(table.table_id),
+        "canonical_table_id": str(table.canonical_table_id),
+        "citation_locator": dict(table.citation_locator),
+        "columns": [
+            {
+                "name": column.name,
+                "data_type": column.data_type,
+                "units": column.unit,
+                "unit_source": "storage",
+            }
+            for column in table.columns
+        ],
+        "rows": [
+            {
+                "row_id": str(row.row_id),
+                "row_number": row.row_number,
+                "values": dict(row.values),
+            }
+            for row in table.rows
+        ],
+    }
 
 
 def _error_packet(operation: str, inputs: Dict[str, Any], message: str) -> CalculationPacket:
@@ -776,13 +847,11 @@ def execute_calculation(
         return _error_packet(operation, inputs, str(exc))
     if file_id not in set(authorized_manifest or []):
         return _error_packet(operation, inputs, "Selected file is not in the authorized session manifest.")
-    if _authorized_table_loader is None:
-        return _error_packet(operation, inputs, "Authorized tabular-data loader is not configured.")
-
     table_id = inputs.get("table_id")
     requested_sheet = inputs.get("sheet_name")
     try:
-        schema = _authorized_table_loader(user_id, session_id, file_id, table_id, requested_sheet)
+        loader = _authorized_table_loader or _load_authorized_schema_from_storage
+        schema = loader(user_id, session_id, file_id, table_id, requested_sheet)
         frame = _dataframe_from_schema(schema)
         units = _column_units(schema)
 

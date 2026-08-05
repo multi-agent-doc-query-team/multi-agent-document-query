@@ -594,3 +594,97 @@ def test_i3_int01_authorized_loader_failure_is_sanitized():
     assert "could not be loaded" in packet.error_message
     assert "password" not in packet.error_message
 
+
+def test_i3_int01_ingestion_emits_intern4_table_payload():
+    parsed = CSVParser().parse(
+        b"Department,Budget [USD]\nSales,100\nEngineering,200\n",
+        "budgets.csv",
+    )
+    metadata = parsed.source_units[0].metadata
+    payload = metadata["table_payload"]
+
+    assert metadata["content_kind"] == "table"
+    assert payload["sheet_name"] == "Sheet 1"
+    assert payload["columns"] == [
+        {"name": "Department", "data_type": "object", "unit": None},
+        {"name": "Budget [USD]", "data_type": "int64", "unit": "USD"},
+    ]
+    assert payload["rows"] == [
+        {"Department": "Sales", "Budget [USD]": 100},
+        {"Department": "Engineering", "Budget [USD]": 200},
+    ]
+    assert "row_id" not in payload["rows"][0]
+    assert metadata["tabular_schema"]["rows"][0]["row_id"].startswith("row_")
+
+
+def test_i3_int01_default_intern4_repository_adapter_preserves_uuid_rows(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+    import app.storage.tabular_repository as repository
+
+    table_id = uuid4()
+    canonical_table_id = uuid4()
+    row_ids = [uuid4(), uuid4()]
+    summary = SimpleNamespace(table_id=table_id, sheet_name="Production")
+    table = SimpleNamespace(
+        filename="production.csv",
+        sheet_name="Production",
+        table_id=table_id,
+        canonical_table_id=canonical_table_id,
+        citation_locator={"citation": "Sheet - Production"},
+        columns=(
+            SimpleNamespace(name="well", data_type="string", unit=None),
+            SimpleNamespace(name="rate", data_type="number", unit="bbl/day"),
+        ),
+        rows=(
+            SimpleNamespace(row_id=row_ids[0], row_number=1, values={"well": "A", "rate": 10}),
+            SimpleNamespace(row_id=row_ids[1], row_number=2, values={"well": "B", "rate": 20}),
+        ),
+    )
+    monkeypatch.setattr(repository, "list_authorized_tables", lambda **_: (summary,))
+    monkeypatch.setattr(repository, "load_authorized_table", lambda **_: table)
+    configure_authorized_table_loader(None)
+
+    selected_file_id = str(uuid4())
+    packet = execute_calculation(
+        "sum_column",
+        arguments={"file_id": selected_file_id, "column": "rate"},
+        user_id=str(uuid4()),
+        session_id=str(uuid4()),
+        authorized_manifest=[selected_file_id],
+    )
+
+    assert packet.status == "success"
+    assert packet.result == 30
+    assert packet.units == "bbl/day"
+    assert packet.source_rows == tuple(str(row_id) for row_id in row_ids)
+
+
+def test_i3_int01_default_repository_requires_table_for_multisheet(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+    import app.storage.tabular_repository as repository
+
+    monkeypatch.setattr(
+        repository,
+        "list_authorized_tables",
+        lambda **_: (
+            SimpleNamespace(table_id=uuid4(), sheet_name="Sheet1"),
+            SimpleNamespace(table_id=uuid4(), sheet_name="Sheet2"),
+        ),
+    )
+    configure_authorized_table_loader(None)
+    file_id = str(uuid4())
+    packet = execute_calculation(
+        "inspect_schema",
+        arguments={"file_id": file_id},
+        user_id=str(uuid4()),
+        session_id=str(uuid4()),
+        authorized_manifest=[file_id],
+    )
+
+    assert packet.status == "error"
+    assert "multiple tables" in packet.error_message
+

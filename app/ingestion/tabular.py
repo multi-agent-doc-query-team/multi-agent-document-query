@@ -177,6 +177,24 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
     return schema
 
 
+def _storage_table_payload(table_meta: Dict[str, Any]) -> Dict[str, Any]:
+    """Build Intern 4's canonical persistence payload from rich table metadata."""
+    return {
+        "sheet_name": table_meta.get("sheet_name") or "Sheet 1",
+        "columns": [
+            {
+                "name": column["name"],
+                "data_type": column["data_type"],
+                "unit": column.get("units"),
+            }
+            for column in table_meta["columns"]
+        ],
+        # Storage assigns canonical UUID row IDs. Parser-specific row identity
+        # and citations remain available separately in tabular_schema.
+        "rows": [row["values"] for row in table_meta["rows"]],
+    }
+
+
 def _decode_text_strict(file_bytes: bytes, filename: str) -> tuple[str, str, List[str]]:
     """Decode without replacement characters and report any encoding fallback."""
     detection = charset_normalizer.from_bytes(file_bytes).best()
@@ -407,6 +425,8 @@ class CSVParser:
                 "rows": _source_unit_row_metadata(rows),
                 "csv_dialect": table_meta["csv_dialect"],
                 "tabular_schema": _shared_tabular_schema(table_meta),
+                "content_kind": "table",
+                "table_payload": _storage_table_payload(table_meta),
             },
             citation_locator=citation
         )
@@ -512,6 +532,8 @@ class ExcelParser:
                     "row_count": sheet_rows,
                     "rows": _source_unit_row_metadata(rows),
                     "tabular_schema": _shared_tabular_schema(table_meta),
+                    "content_kind": "table",
+                    "table_payload": _storage_table_payload(table_meta),
                 },
                 citation_locator=citation
             )
@@ -654,6 +676,8 @@ class LASParser:
         )
 
         unit.metadata["tabular_schema"] = _shared_tabular_schema(table_meta)
+        unit.metadata["content_kind"] = "table"
+        unit.metadata["table_payload"] = _storage_table_payload(table_meta)
 
         return ParsedDocument(
             document_id=doc_id,

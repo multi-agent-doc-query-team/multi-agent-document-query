@@ -405,7 +405,9 @@ Implements 8 fixed, deterministic calculation tools for **Agent 3 (Tabular Analy
 
 ##### Agent 3 calculation boundary
 
-`execute_calculation` supports two deliberate entry paths. Direct DataFrame execution remains available for isolated deterministic-tool tests. The application path accepts `operation`, `arguments`, immutable `user_id`/`session_id`, and `authorized_manifest`. It first requires the selected `file_id` to be present in that manifest, then calls an authorization-aware loader installed with `configure_authorized_table_loader`. Intern 4/5 owns that loader and its database authorization query; Intern 3 does not query ownership tables.
+`execute_calculation` supports two deliberate entry paths. Direct DataFrame execution remains available for isolated deterministic-tool tests. The application path accepts `operation`, `arguments`, immutable `user_id`/`session_id`, and `authorized_manifest`. It first requires the selected `file_id` to be present in that manifest, then uses Intern 4's `list_authorized_tables` and `load_authorized_table` repository functions through a lazy adapter. A custom loader may still be installed with `configure_authorized_table_loader` for tests or alternate composition. Intern 4 owns the database authorization query; Intern 3 only adapts its authorized result.
+
+When `table_id` is omitted, the adapter automatically selects the table only if the authorized file exposes exactly one table. A unique `sheet_name` may select one table from a multi-sheet workbook. Otherwise the calculation returns a precise ambiguity error requiring `table_id` or a unique sheet. Intern 4's canonical UUID row IDs are converted to strings without adding or changing prefixes, preserving repository provenance in `CalculationPacket.source_rows`.
 
 The loader returns the versioned `tabular_schema` emitted by ingestion. The calculation facade reconstructs rows using their stable parser-generated `row_id` values, so `CalculationPacket.source_rows` remains traceable to file/sheet citations. The schema also supplies column units. Sum, average, grouped-sum and LAS results propagate their source unit; percentage change returns `%`; comparison across known incompatible units is rejected. Missing units are not guessed and implicit unit conversion is not performed.
 
@@ -415,6 +417,8 @@ Unexpected authorization-loader or repository failures are logged server-side an
 
 CSV decoding is strict: undecodable bytes are never silently replaced. Comma, semicolon, tab and pipe delimiters are detected deterministically, and encoding/header decisions are exposed in `csv_dialect`. Every CSV, Excel and LAS `SourceUnit` exposes `metadata["tabular_schema"]`; LAS additionally exposes its depth column/unit, null marker and curve metadata.
 
+Every tabular `SourceUnit` also exposes Intern 4's persistence boundary: `metadata["content_kind"] == "table"` and `metadata["table_payload"]`. The persistence payload contains ordered column objects using singular `unit` and raw row-value objects only. Parser-specific row IDs, physical row numbers and citations remain in the richer `tabular_schema`; storage creates canonical UUID row IDs after authorization-aware retrieval.
+
 #### 3. Test Coverage (`tests/test_tabular_calculations.py`)
 
 - `I3-U01`: Row limits; deterministic table IDs; filename-independent identity; content-change identity; stable and unique row IDs; duplicate-row traceability; row-level `SourceUnit` exposure; explicit units without guessing.
@@ -422,7 +426,7 @@ CSV decoding is strict: undecodable bytes are never silently replaced. Comma, se
 - `I3-U03`: LAS curve metadata, authoritative units, null values, depth intervals, stable rows, and depth citations.
 - `I3-U04`: Tool safety, column validation, divide-by-zero, rejection of unapproved operations.
 - `I3-INT01`: Agent 3 tool handoff returning a schema-valid `CalculationPacket` with operation, inputs, filters, result, source rows, file, and sheet.
-- `I3-INT01` also covers the authorized facade, manifest rejection, every Intern 6 generic argument mapping, sanitized loader failures, stable row provenance and result-unit propagation. `I3-U04` covers incompatible-unit rejection.
+- `I3-INT01` also covers the authorized facade, Intern 4 `table_payload`, default repository adaptation, single/multiple-table selection, canonical UUID row preservation, manifest rejection, every Intern 6 generic argument mapping, sanitized loader failures and result-unit propagation. `I3-U04` covers incompatible-unit rejection.
 
 
 ### Intern 4
