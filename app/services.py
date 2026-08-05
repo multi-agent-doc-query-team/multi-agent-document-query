@@ -21,16 +21,25 @@ def check_csv_rows(file_bytes: bytes) -> int:
     except Exception:
         return 0
 
-def check_excel_rows(file_bytes: bytes) -> int:
+def check_excel_rows(file_bytes: bytes, filename: str) -> int:
     import openpyxl
+    import xlrd
     import io
+    _, ext = os.path.splitext(filename.lower())
     try:
-        wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
-        max_rows = 0
-        for sheet in wb.worksheets:
-            if sheet.max_row:
-                max_rows = max(max_rows, sheet.max_row)
-        return max_rows
+        if ext == '.xls':
+            wb = xlrd.open_workbook(file_contents=file_bytes)
+            max_rows = 0
+            for sheet in wb.sheets():
+                max_rows = max(max_rows, sheet.nrows)
+            return max_rows
+        else:
+            wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
+            max_rows = 0
+            for sheet in wb.worksheets:
+                if sheet.max_row:
+                    max_rows = max(max_rows, sheet.max_row)
+            return max_rows
     except Exception:
         return 0
 
@@ -70,7 +79,7 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
         if rows > 5000:
             raise ValidationError(f"CSV file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext in ['.xls', '.xlsx']:
-        rows = check_excel_rows(file_bytes)
+        rows = check_excel_rows(file_bytes, request.filename)
         if rows > 5000:
             raise ValidationError(f"Excel file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext == '.las':
@@ -109,12 +118,24 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
     if not authorized_manifest:
         raise ValueError("No files available in the current session manifest to answer the question.")
         
-    # TODO: This will call Intern 6's app.agents.graph module to execute the AI workflow.
-    # We return a stubbed response for now to unblock UI integration.
-    
+    from app.agents.graph import build_graph, make_initial_state
+
+    # 1. Initialize the state
+    initial_state = make_initial_state(
+        user_id=user_id,
+        session_id=session_id,
+        authorized_manifest=authorized_manifest,
+        question=question_text,
+    )
+
+    # 2. Build and invoke the graph
+    graph = build_graph()
+    final_state = graph.invoke(initial_state)
+
+    # 3. Return the final answer and trace (if available)
     return {
-        "status": "processing",
-        "message": f"Question routed to LangGraph for user {user_id} in session {session_id}.",
-        "question": question_text,
-        "authorized_documents_count": len(authorized_manifest)
+        "status": "success",
+        "final_answer": final_state.get("final_answer"),
+        "llm_call_count": final_state.get("llm_call_count"),
+        "execution_trace": final_state.get("execution_trace"),
     }

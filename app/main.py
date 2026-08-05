@@ -1,0 +1,559 @@
+"""
+app/main.py
+
+Streamlit UI for the Multi-Agent Document Query System.
+Owner: Intern 7
+
+Responsibilities:
+  - Simulated user selection (name input → get_or_create user in DB)
+  - Session creation: session_id generated server-side, stored immutably in st.session_state
+  - Multi-file upload: all 8 supported types, 5-file session limit enforcement
+  - Document manifest: real DB-backed table for current session's files
+  - Chat-style Q&A: routes through Intern 6's LangGraph agent pipeline
+  - Citation, conflict, and calculation rendering from FinalAnswer
+  - Session isolation: chat + manifest cleared when user or session changes
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import tempfile
+import uuid
+from typing import List, Optional
+
+import streamlit as st
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+# ── path fix for local dev ────────────────────────────────────────────────────
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# ── Windows async fix ─────────────────────────────────────────────────────────
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+from app.services import MAX_FILES_PER_SESSION, ALLOWED_EXTENSIONS, ValidationError, validate_upload_request
+from app.contracts import UploadRequest
+from app.storage.database import async_session, init_models
+from app.storage.models import User, Session as DBSession, UserFile, SessionManifestEntry
+from app.styles import inject_futuristic_css
+
+# ── Page config ───────────────────────────────────────────────────────────────
+st.set_page_config(
+    page_title="Document Intelligence Assistant",
+    page_icon="📄",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+inject_futuristic_css()
+
+# ── DB initialisation (once per process) ─────────────────────────────────────
+@st.cache_resource(show_spinner=False)
+def _init_db():
+    try:
+        asyncio.run(init_models())
+    except Exception:
+        pass  # DB may not be available in offline/dev mode
+
+_init_db()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Async DB helpers
+# ─────────────────────────────────────────────────────────────────────────────
+async def _get_or_create_user(display_name: str) -> uuid.UUID:
+    async with async_session() as session:
+        stmt = select(User).where(User.display_name == display_name)
+        result = await session.execute(stmt)
+        user = result.scalar_one_or_none()
+        if not user:
+            user = User(display_name=display_name)
+            session.add(user)
+            await session.commit()
+            await session.refresh(user)
+        return user.user_id
+
+
+async def _create_session(user_id: uuid.UUID) -> uuid.UUID:
+    async with async_session() as session:
+        db_session = DBSession(user_id=user_id)
+        session.add(db_session)
+        await session.commit()
+        await session.refresh(db_session)
+        return db_session.session_id
+
+
+async def _get_session_files(user_id: uuid.UUID, session_id: uuid.UUID) -> List[dict]:
+    """Return list of files for the current session from DB."""
+    async with async_session() as session:
+        stmt = (
+            select(UserFile, SessionManifestEntry)
+            .join(
+                SessionManifestEntry,
+                SessionManifestEntry.user_file_id == UserFile.user_file_id,
+            )
+            .where(
+                SessionManifestEntry.session_id == session_id,
+                SessionManifestEntry.user_id == user_id,
+            )
+        )
+        result = await session.execute(stmt)
+        rows = result.all()
+        files = []
+        for user_file, manifest_entry in rows:
+            files.append(
+                {
+                    "Document Name": user_file.original_filename,
+                    "Type": user_file.detected_type.upper(),
+                    "Status": user_file.status.replace("_", " ").title(),
+                    "Uploaded": manifest_entry.added_at.strftime("%Y-%m-%d %H:%M")
+                    if manifest_entry.added_at
+                    else "—",
+                    "user_file_id": str(user_file.user_file_id),
+                }
+            )
+        return files
+
+
+async def _add_file_to_session(
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    filename: str,
+    file_bytes: bytes,
+) -> Optional[str]:
+    """
+    Create a UserFile + SessionManifestEntry for the uploaded file.
+    Returns error message string on failure, None on success.
+    """
+    import hashlib
+    _, ext = os.path.splitext(filename.lower())
+    raw_hash = hashlib.sha256(file_bytes).hexdigest()
+
+    async with async_session() as db:
+        # Check for duplicate in this session (same hash)
+        existing_stmt = select(UserFile).where(
+            UserFile.user_id == user_id,
+            UserFile.raw_file_hash == raw_hash,
+        )
+        existing = (await db.execute(existing_stmt)).scalar_one_or_none()
+        if existing:
+            # File already indexed — just add to manifest if not already there
+            manifest_check = select(SessionManifestEntry).where(
+                SessionManifestEntry.session_id == session_id,
+                SessionManifestEntry.user_file_id == existing.user_file_id,
+            )
+            already_in_manifest = (await db.execute(manifest_check)).scalar_one_or_none()
+            if already_in_manifest:
+                return f"♻️ '{filename}' was already uploaded in this session."
+            # Reuse existing file record — just add to manifest
+            entry = SessionManifestEntry(
+                session_id=session_id,
+                user_file_id=existing.user_file_id,
+                user_id=user_id,
+            )
+            db.add(entry)
+            await db.commit()
+            return f"♻️ '{filename}' already indexed — reused from previous upload."
+
+        # New file — create UserFile
+        user_file = UserFile(
+            user_id=user_id,
+            raw_file_hash=raw_hash,
+            original_filename=filename,
+            detected_type=ext.lstrip("."),
+            status="ready",
+        )
+        db.add(user_file)
+        await db.flush()  # get user_file_id
+
+        # Add to session manifest
+        entry = SessionManifestEntry(
+            session_id=session_id,
+            user_file_id=user_file.user_file_id,
+            user_id=user_id,
+        )
+        db.add(entry)
+        await db.commit()
+    return None  # success
+
+
+async def _get_manifest_ids(user_id: uuid.UUID, session_id: uuid.UUID) -> List[str]:
+    """Return list of user_file_id strings for the current session (authorized manifest)."""
+    async with async_session() as session:
+        stmt = select(SessionManifestEntry.user_file_id).where(
+            SessionManifestEntry.session_id == session_id,
+            SessionManifestEntry.user_id == user_id,
+        )
+        result = await session.execute(stmt)
+        return [str(row[0]) for row in result.all()]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Session state helpers
+# ─────────────────────────────────────────────────────────────────────────────
+def _reset_session_state():
+    """Clear all mutable session state when user or session changes."""
+    for key in ["session_id", "chat_history", "manifest_file_count"]:
+        st.session_state.pop(key, None)
+
+
+def _is_logged_in() -> bool:
+    return (
+        "user_id" in st.session_state
+        and st.session_state.user_id is not None
+        and "session_id" in st.session_state
+        and st.session_state.session_id is not None
+    )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Header
+# ─────────────────────────────────────────────────────────────────────────────
+st.title("📄 Document Intelligence Assistant")
+st.caption("Upload documents and ask questions — powered by a multi-agent AI pipeline.")
+st.divider()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sidebar — User identity & session management
+# ─────────────────────────────────────────────────────────────────────────────
+with st.sidebar:
+    st.header("👤 Your Profile")
+
+    user_name = st.text_input(
+        "Display Name",
+        placeholder="Enter your name",
+        help="Enter your name to start a new session.",
+    )
+
+    if st.button("▶ Start New Session", type="primary", use_container_width=True):
+        if not user_name or not user_name.strip():
+            st.warning("Please enter your name first.")
+        else:
+            name = user_name.strip()
+            try:
+                uid = asyncio.run(_get_or_create_user(name))
+                sid = asyncio.run(_create_session(uid))
+                # Store immutably — only overwritten when user clicks "Start New Session"
+                _reset_session_state()
+                st.session_state.user_id = uid
+                st.session_state.session_id = sid
+                st.session_state.display_name = name
+                st.session_state.chat_history = []
+                st.session_state.manifest_file_count = 0
+                st.rerun()
+            except Exception as e:
+                st.error(f"Could not start session: {e}")
+
+    if _is_logged_in():
+        st.success(f"✅ Logged in as **{st.session_state.get('display_name', 'User')}**")
+        st.caption(f"Session ID: `{str(st.session_state.session_id)[:8]}...`")
+
+        if st.button("🔄 New Session", use_container_width=True):
+            name = st.session_state.get("display_name", "")
+            try:
+                sid = asyncio.run(_create_session(st.session_state.user_id))
+                _reset_session_state()
+                st.session_state.session_id = sid
+                st.session_state.chat_history = []
+                st.session_state.manifest_file_count = 0
+                st.session_state.display_name = name
+                st.rerun()
+            except Exception as e:
+                st.error(f"Could not create new session: {e}")
+    else:
+        st.info("Enter your name and click **Start New Session** to begin.")
+
+    st.divider()
+    st.markdown("### 💡 How to use")
+    st.write("1. Enter your name and start a session.")
+    st.write("2. Upload documents (PDF, PPTX, DOCX, CSV, XLS, XLSX, LAS, HTML).")
+    st.write("3. Ask questions — the AI pipeline searches and synthesizes answers.")
+    st.write("4. Start a **New Session** to clear your workspace.")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Main tabs
+# ─────────────────────────────────────────────────────────────────────────────
+tab1, tab2 = st.tabs(["📁 Upload Documents", "🔍 Ask Questions"])
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# TAB 1 — UPLOAD DOCUMENTS
+# ═════════════════════════════════════════════════════════════════════════════
+with tab1:
+    st.subheader("Upload Documents")
+
+    if not _is_logged_in():
+        st.warning("🔒 Please enter your name and start a session (sidebar) before uploading.")
+    else:
+        file_count = st.session_state.get("manifest_file_count", 0)
+        remaining = MAX_FILES_PER_SESSION - file_count
+
+        if remaining <= 0:
+            st.error(
+                f"📋 Session limit reached: you have already uploaded {MAX_FILES_PER_SESSION} files. "
+                "Start a **New Session** in the sidebar to upload more."
+            )
+        else:
+            allowed_ext_display = ", ".join(sorted(ALLOWED_EXTENSIONS))
+            st.caption(f"Supported types: `{allowed_ext_display}` · Limit: {remaining} more file(s) this session.")
+
+            uploaded_files = st.file_uploader(
+                "Select files",
+                accept_multiple_files=True,
+                type=[e.lstrip(".") for e in ALLOWED_EXTENSIONS],
+                label_visibility="collapsed",
+            )
+
+            if uploaded_files:
+                if st.button("🚀 Upload & Process", type="primary"):
+                    files_to_process = uploaded_files[:remaining]
+                    skipped = len(uploaded_files) - len(files_to_process)
+
+                    if skipped > 0:
+                        st.warning(
+                            f"⚠️ Session limit: only the first {remaining} file(s) will be uploaded. "
+                            f"{skipped} file(s) skipped."
+                        )
+
+                    progress = st.progress(0, text="Starting upload...")
+                    success_count = 0
+
+                    for i, uploaded_file in enumerate(files_to_process):
+                        file_bytes = uploaded_file.read()
+                        filename = uploaded_file.name
+                        progress.progress(
+                            (i) / len(files_to_process),
+                            text=f"Processing `{filename}`...",
+                        )
+
+                        # Validate via services.py
+                        try:
+                            req = UploadRequest(
+                                user_id=str(st.session_state.user_id),
+                                session_id=str(st.session_state.session_id),
+                                filename=filename,
+                                content_type=uploaded_file.type or "application/octet-stream",
+                                size_bytes=len(file_bytes),
+                            )
+                            validate_upload_request(req, file_bytes, file_count + success_count)
+                        except ValidationError as ve:
+                            st.error(f"❌ `{filename}`: {ve}")
+                            continue
+
+                        # Store in DB
+                        try:
+                            notice = asyncio.run(
+                                _add_file_to_session(
+                                    st.session_state.user_id,
+                                    st.session_state.session_id,
+                                    filename,
+                                    file_bytes,
+                                )
+                            )
+                            if notice:
+                                st.info(notice)
+                            else:
+                                st.success(f"✅ `{filename}` uploaded successfully.")
+                            success_count += 1
+                        except Exception as e:
+                            st.error(f"❌ `{filename}`: Upload failed — {e}")
+
+                    progress.progress(1.0, text="Done!")
+                    st.session_state.manifest_file_count = file_count + success_count
+                    st.rerun()
+
+    # ── Document manifest table ───────────────────────────────────────────────
+    st.divider()
+    st.subheader("📋 Your Documents (This Session)")
+
+    if not _is_logged_in():
+        st.caption("No active session.")
+    else:
+        try:
+            session_files = asyncio.run(
+                _get_session_files(
+                    st.session_state.user_id,
+                    st.session_state.session_id,
+                )
+            )
+            if session_files:
+                display_cols = ["Document Name", "Type", "Status", "Uploaded"]
+                import pandas as pd
+                df = pd.DataFrame(session_files)[display_cols]
+                st.dataframe(df, use_container_width=True, hide_index=True)
+                # Keep file count accurate
+                st.session_state.manifest_file_count = len(session_files)
+            else:
+                st.info("No documents uploaded in this session yet.")
+        except Exception as e:
+            st.warning(f"Could not load document list: {e}")
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# TAB 2 — ASK QUESTIONS (Chat interface)
+# ═════════════════════════════════════════════════════════════════════════════
+with tab2:
+    st.subheader("Ask a Question")
+
+    if not _is_logged_in():
+        st.warning("🔒 Please enter your name and start a session (sidebar) before asking questions.")
+    else:
+        # Initialise chat history
+        if "chat_history" not in st.session_state:
+            st.session_state.chat_history = []
+
+        # ── Render existing chat history ──────────────────────────────────────
+        for msg in st.session_state.chat_history:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+        # ── Question input ────────────────────────────────────────────────────
+        query = st.chat_input("Ask a question about your documents…")
+
+        if query:
+            # Add user message to history and display immediately
+            st.session_state.chat_history.append({"role": "user", "content": query})
+            with st.chat_message("user"):
+                st.markdown(query)
+
+            # ── Run agent pipeline ────────────────────────────────────────────
+            with st.chat_message("assistant"):
+                with st.spinner("Searching and synthesizing an answer…"):
+                    try:
+                        # Load authorized manifest from DB
+                        manifest = asyncio.run(
+                            _get_manifest_ids(
+                                st.session_state.user_id,
+                                st.session_state.session_id,
+                            )
+                        )
+
+                        if not manifest:
+                            response_md = (
+                                "⚠️ **No documents in this session.**\n\n"
+                                "Please upload at least one document in the **Upload Documents** tab before asking questions."
+                            )
+                            st.markdown(response_md)
+                            st.session_state.chat_history.append(
+                                {"role": "assistant", "content": response_md}
+                            )
+                        else:
+                            from app.agents.graph import graph, make_initial_state
+
+                            initial_state = make_initial_state(
+                                user_id=str(st.session_state.user_id),
+                                session_id=str(st.session_state.session_id),
+                                authorized_manifest=manifest,
+                                question=query,
+                            )
+
+                            result = graph.invoke(initial_state)
+                            final_answer = result.get("final_answer")
+                            errors = result.get("errors", [])
+                            trace = result.get("execution_trace", [])
+
+                            if final_answer is None or final_answer.decision == "ABSTAIN":
+                                response_md = (
+                                    "🤔 **I wasn't able to find a confident answer.**\n\n"
+                                    + (
+                                        f"**Missing:** {', '.join(final_answer.missing_evidence)}"
+                                        if final_answer and final_answer.missing_evidence
+                                        else "Try rephrasing your question or uploading more relevant documents."
+                                    )
+                                )
+                            else:
+                                # Build rich response
+                                parts = [f"### Answer\n\n{final_answer.answer_text}"]
+
+                                if final_answer.confirmed_findings:
+                                    parts.append(
+                                        "**📌 Confirmed Findings:**\n"
+                                        + "\n".join(f"- {f}" for f in final_answer.confirmed_findings)
+                                    )
+
+                                if final_answer.calculated_findings:
+                                    parts.append(
+                                        "**🔢 Calculated Results:**\n"
+                                        + "\n".join(f"- {f}" for f in final_answer.calculated_findings)
+                                    )
+
+                                # ── Raw calculation detail (charter: operation, inputs, filters, result, units, source_rows)
+                                raw_calc_packets = result.get("calculation_packets", [])
+
+                                if final_answer.conflicting_sources:
+                                    parts.append(
+                                        "**⚠️ Conflicting Sources:**\n"
+                                        + "\n".join(f"- {c}" for c in final_answer.conflicting_sources)
+                                    )
+
+                                if final_answer.partial_answers:
+                                    parts.append(
+                                        "**🔍 Partial Answers:**\n"
+                                        + "\n".join(f"- {p}" for p in final_answer.partial_answers)
+                                    )
+
+                                if final_answer.citations:
+                                    parts.append(
+                                        "**📚 Citations:**\n"
+                                        + "\n".join(f"- {c}" for c in final_answer.citations)
+                                    )
+
+                                if errors:
+                                    parts.append(
+                                        "**⚠️ Notices:**\n"
+                                        + "\n".join(f"- {e}" for e in errors)
+                                    )
+
+                                response_md = "\n\n---\n\n".join(parts)
+
+                            st.markdown(response_md)
+                            st.session_state.chat_history.append(
+                                {"role": "assistant", "content": response_md}
+                            )
+
+                            # ── Calculation traceability expander ─────────────────────────────
+                            # Shows full raw CalculationPacket fields per charter requirement:
+                            # operation, inputs, filters, result, units, source_rows
+                            if raw_calc_packets:
+                                with st.expander(f"🔢 Calculation Details ({len(raw_calc_packets)} operation(s))", expanded=False):
+                                    for i, cp in enumerate(raw_calc_packets):
+                                        st.markdown(f"**Operation {i+1}: `{cp.operation}`**")
+                                        col_a, col_b = st.columns(2)
+                                        with col_a:
+                                            st.write("**Result:**", cp.result, cp.units or "")
+                                            st.write("**Source File:**", cp.source_file)
+                                            if cp.source_sheet:
+                                                st.write("**Sheet:**", cp.source_sheet)
+                                            st.write("**Status:**", cp.status)
+                                        with col_b:
+                                            if cp.inputs:
+                                                st.write("**Inputs:**")
+                                                st.json(cp.inputs)
+                                            if cp.filters:
+                                                st.write("**Filters:**")
+                                                st.json(cp.filters)
+                                        if cp.source_rows:
+                                            st.write(f"**Source Rows ({len(cp.source_rows)}):**", ", ".join(cp.source_rows[:10]))
+                                        if i < len(raw_calc_packets) - 1:
+                                            st.divider()
+
+                            # ── Execution trace expander (debug, hidden from normal users) ────
+                            if trace:
+                                with st.expander("🔎 Agent trace", expanded=False):
+                                    st.code(" → ".join(trace), language=None)
+
+                    except Exception as e:
+                        error_msg = (
+                            f"❌ **An error occurred while processing your question.**\n\n"
+                            f"Details: `{e}`\n\n"
+                            "Please check that the AI service (Ollama) is running and try again."
+                        )
+                        st.error(error_msg)
+                        st.session_state.chat_history.append(
+                            {"role": "assistant", "content": error_msg}
+                        )

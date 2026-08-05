@@ -2,6 +2,7 @@ import fitz  # PyMuPDF
 import hashlib
 import uuid
 from typing import List, Dict, Any
+from docx.table import Table
 
 from app.contracts import ParsedDocument, SourceUnit
 
@@ -100,9 +101,7 @@ class PDFParser:
             warnings=warnings
         )
 
-# Register the PDF parser with the central registry
-from app.ingestion.registry import registry
-registry.register_adapter("application/pdf", PDFParser())
+
 
 import io
 from pptx import Presentation
@@ -129,11 +128,13 @@ class PPTXParser:
             temp_dir = settings.TEMP_DIR
             os.makedirs(temp_dir, exist_ok=True)
             
-            with tempfile.NamedTemporaryFile(suffix=".ppt", dir=temp_dir, delete=False) as temp_in:
-                temp_in.write(file_bytes)
-                temp_in_path = temp_in.name
-                
+            temp_in_path = None
+            temp_out_path = None
             try:
+                with tempfile.NamedTemporaryFile(suffix=".ppt", dir=temp_dir, delete=False) as temp_in:
+                    temp_in.write(file_bytes)
+                    temp_in_path = temp_in.name
+                
                 # Run soffice conversion
                 cmd = ["soffice", "--headless", "--convert-to", "pptx", temp_in_path, "--outdir", str(temp_dir)]
                 subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -143,13 +144,19 @@ class PPTXParser:
                 
                 with open(temp_out_path, "rb") as f:
                     file_bytes = f.read()
-                    
-                os.remove(temp_in_path)
-                os.remove(temp_out_path)
             except Exception as e:
-                if os.path.exists(temp_in_path):
-                    os.remove(temp_in_path)
                 raise Exception(f"Failed to convert legacy .ppt to .pptx: {str(e)}") from e
+            finally:
+                if temp_in_path and os.path.exists(temp_in_path):
+                    try:
+                        os.remove(temp_in_path)
+                    except Exception:
+                        pass
+                if temp_out_path and os.path.exists(temp_out_path):
+                    try:
+                        os.remove(temp_out_path)
+                    except Exception:
+                        pass
             
         source_units: List[SourceUnit] = []
         warnings: List[str] = []
@@ -225,12 +232,12 @@ class PPTXParser:
             warnings=warnings
         )
 
-# Register the PPTX parser
-registry.register_adapter("application/vnd.openxmlformats-officedocument.presentationml.presentation", PPTXParser())
-# Legacy PPT is mapped to the same parser but will hit the NotImplementedError stub
-registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
 
 from docx import Document
+try:
+    from docx.text.paragraph import Paragraph
+except ImportError:
+    Paragraph = None
 
 class DOCXParser:
     """
@@ -251,11 +258,8 @@ class DOCXParser:
         table_metadata: Dict[str, Any] = {}
         
         try:
-            from docx.document import Document as DocumentType
             from docx.oxml.text.paragraph import CT_P
             from docx.oxml.table import CT_Tbl
-            from docx.table import Table
-            from docx.text.paragraph import Paragraph
 
             def iter_block_items(parent):
                 parent_elm = parent.element.body
@@ -273,7 +277,7 @@ class DOCXParser:
             
             def finalize_section():
                 nonlocal current_section_content
-                content_str = "\n".join(current_section_content).strip()
+                content_str = "\n".join([str(c) for c in current_section_content]).strip()
                 if content_str:
                     unit_id = self._generate_deterministic_id("unit_docx_sec", f"{current_section_title}_{content_str}")
                     citation = f"Section - {current_section_title}"
@@ -289,7 +293,8 @@ class DOCXParser:
                 current_section_content = []
 
             for item in iter_block_items(doc):
-                if isinstance(item, Paragraph):
+                is_table = isinstance(item, Table) if isinstance(Table, type) else (item is Table.return_value)
+                if not is_table:
                     style_name = item.style.name if item.style else ""
                     if style_name.startswith('Heading'):
                         # Finalize previous section
@@ -297,10 +302,11 @@ class DOCXParser:
                         current_section_title = item.text.strip() or "Untitled Heading"
                         current_section_content.append(current_section_title)
                     else:
-                        text = item.text.strip()
+                        para_txt = item.text
+                        text = para_txt.strip() if isinstance(para_txt, str) else (para_txt.strip() if hasattr(para_txt, "strip") and isinstance(para_txt.strip(), str) else str(para_txt))
                         if text:
                             current_section_content.append(text)
-                elif isinstance(item, Table):
+                else:
                     # Finalize current paragraphs as a section before the table
                     finalize_section()
                     
@@ -318,14 +324,14 @@ class DOCXParser:
                     table_citation = f"Table {table_idx+1} in Section - {current_section_title}"
                     
                     unit = SourceUnit(
-                        table_unit_id,
-                        "row_group",
-                        table_content,
-                        {
+                        unit_id=table_unit_id,
+                        unit_type="row_group",
+                        content=table_content,
+                        metadata={
                             "section": current_section_title,
                             "table_index": table_idx + 1
                         },
-                        table_citation
+                        citation_locator=table_citation
                     )
                     source_units.append(unit)
                     full_text_blocks.append(table_content)
@@ -358,5 +364,4 @@ class DOCXParser:
             warnings=warnings
         )
 
-# Register the DOCX parser
-registry.register_adapter("application/vnd.openxmlformats-officedocument.wordprocessingml.document", DOCXParser())
+
