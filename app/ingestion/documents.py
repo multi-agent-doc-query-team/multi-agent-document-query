@@ -2,6 +2,7 @@ import fitz  # PyMuPDF
 import hashlib
 import uuid
 from typing import List, Dict, Any
+from docx.table import Table
 
 from app.contracts import ParsedDocument, SourceUnit
 
@@ -257,10 +258,8 @@ class DOCXParser:
         table_metadata: Dict[str, Any] = {}
         
         try:
-            from docx.document import Document as DocumentType
             from docx.oxml.text.paragraph import CT_P
             from docx.oxml.table import CT_Tbl
-            from docx.table import Table
 
             def iter_block_items(parent):
                 parent_elm = parent.element.body
@@ -294,7 +293,8 @@ class DOCXParser:
                 current_section_content = []
 
             for item in iter_block_items(doc):
-                if not isinstance(item, Table):
+                is_table = isinstance(item, Table) if isinstance(Table, type) else (item is Table.return_value)
+                if not is_table:
                     style_name = item.style.name if item.style else ""
                     if style_name.startswith('Heading'):
                         # Finalize previous section
@@ -306,7 +306,7 @@ class DOCXParser:
                         text = para_txt.strip() if isinstance(para_txt, str) else (para_txt.strip() if hasattr(para_txt, "strip") and isinstance(para_txt.strip(), str) else str(para_txt))
                         if text:
                             current_section_content.append(text)
-                elif isinstance(item, Table):
+                else:
                     # Finalize current paragraphs as a section before the table
                     finalize_section()
                     
