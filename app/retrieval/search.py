@@ -145,13 +145,16 @@ MANIFEST_SQL = """
 SELECT DISTINCT
     sme.user_file_id
 FROM session_manifest_entries AS sme
+JOIN sessions AS session_row
+ON session_row.session_id = sme.session_id
+AND session_row.user_id = %(user_id)s
 JOIN user_files AS uf
-  ON uf.user_file_id = sme.user_file_id
+ON uf.user_file_id = sme.user_file_id
 WHERE sme.session_id = %(session_id)s
-  AND uf.user_id = %(user_id)s
-  AND uf.status = 'ready'
-  AND sme.user_file_id =
-      ANY(%(manifest_user_file_ids)s::uuid[])
+AND uf.user_id = %(user_id)s
+AND uf.status = 'ready'
+AND sme.user_file_id =
+    ANY(%(manifest_user_file_ids)s::uuid[])
 """
 
 
@@ -160,41 +163,53 @@ WITH authorized_chunks AS MATERIALIZED (
     SELECT
         uf.user_file_id,
         uf.canonical_document_id AS document_id,
-        su.id AS source_unit_id,
-        su.citation_locator,
-        su.conflict_key,
-        cc.id AS chunk_id,
-        cc.normalized_text AS content,
+        su.source_unit_id,
+        du.locator AS citation_locator,
+        NULL::text AS conflict_key,
+        cc.canonical_chunk_id AS chunk_id,
+        COALESCE(
+            cc.normalized_text,
+            cc.table_payload::text
+        ) AS content,
         ce.embedding_model_id,
         ce.embedding
     FROM session_manifest_entries AS sme
+    JOIN sessions AS session_row
+    ON session_row.session_id = sme.session_id
+    AND session_row.user_id = %(user_id)s
     JOIN user_files AS uf
-      ON uf.user_file_id = sme.user_file_id
+    ON uf.user_file_id = sme.user_file_id
     JOIN document_units AS du
-      ON du.canonical_document_id =
-         uf.canonical_document_id
+    ON du.canonical_document_id =
+        uf.canonical_document_id
     JOIN source_units AS su
-      ON su.document_unit_id = du.id
+    ON su.source_unit_id =
+        du.source_unit_id
     JOIN unit_chunks AS uc
-      ON uc.source_unit_id = su.id
+    ON uc.source_unit_id =
+        su.source_unit_id
     JOIN canonical_chunks AS cc
-      ON cc.id = uc.canonical_chunk_id
+    ON cc.canonical_chunk_id =
+        uc.canonical_chunk_id
     JOIN chunk_embeddings AS ce
-      ON ce.canonical_chunk_id = cc.id
+    ON ce.canonical_chunk_id =
+        cc.canonical_chunk_id
     WHERE sme.session_id = %(session_id)s
-      AND uf.user_id = %(user_id)s
-      AND uf.status = 'ready'
-      AND sme.user_file_id =
-          ANY(%(manifest_user_file_ids)s::uuid[])
-      AND ce.embedding_model_id =
-          %(embedding_model_id)s
-      AND (
-          cardinality(
-              %(candidate_document_ids)s::uuid[]
-          ) = 0
-          OR uf.canonical_document_id =
-              ANY(%(candidate_document_ids)s::uuid[])
-      )
+    AND uf.user_id = %(user_id)s
+    AND uf.status = 'ready'
+    AND sme.user_file_id =
+        ANY(%(manifest_user_file_ids)s::uuid[])
+    AND (
+    cardinality(
+        %(candidate_document_ids)s::uuid[]
+    ) = 0
+    AND (
+        cardinality(
+            %(candidate_document_ids)s::uuid[]
+        ) = 0
+        OR uf.canonical_document_id =
+            ANY(%(candidate_document_ids)s::uuid[])
+    )
 ),
 scored AS (
     SELECT
