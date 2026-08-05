@@ -77,8 +77,13 @@ class Settings(BaseSettings):
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str = "document_query"
-    POSTGRES_USER: str = "postgres"
-    POSTGRES_PASSWORD: str = "postgres"
+    POSTGRES_USER: str = "app_user"
+    POSTGRES_PASSWORD: str = "app_password"
+
+    POSTGRES_CONNECT_TIMEOUT_SECONDS: int = Field(default=10, ge=1)
+    POSTGRES_POOL_MIN_SIZE: int = Field(default=1, ge=1)
+    POSTGRES_POOL_MAX_SIZE: int = Field(default=5, ge=1)
+    POSTGRES_POOL_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0)
 
     # ==========================================================
     # Ollama
@@ -88,6 +93,7 @@ class Settings(BaseSettings):
 
     CHAT_MODEL: str = "llama3.1:8b"
     EMBEDDING_MODEL: str = "nomic-embed-text:v1.5"
+    EMBEDDING_DIMENSION: int = Field(default=768, ge=1)
 
     # ==========================================================
     # Chunking
