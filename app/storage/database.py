@@ -72,13 +72,14 @@ _pool_lock = Lock()
 
 def build_connection_info() -> str:
     """Build a PostgreSQL connection string from settings or defaults."""
+    from app.config import settings
     return make_conninfo(
-        host=os.getenv("POSTGRES_HOST", "localhost"),
-        port=int(os.getenv("POSTGRES_PORT", 5432)),
-        dbname=os.getenv("POSTGRES_DB", "document_query"),
-        user=os.getenv("POSTGRES_USER", "app_user"),
-        password=os.getenv("POSTGRES_PASSWORD", "app_password"),
-        connect_timeout=5,
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        dbname=settings.POSTGRES_DB,
+        user=settings.POSTGRES_USER,
+        password=settings.POSTGRES_PASSWORD,
+        connect_timeout=settings.POSTGRES_CONNECT_TIMEOUT_SECONDS,
         application_name="multi-agent-document-query",
     )
 
@@ -89,11 +90,17 @@ def _configure_connection(connection: Connection[Row]) -> None:
 
 def _create_pool() -> ConnectionPool[Connection[Row]]:
     """Create a closed pool that will be opened explicitly."""
+    from app.config import settings
+    if settings.POSTGRES_POOL_MAX_SIZE < settings.POSTGRES_POOL_MIN_SIZE:
+        raise ValueError(
+            "POSTGRES_POOL_MAX_SIZE must be greater than or equal to "
+            "POSTGRES_POOL_MIN_SIZE"
+        )
     return ConnectionPool(
         conninfo=build_connection_info(),
-        min_size=1,
-        max_size=10,
-        timeout=10,
+        min_size=settings.POSTGRES_POOL_MIN_SIZE,
+        max_size=settings.POSTGRES_POOL_MAX_SIZE,
+        timeout=settings.POSTGRES_POOL_TIMEOUT_SECONDS,
         kwargs={
             "autocommit": False,
             "row_factory": dict_row,

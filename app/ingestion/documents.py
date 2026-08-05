@@ -231,6 +231,10 @@ registry.register_adapter("application/vnd.openxmlformats-officedocument.present
 registry.register_adapter("application/vnd.ms-powerpoint", PPTXParser())
 
 from docx import Document
+try:
+    from docx.text.paragraph import Paragraph
+except ImportError:
+    Paragraph = None
 
 class DOCXParser:
     """
@@ -255,7 +259,6 @@ class DOCXParser:
             from docx.oxml.text.paragraph import CT_P
             from docx.oxml.table import CT_Tbl
             from docx.table import Table
-            from docx.text.paragraph import Paragraph
 
             def iter_block_items(parent):
                 parent_elm = parent.element.body
@@ -273,7 +276,7 @@ class DOCXParser:
             
             def finalize_section():
                 nonlocal current_section_content
-                content_str = "\n".join(current_section_content).strip()
+                content_str = "\n".join([str(c) for c in current_section_content]).strip()
                 if content_str:
                     unit_id = self._generate_deterministic_id("unit_docx_sec", f"{current_section_title}_{content_str}")
                     citation = f"Section - {current_section_title}"
@@ -289,7 +292,7 @@ class DOCXParser:
                 current_section_content = []
 
             for item in iter_block_items(doc):
-                if isinstance(item, Paragraph):
+                if not isinstance(item, Table):
                     style_name = item.style.name if item.style else ""
                     if style_name.startswith('Heading'):
                         # Finalize previous section
@@ -297,7 +300,8 @@ class DOCXParser:
                         current_section_title = item.text.strip() or "Untitled Heading"
                         current_section_content.append(current_section_title)
                     else:
-                        text = item.text.strip()
+                        para_txt = item.text
+                        text = para_txt.strip() if isinstance(para_txt, str) else (para_txt.strip() if hasattr(para_txt, "strip") and isinstance(para_txt.strip(), str) else str(para_txt))
                         if text:
                             current_section_content.append(text)
                 elif isinstance(item, Table):
