@@ -30,9 +30,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
-from app.config import settings
+from app.config import settings, MAX_REFORMULATIONS
 from app.contracts import EvidencePacket, PlannerOutput
-from app.agents.graph import MAX_REFORMULATIONS
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +164,7 @@ def run_document_agent(
     authorized_manifest: List[str],
     reformulation_count: int,
     llm_call_count: int,
-) -> Tuple[List[EvidencePacket], int]:
+) -> Tuple[List[EvidencePacket], int, int]:
     """
     Retrieves evidence for each textual/hybrid task in the planner output.
 
@@ -186,11 +185,13 @@ def run_document_agent(
 
     Returns
     -------
-    Tuple[List[EvidencePacket], int]
-        (all collected evidence packets, updated reformulation_count)
+    Tuple[List[EvidencePacket], int, int]
+        (all collected evidence packets, updated reformulation_count,
+         number of extra LLM calls consumed by reformulations)
     """
     all_packets: List[EvidencePacket] = []
     current_reformulation_count = reformulation_count
+    extra_llm_calls = 0  # counts each _reformulate_query() LLM call
 
     candidate_ids = planner_output.candidate_document_ids
 
@@ -214,6 +215,7 @@ def run_document_agent(
             and current_reformulation_count < MAX_REFORMULATIONS
         ):
             current_reformulation_count += 1
+            extra_llm_calls += 1  # each reformulation is one LLM call
             logger.info(
                 "Weak results for task=%r; reformulating (attempt %d/%d)",
                 task[:40],
@@ -234,9 +236,10 @@ def run_document_agent(
         all_packets.extend(packets)
 
     logger.info(
-        "Document agent complete: %d evidence packets, reformulations used=%d",
+        "Document agent complete: %d evidence packets, reformulations used=%d, extra LLM calls=%d",
         len(all_packets),
         current_reformulation_count,
+        extra_llm_calls,
     )
 
-    return all_packets, current_reformulation_count
+    return all_packets, current_reformulation_count, extra_llm_calls

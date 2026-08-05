@@ -118,12 +118,24 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
     if not authorized_manifest:
         raise ValueError("No files available in the current session manifest to answer the question.")
         
-    # TODO: This will call Intern 6's app.agents.graph module to execute the AI workflow.
-    # We return a stubbed response for now to unblock UI integration.
-    
+    from app.agents.graph import build_graph, make_initial_state
+
+    # 1. Initialize the state
+    initial_state = make_initial_state(
+        user_id=user_id,
+        session_id=session_id,
+        authorized_manifest=authorized_manifest,
+        question=question_text,
+    )
+
+    # 2. Build and invoke the graph
+    graph = build_graph()
+    final_state = graph.invoke(initial_state)
+
+    # 3. Return the final answer and trace (if available)
     return {
-        "status": "processing",
-        "message": f"Question routed to LangGraph for user {user_id} in session {session_id}.",
-        "question": question_text,
-        "authorized_documents_count": len(authorized_manifest)
+        "status": "success",
+        "final_answer": final_state.get("final_answer"),
+        "llm_call_count": final_state.get("llm_call_count"),
+        "execution_trace": final_state.get("execution_trace"),
     }

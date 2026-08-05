@@ -133,3 +133,16 @@ for directory in (
     settings.UPLOAD_DIR,
 ):
     directory.mkdir(parents=True, exist_ok=True)
+
+
+# ==========================================================
+# Graph Execution Limits  (charter Section 1.1 "Bounded execution")
+# Defined here (not in graph.py) so that agent modules can import
+# them without creating a circular dependency on graph.py.
+# ==========================================================
+
+MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
+MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
+MAX_CALC_CORRECTIONS: int = 1   # tabular-analysis correction attempts
+MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
+MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts

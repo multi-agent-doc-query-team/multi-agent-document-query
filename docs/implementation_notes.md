@@ -216,8 +216,36 @@ cd multi-agent-document-query
 ### Intern 5
 *Pending.*
 
-### Intern 6
-*Pending.*
+### Intern 6 (LangGraph Orchestration & Agents 1-3)
+
+**Owner:** Intern 6
+**Files:** `app/agents/graph.py`, `app/agents/planner.py`, `app/agents/document_agent.py`, `app/agents/tabular_agent.py`, `tests/test_langgraph_agents.py`
+
+#### 1. Graph State (`app/agents/graph.py`)
+- **Immutable Context:** `user_id`, `session_id`, `authorized_manifest`, `question`. These are set once by `make_initial_state` and never mutated by nodes.
+- **Mutable Accumulators:** `evidence_packets`, `calculation_packets`, `errors`.
+- **Counters:** `llm_call_count`, `reformulation_count`, `calculation_correction_count`, `synthesis_revision_count`, `planner_restart_count`.
+
+#### 2. Nodes and Routing
+- **Sequential Execution:** While the architecture diagram depicts Agent 2 (Document) and Agent 3 (Tabular) executing in parallel, they are currently implemented sequentially (`document_evidence` -> `tabular_analysis`). This is an intentional simplification for local Ollama setups, where parallel LLM calls can cause resource contention.
+- **Routing:**
+  - `route_after_planner` always routes to `document_evidence`.
+  - `route_after_evidence` routes to `tabular_analysis` if `needs_calculation` is True; otherwise, it jumps to `join`.
+  - `route_after_verification` routes to `END` on PASS or ABSTAIN, to `synthesis` on REVISE, and to `document_evidence`/`tabular_analysis` on RETRIEVE_MORE based on the `retrieval_gap`.
+
+#### 3. Execution Limits and Retry Policy
+- Defined centrally in `app/config.py`:
+  - `MAX_LLM_CALLS = 8`: Hard cap on LLM interactions across the entire graph. Enforced by `_guard_llm_calls`.
+  - `MAX_REFORMULATIONS = 2`: Maximum query reformulation attempts in Agent 2.
+  - `MAX_CALC_CORRECTIONS = 1`: Maximum error correction attempts in Agent 3.
+  - `MAX_SYNTHESIS_REVISIONS = 1`: Maximum times Agent 5 can reject Agent 4's answer.
+- **Deferred Implementation:** The `planner_restart_count` exists in the state, but `MAX_PLANNER_RESTARTS` logic is intentionally deferred. Currently, the graph does not route back to the planner.
+
+#### 4. Execution Trace Interpretation
+- The `execution_trace` in the graph state records the sequence of visited nodes (e.g., `['planner', 'document_evidence', 'tabular_analysis', ...]`). This trace is essential for debugging routing logic and identifying where execution budgets are consumed.
+
+#### 5. Task Mapping Note
+- `EvidencePacket` currently does not contain a `task_id`. Agent 4 (Synthesis) synthesizes the provided evidence collectively. Task-to-evidence mapping is deferred or left as an enhancement for Intern 5 (Retrieval) if strict per-task verification is needed later.
 
 ### Intern 8
 *Pending.*
