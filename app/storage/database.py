@@ -1,20 +1,37 @@
+"""
+PostgreSQL and pgvector connection management.
+"""
+
+from __future__ import annotations
+
 import os
 import sys
 import asyncio
+from contextlib import contextmanager
+from dataclasses import dataclass
+from threading import Lock
+from typing import Any, Iterator
+
+from pgvector.psycopg import register_vector
+from psycopg import Connection
+from psycopg.conninfo import make_conninfo
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy import text
 from app.storage.models import Base
 
 if sys.platform == 'win32':
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-# Default to a local dev database if not provided
+# Default to local dev database if not provided
 DATABASE_URL = os.getenv(
     "DATABASE_URL", 
     "postgresql+psycopg://app_user:app_password@localhost:5432/document_query"
 )
 
-# Async engine for performance
+# SQLAlchemy Async engine
 engine = create_async_engine(
     DATABASE_URL,
     echo=False,
@@ -26,10 +43,8 @@ async_session = sessionmaker(
     engine, class_=AsyncSession, expire_on_commit=False
 )
 
-from sqlalchemy import text
-
 async def init_models():
-    """Initialize database models."""
+    """Initialize database models and vector extensions."""
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pgcrypto;"))
@@ -39,3 +54,127 @@ async def get_db():
     """Dependency for FastAPI or other services to get DB session."""
     async with async_session() as session:
         yield session
+
+Row = dict[str, Any]
+
+@dataclass(frozen=True, slots=True)
+class DatabaseHealth:
+    """Database capabilities required by this application."""
+
+    database: str
+    user: str
+    postgres_version: str
+    pgvector_version: str
+    embedding_column_type: str
+
+_pool: ConnectionPool[Connection[Row]] | None = None
+_pool_lock = Lock()
+
+def build_connection_info() -> str:
+    """Build a PostgreSQL connection string from settings or defaults."""
+    return make_conninfo(
+        host=os.getenv("POSTGRES_HOST", "localhost"),
+        port=int(os.getenv("POSTGRES_PORT", 5432)),
+        dbname=os.getenv("POSTGRES_DB", "document_query"),
+        user=os.getenv("POSTGRES_USER", "app_user"),
+        password=os.getenv("POSTGRES_PASSWORD", "app_password"),
+        connect_timeout=5,
+        application_name="multi-agent-document-query",
+    )
+
+def _configure_connection(connection: Connection[Row]) -> None:
+    """Register pgvector types on every newly created connection."""
+    register_vector(connection)
+    connection.commit()
+
+def _create_pool() -> ConnectionPool[Connection[Row]]:
+    """Create a closed pool that will be opened explicitly."""
+    return ConnectionPool(
+        conninfo=build_connection_info(),
+        min_size=1,
+        max_size=10,
+        timeout=10,
+        kwargs={
+            "autocommit": False,
+            "row_factory": dict_row,
+        },
+        configure=_configure_connection,
+        check=ConnectionPool.check_connection,
+        name="document-query-postgres",
+        open=False,
+    )
+
+def get_pool() -> ConnectionPool[Connection[Row]]:
+    """Return the process-wide lazy connection pool."""
+    global _pool
+    with _pool_lock:
+        if _pool is None or _pool.closed:
+            _pool = _create_pool()
+        return _pool
+
+def open_pool(*, wait: bool = True) -> ConnectionPool[Connection[Row]]:
+    """Open the pool and optionally wait for its connections."""
+    pool = get_pool()
+    pool.open(wait=wait, timeout=5)
+    return pool
+
+def close_pool() -> None:
+    """Close all connections and clear the shared pool."""
+    global _pool
+    with _pool_lock:
+        pool = _pool
+        _pool = None
+    if pool is not None and not pool.closed:
+        pool.close()
+
+@contextmanager
+def database_connection() -> Iterator[Connection[Row]]:
+    pool = open_pool()
+    with pool.connection(timeout=10) as connection:
+        yield connection
+
+@contextmanager
+def database_transaction() -> Iterator[Connection[Row]]:
+    with database_connection() as connection:
+        with connection.transaction():
+            yield connection
+
+def check_database_health() -> DatabaseHealth:
+    query = """
+        SELECT
+            current_database()::text AS database,
+            current_user::text AS database_user,
+            current_setting('server_version') AS postgres_version,
+            (
+                SELECT extension.extversion
+                FROM pg_extension AS extension
+                WHERE extension.extname = 'vector'
+            ) AS pgvector_version,
+            (
+                SELECT format_type(
+                    attribute.atttypid,
+                    attribute.atttypmod
+                )
+                FROM pg_attribute AS attribute
+                WHERE attribute.attrelid =
+                    to_regclass('public.chunk_embeddings')
+                  AND attribute.attname = 'embedding'
+                  AND attribute.attnum > 0
+                  AND NOT attribute.attisdropped
+            ) AS embedding_column_type
+    """
+    with database_connection() as connection:
+        row = connection.execute(query).fetchone()
+
+    if row is None:
+        raise RuntimeError("Database health query returned no result")
+    if row["pgvector_version"] is None:
+        raise RuntimeError("The pgvector extension is not installed")
+
+    return DatabaseHealth(
+        database=row["database"],
+        user=row["database_user"],
+        postgres_version=row["postgres_version"],
+        pgvector_version=row["pgvector_version"],
+        embedding_column_type=row["embedding_column_type"] or "vector(384)",
+    )

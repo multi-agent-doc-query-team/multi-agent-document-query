@@ -1,0 +1,314 @@
+"""
+app/agents/tabular_agent.py
+
+Agent 3: Tabular Analysis
+Owner: Intern 6
+
+Selects and calls ONLY the approved deterministic calculation tools
+from Intern 3 (app/calculations/tools.py).
+
+Hard rules enforced here:
+  - The ONLY callable operations are the fixed allowlist defined in
+    ALLOWED_OPERATIONS.  Arbitrary SQL, Python or filesystem access
+    is NEVER available through this agent.
+  - The LLM's role is limited to choosing which approved tool to call
+    and selecting the correct arguments (column names, filters, etc.)
+    from the planner's calculation_requirements.
+  - If the first calculation fails, one correction attempt is allowed
+    (MAX_CALC_CORRECTIONS = 1, charter Section 1.1).
+  - All results are returned as immutable CalculationPacket objects
+    owned by Intern 3.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Dict, List, Optional, Tuple
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_ollama import ChatOllama
+
+from app.config import settings
+from app.contracts import CalculationPacket, PlannerOutput
+from app.agents.graph import MAX_CALC_CORRECTIONS
+
+logger = logging.getLogger(__name__)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Approved operation allowlist  (charter Section 1.4, step 6)
+# ─────────────────────────────────────────────────────────────────────────────
+ALLOWED_OPERATIONS = frozenset([
+    "inspect_schema",
+    "filter_rows",
+    "sum_column",
+    "average_column",
+    "group_and_sum",
+    "calculate_percentage_change",
+    "compare_columns",
+    "analyze_las_interval",
+])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# System prompt for tool selection
+# ─────────────────────────────────────────────────────────────────────────────
+_TOOL_SELECTION_PROMPT = """You are Agent 3 - Tabular Analysis for a document query system.
+
+Your ONLY job is to select the correct deterministic calculation tool and
+its arguments based on the user's calculation requirements.
+
+Available tools (you MUST use exactly one of these):
+- inspect_schema: Get column names, types, and sample values
+- filter_rows: Filter table rows by condition
+- sum_column: Sum values in a numeric column
+- average_column: Average values in a numeric column
+- group_and_sum: Group by one column, sum another
+- calculate_percentage_change: Percentage change between two values
+- compare_columns: Compare values across two columns
+- analyze_las_interval: Analyse a depth interval in LAS data
+
+Output STRICT JSON with exactly these fields:
+{
+  "operation": "<one of the tools above>",
+  "arguments": {
+    "column": "<column name if applicable>",
+    "filters": {"<column>": "<value>"} or null,
+    "group_by": "<column>" or null,
+    "value_a": <number> or null,
+    "value_b": <number> or null,
+    "depth_start": <number> or null,
+    "depth_end": <number> or null
+  }
+}
+
+Rules:
+- Respond ONLY with valid JSON. No explanation, no markdown.
+- operation MUST be exactly one of the listed tool names.
+- Do NOT invent new tools or operations.
+- Do NOT write SQL, Python or arbitrary code.
+"""
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Internal: call Intern 3's deterministic tool
+# ─────────────────────────────────────────────────────────────────────────────
+def _call_calculation_tool(
+    operation: str,
+    arguments: Dict[str, Any],
+    user_id: str,
+    session_id: str,
+    authorized_manifest: List[str],
+) -> Optional[CalculationPacket]:
+    """
+    Calls the specific approved tool from Intern 3's module.
+    Returns None if the tool module is not yet implemented.
+    """
+    if operation not in ALLOWED_OPERATIONS:
+        logger.error("Rejected disallowed operation: %r", operation)
+        return CalculationPacket(
+            operation=operation,
+            inputs=arguments,
+            filters=arguments.get("filters"),
+            result=None,
+            units=None,
+            source_rows=[],
+            source_file="",
+            source_sheet=None,
+            status="error",
+            error_message=f"Operation '{operation}' is not in the approved allowlist.",
+        )
+
+    try:
+        from app.calculations.tools import execute_operation  # Intern 3 owns this
+
+        return execute_operation(
+            operation=operation,
+            arguments=arguments,
+            user_id=user_id,
+            session_id=session_id,
+            authorized_manifest=authorized_manifest,
+        )
+    except (ImportError, AttributeError, NotImplementedError):
+        logger.info(
+            "Intern 3 calculation tools not yet available; returning stub for operation=%r",
+            operation,
+        )
+        return CalculationPacket(
+            operation=operation,
+            inputs=arguments,
+            filters=arguments.get("filters"),
+            result=None,
+            units=None,
+            source_rows=[],
+            source_file="",
+            source_sheet=None,
+            status="error",
+            error_message="Calculation tools module not yet implemented (Intern 3).",
+        )
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Internal: LLM selects which tool to call
+# ─────────────────────────────────────────────────────────────────────────────
+def _select_tool(
+    calculation_requirements: Dict[str, Any],
+    task: str,
+) -> Tuple[str, Dict[str, Any]]:
+    """
+    Uses the LLM to decide which approved tool and arguments to use.
+    Falls back to inspect_schema if the LLM returns an invalid selection.
+
+    Returns
+    -------
+    Tuple[str, Dict[str, Any]]
+        (operation_name, arguments_dict)
+    """
+    llm = ChatOllama(
+        model=settings.CHAT_MODEL,
+        base_url=settings.OLLAMA_BASE_URL,
+        temperature=0,
+        format="json",
+    )
+
+    messages = [
+        SystemMessage(content=_TOOL_SELECTION_PROMPT),
+        HumanMessage(
+            content=(
+                f"Task: {task}\n\n"
+                f"Calculation requirements: {json.dumps(calculation_requirements)}\n\n"
+                f"Select the appropriate tool and arguments."
+            )
+        ),
+    ]
+
+    response = llm.invoke(messages)
+    raw_text = response.content.strip()
+
+    try:
+        parsed = json.loads(raw_text)
+        operation = parsed.get("operation", "")
+        arguments = parsed.get("arguments", {})
+
+        if operation not in ALLOWED_OPERATIONS:
+            logger.warning(
+                "LLM selected disallowed operation=%r; falling back to inspect_schema",
+                operation,
+            )
+            return "inspect_schema", {}
+
+        return operation, arguments if isinstance(arguments, dict) else {}
+
+    except (json.JSONDecodeError, AttributeError) as exc:
+        logger.warning("LLM tool selection failed (%s); falling back to inspect_schema", exc)
+        return "inspect_schema", {}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Public entry point (called by graph.py -> node_tabular_analysis)
+# ─────────────────────────────────────────────────────────────────────────────
+def run_tabular_agent(
+    planner_output: PlannerOutput,
+    user_id: str,
+    session_id: str,
+    authorized_manifest: List[str],
+    calculation_correction_count: int,
+) -> Tuple[List[CalculationPacket], int]:
+    """
+    Selects and executes approved calculation tools for the planner's
+    calculation requirements.
+
+    Parameters
+    ----------
+    planner_output : PlannerOutput
+        The validated plan from Agent 1 (must have calculation_requirements).
+    user_id : str
+        Immutable active user ID.
+    session_id : str
+        Immutable active session ID.
+    authorized_manifest : List[str]
+        Immutable list of authorized user_file_id values.
+    calculation_correction_count : int
+        How many correction attempts have already been used.
+
+    Returns
+    -------
+    Tuple[List[CalculationPacket], int]
+        (all calculation results, updated correction count)
+    """
+    all_packets: List[CalculationPacket] = []
+    current_correction_count = calculation_correction_count
+
+    calc_reqs = planner_output.calculation_requirements or {}
+
+    if not calc_reqs:
+        logger.info("Tabular agent: no calculation requirements in plan; skipping.")
+        return all_packets, current_correction_count
+
+    # Use the first calculation-related task (or generic fallback)
+    calc_tasks = [t for t in planner_output.tasks if any(
+        kw in t.lower() for kw in ("calc", "sum", "average", "total", "percent", "compare", "group", "interval")
+    )]
+    task_text = calc_tasks[0] if calc_tasks else planner_output.tasks[0] if planner_output.tasks else "Perform calculation"
+
+    logger.info("Tabular agent: selecting tool for task=%r", task_text[:60])
+
+    # ── First attempt ────────────────────────────────────────────────────────
+    operation, arguments = _select_tool(
+        calculation_requirements=calc_reqs,
+        task=task_text,
+    )
+
+    packet = _call_calculation_tool(
+        operation=operation,
+        arguments=arguments,
+        user_id=user_id,
+        session_id=session_id,
+        authorized_manifest=authorized_manifest,
+    )
+
+    if packet is not None:
+        all_packets.append(packet)
+
+    # ── Correction attempt (if first failed and limit allows) ─────────────
+    if (
+        packet is not None
+        and packet.status == "error"
+        and current_correction_count < MAX_CALC_CORRECTIONS
+    ):
+        current_correction_count += 1
+        logger.info(
+            "Calculation failed; attempting correction (attempt %d/%d)",
+            current_correction_count,
+            MAX_CALC_CORRECTIONS,
+        )
+
+        # Retry with a slightly different approach: include the error message
+        retry_reqs = dict(calc_reqs)
+        retry_reqs["_previous_error"] = packet.error_message
+
+        operation2, arguments2 = _select_tool(
+            calculation_requirements=retry_reqs,
+            task=f"RETRY: {task_text} (previous error: {packet.error_message})",
+        )
+
+        packet2 = _call_calculation_tool(
+            operation=operation2,
+            arguments=arguments2,
+            user_id=user_id,
+            session_id=session_id,
+            authorized_manifest=authorized_manifest,
+        )
+
+        if packet2 is not None:
+            # Replace the failed packet with the retry result
+            all_packets[-1] = packet2
+
+    logger.info(
+        "Tabular agent complete: %d calculation packets, corrections used=%d",
+        len(all_packets),
+        current_correction_count,
+    )
+
+    return all_packets, current_correction_count
