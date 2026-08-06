@@ -38,7 +38,7 @@ Output STRICT JSON matching this schema:
   "decision": "PASS" | "REVISE" | "RETRIEVE_MORE" | "ABSTAIN",
   "answer_text": "<Detailed synthesis of findings>",
   "confirmed_findings": ["<Finding 1 with citation>", ...],
-  "calculated_findings": ["<Calculated result 1>", ...],
+  "calculated_findings": ["<Operation> - <Result> <Units> (Inputs: <Inputs>, Filters: <Filters>) [Source: <File> - <Sheet>, Rows: <Rows>]", ...],
   "conflicting_sources": ["<Conflict 1 if any>", ...],
   "partial_answers": ["<Partial answer if incomplete>", ...],
   "missing_evidence": ["<Missing evidence description>", ...],
@@ -102,9 +102,17 @@ def _deterministic_synthesis(
 
     for calc in calculation_packets:
         if calc.status == "success":
-            calc_summary = f"{calc.operation}: {calc.result} (Source: {calc.source_file})"
+            inputs_str = str(calc.inputs) if calc.inputs else "None"
+            filters_str = str(calc.filters) if calc.filters else "None"
+            rows_str = ", ".join(calc.source_rows) if calc.source_rows else "None"
+            sheet_str = calc.source_sheet if calc.source_sheet else "N/A"
+            
+            calc_summary = f"{calc.operation} - {calc.result}"
             if calc.units:
                 calc_summary += f" {calc.units}"
+            
+            calc_summary += f" (Inputs: {inputs_str}, Filters: {filters_str}) [Source: {calc.source_file} - {sheet_str}, Rows: {rows_str}]"
+            
             calculated.append(calc_summary)
             if calc.source_file not in citations:
                 citations.append(calc.source_file)
@@ -196,6 +204,14 @@ def run_synthesis(
             Only packets with matching IDs are passed to the LLM.
             If None, all packets are used (no filtering). Charter §1.4 step 9.
     """
+    if evidence_id_allowlist is None:
+        logger.error("Agent 4: evidence_id_allowlist is None. Failing open is forbidden in production.")
+        return FinalAnswer(
+            decision="ABSTAIN",
+            answer_text="Security check failed: No evidence allowlist provided to synthesis agent.",
+            missing_evidence=["Validation error: evidence allowlist missing."],
+        )
+
     # Apply immutable evidence-ID allowlist before any processing
     filtered_evidence = _filter_by_allowlist(evidence_packets, evidence_id_allowlist)
 
