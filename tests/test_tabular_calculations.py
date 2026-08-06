@@ -143,15 +143,33 @@ def test_i3_u02_committed_excel_calculation_fixture():
             "cached_displayed_value": 123.33333333333333,
             "displayed_value_available": True,
         },
+        {
+            "coordinate": "B6",
+            "physical_row": 6,
+            "normalized_column_name": "Value [USD]",
+            "expression": "=SUM(Quarterly!B3:B6)*2",
+            "cached_displayed_value": None,
+            "displayed_value_available": False,
+        },
     ]
     summary_payload = parsed.source_units[1].metadata["table_payload"]
     assert summary_payload["formula_cells"] == summary["formula_cells"]
-    assert summary_payload["formula_policy"] == EXCEL_FORMULA_POLICY
+    assert summary_payload["formula_policy"] == {
+        "execute_formulas": False,
+        "value_source": "cached_displayed_value",
+        "missing_cached_value_behavior": "reject_calculation",
+        "policy_version": "1.0",
+    }
     summary_values = {row["values"]["Metric"]: row["values"]["Value [USD]"] for row in summary["rows"]}
     assert summary_values["Q1 Total"] == 270.0
     assert summary_values["Q2 Average"] == pytest.approx(123.33333333333333)
     assert summary_values["Expected Q1 Total"] == 270.0
     assert summary_values["Expected Q2 Average"] == pytest.approx(123.33333333333333)
+    assert pd.isna(summary_values["Unresolved Formula"])
+    assert any(
+        "formula cell B6 has no cached displayed value" in warning
+        for warning in parsed.warnings
+    )
 
 
 def test_i3_u01_table_ids_are_deterministic_and_filename_independent():
@@ -966,32 +984,39 @@ def test_i3_int01_ingestion_emits_intern4_table_payload():
 
 
 def test_i3_int01_unresolved_formula_cached_value_rejects_calculation():
-    """An authorized calculation cannot silently skip an unresolved formula."""
-    from openpyxl import Workbook
+    """The committed fixture rejects unresolved formulas but permits ordinary values."""
     from app.calculations.tools import configure_authorized_table_loader, execute_calculation
 
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = "Calculations"
-    sheet.append(["Amount", "Double"])
-    sheet.append([10, "=A2*2"])
-    buffer = io.BytesIO()
-    workbook.save(buffer)
+    fixture = Path(__file__).parent / "fixtures" / "i3_excel_calculations.xlsx"
+    parsed = ExcelParser().parse(fixture.read_bytes(), fixture.name)
+    schemas = {
+        unit.metadata["sheet_name"]: unit.metadata["tabular_schema"]
+        for unit in parsed.source_units
+    }
 
-    parsed = ExcelParser().parse(buffer.getvalue(), "uncached.xlsx")
-    schema = parsed.source_units[0].metadata["tabular_schema"]
-    configure_authorized_table_loader(lambda *_: schema)
+    def loader(_user_id, _session_id, _file_id, _table_id, sheet_name):
+        return schemas[sheet_name]
+
+    configure_authorized_table_loader(loader)
 
     rejected = execute_calculation(
         "sum_column",
-        arguments={"file_id": "uf1", "column": "Double"},
+        arguments={
+            "file_id": "uf1",
+            "sheet_name": "Summary",
+            "column": "Value [USD]",
+        },
         user_id="u1",
         session_id="s1",
         authorized_manifest=["uf1"],
     )
     unaffected = execute_calculation(
         "sum_column",
-        arguments={"file_id": "uf1", "column": "Amount"},
+        arguments={
+            "file_id": "uf1",
+            "sheet_name": "Quarterly",
+            "column": "Sales | Q1 [USD]",
+        },
         user_id="u1",
         session_id="s1",
         authorized_manifest=["uf1"],
@@ -999,10 +1024,10 @@ def test_i3_int01_unresolved_formula_cached_value_rejects_calculation():
 
     assert rejected.status == "error"
     assert "cached displayed values are unavailable" in rejected.error_message
-    assert "B2 (Double)" in rejected.error_message
+    assert "B6 (Value [USD])" in rejected.error_message
     assert "upload it again" in rejected.error_message
     assert unaffected.status == "success"
-    assert unaffected.result == 10
+    assert unaffected.result == 270
 
 
 def test_i3_u04_percentage_change_requires_explicit_source_cells():
@@ -1100,16 +1125,35 @@ def test_i3_u01_las_canonical_identity_is_filename_independent():
 
 
 def test_i3_u02_excel_reports_legacy_xls_mime_type():
-    """Detected type follows the selected legacy/modern Excel container."""
+    """A genuine BIFF8 workbook is readable through the registered XLS adapter."""
+    import xlrd
+
+    legacy_fixture = Path(__file__).parent / "fixtures" / "i3_legacy_excel.xls"
+    legacy = registry.parse_file(legacy_fixture.read_bytes(), legacy_fixture.name)
+
     buffer = io.BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
         pd.DataFrame({"Value": [10]}).to_excel(writer, index=False)
+    modern = ExcelParser().parse(buffer.getvalue(), "modern.xlsx")
 
-    parser = ExcelParser()
-    legacy = parser.parse(buffer.getvalue(), "legacy.xls")
-    modern = parser.parse(buffer.getvalue(), "modern.xlsx")
-
+    assert tuple(int(part) for part in xlrd.__version__.split(".")[:2]) >= (2, 0)
     assert legacy.detected_type == "application/vnd.ms-excel"
+    assert list(legacy.table_metadata) == ["Legacy Data", "Summary"]
+    assert [column["name"] for column in legacy.table_metadata["Legacy Data"]["columns"]] == [
+        "Region",
+        "Revenue [USD]",
+    ]
+    assert legacy.table_metadata["Legacy Data"]["rows"][1]["values"] == {
+        "Region": "South",
+        "Revenue [USD]": 200,
+    }
+    assert legacy.table_metadata["Legacy Data"]["rows"][1]["citation_locator"] == (
+        "Sheet 'Legacy Data' row 3"
+    )
+    assert any(
+        "formula and structure metadata unavailable" in warning
+        for warning in legacy.warnings
+    )
     assert modern.detected_type == (
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
