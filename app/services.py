@@ -14,34 +14,52 @@ class ValidationError(Exception):
     """Exception raised when an upload violates project constraints."""
     pass
 
-def check_csv_rows(file_bytes: bytes) -> int:
+def check_csv_rows(file_bytes: bytes, filename: str = "file.csv") -> int:
     try:
-        text = file_bytes.decode('utf-8', errors='ignore')
-        return len(text.splitlines())
-    except Exception:
-        return 0
+        # Do not decode with errors='ignore'
+        text = file_bytes.decode('utf-8')
+    except Exception as e:
+        raise ValidationError(f"CSV file encoding error: {str(e)}")
+        
+    from app.ingestion.tabular import TabularParser
+    parser = TabularParser()
+    parsed_doc = parser.parse(file_bytes, filename)
+    
+    total_rows = 0
+    for unit in parsed_doc.source_units:
+        if unit.unit_type == "sheet":
+            rows = unit.metadata.get("rows", 0)
+            total_rows += max(0, rows - 1)
+    return total_rows
 
 def check_excel_rows(file_bytes: bytes, filename: str) -> int:
-    import openpyxl
-    import xlrd
-    import io
     _, ext = os.path.splitext(filename.lower())
-    try:
-        if ext == '.xls':
+    if ext == '.xls':
+        import xlrd
+        try:
             wb = xlrd.open_workbook(file_contents=file_bytes)
-            max_rows = 0
+            total_rows = 0
             for sheet in wb.sheets():
-                max_rows = max(max_rows, sheet.nrows)
-            return max_rows
-        else:
-            wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
-            max_rows = 0
-            for sheet in wb.worksheets:
-                if sheet.max_row:
-                    max_rows = max(max_rows, sheet.max_row)
-            return max_rows
-    except Exception:
-        return 0
+                sheet_rows = 0
+                for r in range(sheet.nrows):
+                    row_values = sheet.row_values(r)
+                    if not isinstance(row_values, list) or any(val != '' and val is not None for val in row_values):
+                        sheet_rows += 1
+                total_rows += max(0, sheet_rows - 1)
+            return total_rows
+        except Exception as e:
+            raise ValidationError(f"Invalid XLS file: {str(e)}")
+    else:
+        from app.ingestion.tabular import TabularParser
+        parser = TabularParser()
+        parsed_doc = parser.parse(file_bytes, filename)
+        
+        total_rows = 0
+        for unit in parsed_doc.source_units:
+            if unit.unit_type == "sheet":
+                rows = unit.metadata.get("rows", 0)
+                total_rows += max(0, rows - 1)
+        return total_rows
 
 def check_las_rows(file_bytes: bytes) -> int:
     try:
@@ -75,7 +93,7 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
         
     # Tabular row limit checks (5,000 rows limit)
     if ext == '.csv':
-        rows = check_csv_rows(file_bytes)
+        rows = check_csv_rows(file_bytes, request.filename)
         if rows > 5000:
             raise ValidationError(f"CSV file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext in ['.xls', '.xlsx']:

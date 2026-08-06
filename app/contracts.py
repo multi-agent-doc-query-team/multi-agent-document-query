@@ -1,34 +1,7 @@
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from typing import List, Optional, Any, Dict, Literal
+from pydantic import BaseModel, Field
+from typing import List, Optional, Any, Dict, Literal, TypedDict
 from datetime import datetime
 
-
-class FrozenDict(dict):
-    """Dictionary with normal read/equality behavior but no mutation operations."""
-
-    def _immutable(self, *args: Any, **kwargs: Any) -> None:
-        raise TypeError("CalculationPacket data is immutable")
-
-    __setitem__ = _immutable
-    __delitem__ = _immutable
-    clear = _immutable
-    pop = _immutable
-    popitem = _immutable
-    setdefault = _immutable
-    update = _immutable
-    __ior__ = _immutable
-
-
-def _deep_freeze(value: Any) -> Any:
-    if isinstance(value, dict):
-        return FrozenDict({key: _deep_freeze(item) for key, item in value.items()})
-    if isinstance(value, list):
-        return tuple(_deep_freeze(item) for item in value)
-    if isinstance(value, tuple):
-        return tuple(_deep_freeze(item) for item in value)
-    if isinstance(value, set):
-        return frozenset(_deep_freeze(item) for item in value)
-    return value
 
 class UploadRequest(BaseModel):
     user_id: str
@@ -60,12 +33,28 @@ class Chunk(BaseModel):
     content: str
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
+class CalculationRequest(TypedDict, total=False):
+    file_id: Optional[str]
+    table_id: Optional[str]
+    sheet_name: Optional[str]
+    operation: str
+    column: Optional[str]
+    group_column: Optional[str]
+    filters: Optional[Dict[str, Any]]
+    start_row_id: Optional[str]
+    end_row_id: Optional[str]
+    start_column: Optional[str]
+    end_column: Optional[str]
+    las_interval_start: Optional[float]
+    las_interval_end: Optional[float]
+    las_step: Optional[float]
+
 class PlannerOutput(BaseModel):
     query_type: Literal["textual", "calculation", "hybrid"]
     tasks: List[str]
     required_evidence_types: List[str]
     candidate_document_ids: List[str]
-    calculation_requirements: Optional[Dict[str, Any]] = None
+    calculation_requirements: Optional[CalculationRequest] = None
     comparison_required: bool = False
     conflict_check_required: bool = False
 
