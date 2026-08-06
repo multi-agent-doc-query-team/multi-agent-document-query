@@ -220,101 +220,122 @@ def test_i6_e2e01_full_graph_route():
 # ─────────────────────────────────────────────────────────────────────────────
 # I6-INT02: Tabular Agent Deterministic Selection & Error Handling
 # ─────────────────────────────────────────────────────────────────────────────
-@patch("app.agents.tabular_agent.ChatOllama")
+@patch("app.storage.tabular_repository.list_authorized_tables")
 @patch("app.agents.tabular_agent._call_calculation_tool")
-def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm_class):
+def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_list_tables):
     """
-    Verify Agent 3 forces deterministic source parameters and properly
-    locks source fields during a correction retry.
+    Verify Agent 3 forces deterministic source parameters and rejects unauthorized sources.
     """
-    mock_llm = MagicMock()
-    mock_llm_class.return_value = mock_llm
+    def make_plan(**kwargs):
+        base_reqs = {
+            "file_id": "file-123", 
+            "operation": "calculate_percentage_change",
+            "table_id": "table-456",
+            "start_row_id": "row-plan-1",
+            "start_column": "Revenue",
+            "end_row_id": "r2",
+            "end_column": "Revenue"
+        }
+        base_reqs.update(kwargs)
+        return PlannerOutput(
+            tasks=["calculate percentage change for revenue"],
+            query_type="calculation",
+            required_evidence_types=["tabular"],
+            candidate_document_ids=[],
+            calculation_requirements=base_reqs
+        )
 
-    # 1) First LLM call requests calculate_percentage_change
-    mock_response_1 = MagicMock()
-    mock_response_1.content = '''
-    {
-      "operation": "calculate_percentage_change",
-      "arguments": {
-        "file_id": "file-123",
-        "table_id": "table-456",
-        "sheet_name": "Q3",
-        "start_row_id": "r1",
-        "start_column": "Revenue",
-        "end_row_id": "r2",
-        "end_column": "Revenue"
-      }
-    }
-    '''
+    mock_table = MagicMock()
+    mock_table.table_id = "table-456"
+    mock_table.sheet_name = "Q3"
     
-    # 2) Second LLM call (retry) tries to hallucinate a new file_id and table_id
-    mock_response_2 = MagicMock()
-    mock_response_2.content = '''
-    {
-      "operation": "calculate_percentage_change",
-      "arguments": {
-        "file_id": "hallucinated-file",
-        "table_id": "hallucinated-table",
-        "start_row_id": "r1",
-        "start_column": "Revenue",
-        "end_row_id": "r2",
-        "end_column": "Revenue",
-        "filters": {"some_filter": "value"}
-      }
-    }
-    '''
-    mock_llm.invoke.side_effect = [mock_response_1, mock_response_2]
-
-    # First tool call returns an error packet
-    error_packet = CalculationPacket(
-        operation="calculate_percentage_change",
-        inputs={},
-        result=None,
-        source_file="file-123",
-        status="error",
-        error_message="Invalid grid coordinates."
-    )
-    
-    # Second tool call returns a success packet
-    success_packet = CalculationPacket(
+    # 1. Valid table_id accepted, adversarial row override prevented
+    mock_list_tables.return_value = [mock_table]
+    mock_call_tool.return_value = CalculationPacket(
         operation="calculate_percentage_change",
         inputs={},
         result=10.5,
         source_file="file-123",
         status="success",
     )
-    mock_call_tool.side_effect = [error_packet, success_packet]
-
-    plan = PlannerOutput(
-        tasks=["calculate percentage change for revenue"],
-        query_type="calculation",
-        required_evidence_types=["tabular"],
-        candidate_document_ids=[],
-        calculation_requirements={
-            "file_id": "file-123", 
-            "operation": "calculate_percentage_change",
-            "table_id": "table-456",
-            "start_row_id": "r1",
-            "start_column": "Revenue",
-            "end_row_id": "r2",
-            "end_column": "Revenue"
-        }
-    )
-
-    # Call with correction count 0 to allow exactly 1 retry
+    
+    plan = make_plan()
     packets, new_count, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"], calculation_correction_count=0)
-
-    assert extra_calls == 2
-    assert new_count == 1
+    
+    assert extra_calls == 0
     assert len(packets) == 1
     assert packets[0].status == "success"
     
-    # Verify Agent 3 passed the original locked fields into the second tool call, overriding the LLM's hallucination
-    args_passed_second_call = mock_call_tool.call_args_list[1][1]["arguments"]
-    assert args_passed_second_call["file_id"] == "file-123"
-    assert args_passed_second_call["table_id"] == "table-456"
-    assert args_passed_second_call["start_row_id"] == "r1"
-    assert "some_filter" in args_passed_second_call.get("filters", {})
+    args_passed = mock_call_tool.call_args[1]["arguments"]
+    assert args_passed["table_id"] == "table-456"
+    assert args_passed["start_row_id"] == "row-plan-1" # Planner rules over all
+    mock_call_tool.assert_called_once()
+    mock_call_tool.reset_mock()
+
+    # 2. Unauthorized file rejected without DB lookup
+    plan = make_plan(file_id="unauthorized-file")
+    mock_list_tables.reset_mock()
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "Unauthorized" in packets[0].error_message
+    mock_list_tables.assert_not_called()
+    
+    # 3. No tables found
+    plan = make_plan(file_id="file-123")
+    mock_list_tables.return_value = []
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "No authorized tables" in packets[0].error_message
+    
+    # 4. Unknown sheet
+    plan = make_plan(table_id=None, sheet_name="Q4")
+    mock_list_tables.return_value = [mock_table]
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "Unknown sheet" in packets[0].error_message
+    
+    # 5. Exactly one table auto-selected
+    plan = make_plan(sheet_name=None, table_id=None)
+    mock_list_tables.return_value = [mock_table]
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "success"
+    assert mock_call_tool.call_args[1]["arguments"]["table_id"] == "table-456"
+    mock_call_tool.reset_mock()
+    
+    # 6. Multiple tables ambiguity
+    mock_table2 = MagicMock()
+    mock_table2.table_id = "table-789"
+    mock_list_tables.return_value = [mock_table, mock_table2]
+    plan = make_plan(sheet_name=None, table_id=None)
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "Ambiguous table selection" in packets[0].error_message
+    
+    # 7. Mismatching table and sheet
+    plan = make_plan(table_id="table-456", sheet_name="WrongSheet")
+    mock_list_tables.return_value = [mock_table]
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "do not match" in packets[0].error_message
+
+    # 8. Duplicate sheet names ambiguity
+    mock_table3 = MagicMock()
+    mock_table3.table_id = "table-999"
+    mock_table3.sheet_name = "Q3"
+    plan = make_plan(table_id=None, sheet_name="q3")
+    mock_list_tables.return_value = [mock_table, mock_table3]
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "Ambiguous sheet_name" in packets[0].error_message
+
+    # 9. Storage exception sanitized
+    plan = make_plan(table_id="table-456")
+    mock_list_tables.side_effect = Exception("DB Connection Failed")
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    assert packets[0].status == "error"
+    assert "Storage error retrieving table information" in packets[0].error_message
+    assert "DB Connection Failed" not in packets[0].error_message
+    mock_list_tables.side_effect = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
