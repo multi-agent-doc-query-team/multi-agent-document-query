@@ -1151,11 +1151,9 @@ def execute_calculation(
                     "Authorized LAS schema does not declare depth_column; interval analysis cannot run."
                 )
             normalized["depth_unit"] = _normalized_unit(schema.get("depth_unit"))
-            normalized["null_value"] = (
-                inputs["null_value"]
-                if "null_value" in inputs
-                else schema.get("null_value")
-            )
+            # LAS execution metadata is authoritative.  Request arguments must
+            # never override the null marker declared by the authorized source.
+            normalized["null_value"] = schema.get("null_value")
         elif operation in {"sum_column", "average_column"}:
             normalized["column"] = _required_argument(inputs, "column")
 
