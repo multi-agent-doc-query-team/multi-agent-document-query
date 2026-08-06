@@ -486,17 +486,8 @@ class TestI1INT01ParserToStorageCitationHandoff:
 
     # -- Full handoff test: requires Intern 4 storage + Intern 5 citations ---
 
-    @pytest.mark.xfail(
-        reason=(
-            "I1-INT01: Requires Intern 4 to confirm storage of ParsedDocument "
-            "source_units and expose stable storage IDs, AND requires Intern 5 "
-            "to confirm that 'Section: ...' / 'Element: /path/...' citation_locator "
-            "formats are accepted by its citation resolution logic. "
-            "Remove xfail once both downstream modules are verified."
-        ),
-        strict=False,
-    )
-    def test_full_pipeline_storage_and_citation_resolution(self):
+    @pytest.mark.asyncio
+    async def test_full_pipeline_storage_and_citation_resolution(self):
         """
         I1-INT01 (full): Parses fixture files through the registry, stores
         the resulting source_units via Intern 4's storage interface, then
@@ -510,10 +501,52 @@ class TestI1INT01ParserToStorageCitationHandoff:
           returns a result that matches the SourceUnit's content.
         - The resolver must NOT cross user boundaries (isolation check).
         """
-        # This test body intentionally left as a placeholder.
-        # Implement once Intern 4's store_source_units() and Intern 5's
-        # resolve_citation() interfaces are confirmed and importable.
-        raise NotImplementedError(
-            "I1-INT01 full handoff test: implement when Intern 4 and Intern 5 "
-            "modules expose confirmed stable interfaces."
+        from unittest.mock import AsyncMock
+        from uuid import uuid4
+        from app.ingestion.registry import registry
+        from app.retrieval.citations import CitationResolver
+        from app.retrieval.authorization import AuthorizedContext
+        from app.retrieval.search import RetrievalHit
+
+        # 1. Parse HTML using Intern 1 & 2's components
+        html = b"<html><body><h1>Financial Summary</h1><p>Revenue increased.</p></body></html>"
+        parsed_doc = registry.parse_file(html, "report.html")
+        assert len(parsed_doc.source_units) > 0
+        locator = parsed_doc.source_units[0].citation_locator
+        assert locator.startswith("Section:")
+
+        # 2. Mock Intern 4's storage assignments
+        mock_evidence_id = uuid4()
+
+        # 3. Verify Intern 5's CitationResolver accepts and preserves the locator format
+        mock_repo = AsyncMock()
+        mock_repo.reauthorize_evidence.return_value = frozenset([mock_evidence_id])
+        
+        resolver = CitationResolver(repository=mock_repo)
+        
+        hit = RetrievalHit(
+            evidence_id=mock_evidence_id,
+            task_id="task_1",
+            subquestion_id="sub_1",
+            user_file_id=uuid4(),
+            document_id=uuid4(),
+            source_unit_id=uuid4(),
+            chunk_id=uuid4(),
+            embedding_model_id=uuid4(),
+            content="Revenue increased.",
+            citation_locator={"text": locator},
+            keyword_score=0.9,
+            vector_score=0.9,
+            hybrid_score=0.9
         )
+        
+        context = AuthorizedContext(
+            active_user_id=uuid4(), 
+            active_session_id=uuid4(),
+            authorized_manifest_user_file_ids=()
+        )
+        
+        citations = await resolver.resolve(context=context, hits=[hit])
+        
+        assert len(citations) == 1
+        assert citations[0].locator["text"] == locator
