@@ -55,6 +55,6 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
 # The app entrypoint (app/main.py or similar) will be defined by Intern 7.
 # For now, we expose the default Streamlit run command.
 CMD ["python", "-m", "streamlit", "run", "app/main.py", \
-     "--server.port=8501", \
-     "--server.address=0.0.0.0", \
-     "--server.headless=true"]
+    "--server.port=8501", \
+    "--server.address=0.0.0.0", \
+    "--server.headless=true"]
