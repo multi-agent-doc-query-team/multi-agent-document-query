@@ -183,9 +183,15 @@ class CalculationRequest(BaseModel):
 def validate_calculation_request(req: Dict[str, Any]) -> None:
     CalculationRequest.model_validate(req)
 
+class Task(BaseModel):
+    task_id: str
+    description: str
+    is_required: bool
+
+
 class PlannerOutput(BaseModel):
     query_type: Literal["textual", "calculation", "hybrid"]
-    tasks: List[str]
+    tasks: List[Task]
     required_evidence_types: List[str]
     candidate_document_ids: List[str]
     calculation_requirements: Optional[CalculationRequest] = None
@@ -306,11 +312,6 @@ class Manifest(BaseModel):
     authorized_evidence_ids: List[str] = Field(default_factory=list)
     ready_file_ids: List[str] = Field(default_factory=list)
 
-
-class Task(BaseModel):
-    task_id: str
-    description: str
-    is_required: bool
 
 
 class ValidationResult(BaseModel):
