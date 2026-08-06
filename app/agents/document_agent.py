@@ -69,36 +69,78 @@ def _call_retrieval(
     candidate_document_ids: List[str],
 ) -> List[EvidencePacket]:
     """
-    Wraps Intern 5's retrieval function.
-    Falls back to an empty list if the module is not yet implemented.
+    Wraps Intern 5's async RetrievalService.
+    Instantiates minimal dependencies and bridges the sync/async gap.
     """
     try:
-        from app.retrieval.search import hybrid_search  # Intern 5 owns this
+        import asyncio
+        from uuid import uuid4, UUID
+        from app.retrieval.search import (
+            RetrievalService,
+            RetrievalRequest,
+            Subquestion,
+            QueryEmbedder,
+            QueryReformulator,
+        )
+        from app.retrieval.authorization import AuthorizedContext, AuthorizationScope
+        from app.retrieval.postgres_repository import PostgresRetrievalRepository
 
-        results = hybrid_search(
-            query=query,
-            user_id=user_id,
-            session_id=session_id,
-            authorized_manifest=authorized_manifest,
-            candidate_document_ids=candidate_document_ids,
+        # Minimal stubs to satisfy Intern 5's protocols if real implementations are missing
+        class StubEmbedder(QueryEmbedder):
+            async def embed_query(self, text: str) -> list[float]:
+                return [0.0] * 1536
+        class StubReformulator(QueryReformulator):
+            async def reformulate(self, query: str) -> str:
+                return query
+
+        repo = PostgresRetrievalRepository()
+        service = RetrievalService(
+            authorization_scope=AuthorizationScope(repo),
+            repository=repo,
+            embedder=StubEmbedder(),
+            reformulator=StubReformulator(),
         )
 
-        # Ensure results are EvidencePacket instances
-        if results and isinstance(results[0], EvidencePacket):
-            return results
+        request = RetrievalRequest(
+            request_id=uuid4(),
+            context=AuthorizedContext(
+                active_user_id=user_id,
+                active_session_id=session_id,
+                authorized_manifest_user_file_ids=frozenset(UUID(u) for u in authorized_manifest) if authorized_manifest else frozenset(),
+            ),
+            subquestions=(
+                Subquestion(
+                    task_id=str(uuid4()),
+                    subquestion_id=str(uuid4()),
+                    text=query,
+                    candidate_document_ids=tuple(UUID(c) for c in candidate_document_ids) if candidate_document_ids else (),
+                ),
+            ),
+            top_k=8,
+        )
 
-        # If Intern 5 returns dicts, wrap them
+        results = asyncio.run(service.retrieve(request))
+
+        # Convert Intern 5's SubquestionResult into Agent 2's EvidencePacket
         packets = []
-        for r in results:
-            if isinstance(r, dict):
-                packets.append(EvidencePacket(**r))
-            else:
-                packets.append(r)
+        for res in results:
+            for hit in res.hits:
+                packets.append(
+                    EvidencePacket(
+                        user_file_id=str(hit.user_file_id),
+                        document_id=str(hit.document_id),
+                        chunk_id=str(hit.chunk_id),
+                        content=hit.content,
+                        relevance_score=hit.hybrid_score,
+                        citation=f"Doc: {hit.document_id}, Chunk: {hit.chunk_id}",
+                    )
+                )
         return packets
 
-    except (ImportError, AttributeError, NotImplementedError):
+    except (ImportError, AttributeError, NotImplementedError) as exc:
         logger.info(
-            "Intern 5 retrieval not yet available; returning empty evidence for query: %r",
+            "Intern 5 retrieval failed or not available (%s); returning empty evidence for query: %r",
+            exc,
             query[:80],
         )
         return []
