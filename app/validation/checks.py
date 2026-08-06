@@ -254,6 +254,7 @@ def run_validation(
     evidence_packets: List[EvidencePacket],
     calculation_packets: List[CalculationPacket],
     authorized_manifest: List[str],
+    tasks: List[Task],
 ) -> List[str]:
     """
     Adapter function that converts the LangGraph state components into DraftAnswer
