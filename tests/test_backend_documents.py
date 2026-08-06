@@ -25,7 +25,7 @@ def test_contracts_validation():
     )
     assert req.user_id == "user_123"
 
-    # Test PlannerOutput validation with the new CalculationRequest fields
+    # Test PlannerOutput validation with valid CalculationRequest fields
     planner_out = PlannerOutput(
         query_type="calculation",
         tasks=["calculate sum of columns"],
@@ -34,26 +34,128 @@ def test_contracts_validation():
         calculation_requirements={
             "file_id": "doc_1",
             "operation": "sum_column",
-            "columns": ["col_revenue", "col_cost"],
-            "row_ids": ["row_1", "row_2"],
-            "col1": "col_revenue",
-            "col2": "col_cost",
-            "group_by": "region",
-            "sum_column": "col_revenue",
-            "curve": "curve_1",
-            "start_depth": 100.0,
-            "stop_depth": 200.0,
-            "depth_start": 100.0,
-            "depth_end": 200.0,
-            "depth_curve": "depth",
-            "depth_unit": "m",
-            "null_value": -999.25
+            "column": "col_revenue"
         },
         comparison_required=True,
         conflict_check_required=False
     )
-    assert planner_out.calculation_requirements["columns"] == ["col_revenue", "col_cost"]
-    assert planner_out.calculation_requirements["null_value"] == -999.25
+    assert planner_out.calculation_requirements["column"] == "col_revenue"
+
+def test_calculation_request_validation():
+    from app.contracts import PlannerOutput, validate_calculation_request
+
+    # Helper to build a minimum valid plan envelope
+    def make_plan(req):
+        return PlannerOutput(
+            query_type="calculation",
+            tasks=["task"],
+            required_evidence_types=["table"],
+            candidate_document_ids=["doc_1"],
+            calculation_requirements=req
+        )
+
+    # 1. file_id is absent
+    with pytest.raises(PydanticValidationError, match="CalculationRequest must specify a non-empty 'file_id'"):
+        make_plan({"operation": "sum_column", "column": "col"})
+
+    # 2. operation is absent or unsupported
+    with pytest.raises(PydanticValidationError, match="CalculationRequest must specify 'operation'"):
+        make_plan({"file_id": "doc_1"})
+    with pytest.raises(PydanticValidationError, match="Unsupported operation: 'bad_op'"):
+        make_plan({"file_id": "doc_1", "operation": "bad_op"})
+
+    # 3. Every approved operation accepts its canonical arguments
+    # sum_column
+    make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col"})
+    # average_column
+    make_plan({"file_id": "doc_1", "operation": "average_column", "column": "col"})
+    # min_max_column
+    make_plan({"file_id": "doc_1", "operation": "min_max_column", "column": "col"})
+    # filter_rows
+    make_plan({"file_id": "doc_1", "operation": "filter_rows", "filters": {"col": 1}})
+    # group_and_sum
+    make_plan({"file_id": "doc_1", "operation": "group_and_sum", "group_column": "gcol", "sum_column": "scol"})
+    # compare_columns
+    make_plan({"file_id": "doc_1", "operation": "compare_columns", "columns": ["c1", "c2"]})
+    # calculate_percentage_change
+    make_plan({
+        "file_id": "doc_1",
+        "operation": "calculate_percentage_change",
+        "start_row_id": "r1",
+        "start_column": "c1",
+        "end_row_id": "r2",
+        "end_column": "c2"
+    })
+    # analyze_las_interval
+    make_plan({
+        "file_id": "doc_1",
+        "operation": "analyze_las_interval",
+        "depth_start": 10.0,
+        "depth_end": 20.0,
+        "curve": "GR"
+    })
+
+    # 4. Missing required fields are rejected
+    with pytest.raises(PydanticValidationError, match="requires 'column' field"):
+        make_plan({"file_id": "doc_1", "operation": "sum_column"})
+    with pytest.raises(PydanticValidationError, match="requires 'filters' field"):
+        make_plan({"file_id": "doc_1", "operation": "filter_rows"})
+    with pytest.raises(PydanticValidationError, match="requires 'group_column' field"):
+        make_plan({"file_id": "doc_1", "operation": "group_and_sum", "sum_column": "col"})
+    with pytest.raises(PydanticValidationError, match="requires 'columns' list with at least 2 elements"):
+        make_plan({"file_id": "doc_1", "operation": "compare_columns", "columns": ["col1"]})
+    with pytest.raises(PydanticValidationError, match="requires grounded 'start_row_id' field"):
+        make_plan({
+            "file_id": "doc_1",
+            "operation": "calculate_percentage_change",
+            "start_column": "c1",
+            "end_row_id": "r2",
+            "end_column": "c2"
+        })
+    with pytest.raises(PydanticValidationError, match="requires 'depth_start' field"):
+        make_plan({
+            "file_id": "doc_1",
+            "operation": "analyze_las_interval",
+            "depth_end": 20.0,
+            "curve": "GR"
+        })
+
+    # 5. Legacy aliases are rejected
+    legacy_aliases = [
+        "las_interval_start", "las_interval_end", "start_depth", "stop_depth",
+        "depth_curve", "depth_unit", "null_value", "depth_column",
+        "col1", "col2", "group_by"
+    ]
+    for key in legacy_aliases:
+        with pytest.raises(PydanticValidationError, match=f"Parameter '{key}' is deprecated or removed"):
+            make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col", key: "value"})
+
+    # 6. Free scalar percentage change operands are rejected
+    free_scalars = ["value_a", "value_b", "val1", "val2"]
+    for key in free_scalars:
+        with pytest.raises(PydanticValidationError, match=f"free scalar operand '{key}' is not allowed"):
+            make_plan({
+                "file_id": "doc_1",
+                "operation": "calculate_percentage_change",
+                "start_row_id": "r1",
+                "start_column": "c1",
+                "end_row_id": "r2",
+                "end_column": "c2",
+                key: 10.0
+            })
+
+    # 7. Authorized LAS metadata cannot be overridden by request arguments
+    override_las_fields = ["depth_column", "depth_unit", "null_value"]
+    for key in override_las_fields:
+        with pytest.raises(PydanticValidationError, match=f"Parameter '{key}' is deprecated or removed"):
+            make_plan({
+                "file_id": "doc_1",
+                "operation": "analyze_las_interval",
+                "depth_start": 10.0,
+                "depth_end": 20.0,
+                "curve": "GR",
+                key: "override_val"
+            })
 
 # ==========================================================
 # I2-U02: Upload limits/status
