@@ -1,6 +1,36 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional, Any, Dict, Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import List, Optional, Any, Dict, Literal, TypedDict
 from datetime import datetime
+
+
+class FrozenDict(dict):
+    """Dictionary with normal read/equality behavior but no mutation operations."""
+
+    def _immutable(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("CalculationPacket data is immutable")
+
+    __setitem__ = _immutable
+    __delitem__ = _immutable
+    clear = _immutable
+    pop = _immutable
+    popitem = _immutable
+    setdefault = _immutable
+    update = _immutable
+    __ior__ = _immutable
+
+
+def _deep_freeze(value: Any) -> Any:
+    """Recursively freeze mutable values stored in an immutable packet."""
+    if isinstance(value, dict):
+        return FrozenDict({key: _deep_freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_deep_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_deep_freeze(item) for item in value)
+    if isinstance(value, set):
+        return frozenset(_deep_freeze(item) for item in value)
+    return value
+
 
 class UploadRequest(BaseModel):
     user_id: str
@@ -32,14 +62,155 @@ class Chunk(BaseModel):
     content: str
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
+class CalculationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Canonical source-selection fields
+    file_id: str
+    table_id: Optional[str] = None
+    sheet_name: Optional[str] = None
+    
+    # Selected operation
+    operation: Literal[
+        "sum_column",
+        "average_column",
+        "min_max_column",
+        "filter_rows",
+        "group_and_sum",
+        "compare_columns",
+        "calculate_percentage_change",
+        "analyze_las_interval"
+    ]
+    
+    # Standardized operation arguments
+    column: Optional[str] = None         # sum_column, average_column, min_max_column
+    filters: Optional[Dict[str, Any]] = None  # filter_rows
+    group_column: Optional[str] = None    # group_and_sum
+    sum_column: Optional[str] = None      # group_and_sum
+    columns: Optional[List[str]] = None   # compare_columns
+    
+    # Grounded percentage-change fields
+    start_row_id: Optional[str] = None
+    start_column: Optional[str] = None
+    end_row_id: Optional[str] = None
+    end_column: Optional[str] = None
+    
+    # Canonical LAS interval fields
+    depth_start: Optional[float] = None
+    depth_end: Optional[float] = None
+    curve: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def check_deprecated_and_empty(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+            
+        if not data:
+            raise ValueError("Calculation requirements cannot be empty.")
+            
+        replacements = {
+            "col1": "columns",
+            "col2": "columns",
+            "group_by": "group_column",
+            "las_interval_start": "depth_start",
+            "las_interval_end": "depth_end",
+            "start_depth": "depth_start",
+            "stop_depth": "depth_end",
+            "depth_curve": "curve",
+        }
+        
+        prohibited = {
+            "value_a": "Free scalar percentage change operand 'value_a' is rejected. Calculations must be grounded.",
+            "value_b": "Free scalar percentage change operand 'value_b' is rejected. Calculations must be grounded.",
+            "val1": "Free scalar percentage change operand 'val1' is rejected. Calculations must be grounded.",
+            "val2": "Free scalar percentage change operand 'val2' is rejected. Calculations must be grounded.",
+            "depth_column": "LAS request parameter 'depth_column' is prohibited. These values must come from the authorized stored table schema.",
+            "depth_unit": "LAS request parameter 'depth_unit' is prohibited. These values must come from the authorized stored table schema.",
+            "null_value": "LAS request parameter 'null_value' is prohibited. These values must come from the authorized stored table schema."
+        }
+        
+        for key in list(data.keys()):
+            if key in replacements:
+                raise ValueError(
+                    f"Parameter '{key}' is deprecated and rejected. Use '{replacements[key]}' instead."
+                )
+            if key in prohibited:
+                raise ValueError(prohibited[key])
+        return data
+
+    @model_validator(mode="after")
+    def validate_operation_specific_fields(self) -> "CalculationRequest":
+        if not self.file_id or self.file_id.strip() == "":
+            raise ValueError("CalculationRequest must specify a non-empty 'file_id'.")
+            
+        operation = self.operation
+        
+        if operation in {"sum_column", "average_column", "min_max_column"}:
+            if not self.column or self.column.strip() == "":
+                raise ValueError(f"Operation '{operation}' requires 'column' field.")
+                
+        elif operation == "filter_rows":
+            if self.filters is None or not isinstance(self.filters, dict) or len(self.filters) == 0:
+                raise ValueError("Operation 'filter_rows' requires a non-empty 'filters' mapping.")
+                
+        elif operation == "group_and_sum":
+            if not self.group_column or self.group_column.strip() == "":
+                raise ValueError("Operation 'group_and_sum' requires 'group_column'.")
+            if not self.sum_column or self.sum_column.strip() == "":
+                raise ValueError("Operation 'group_and_sum' requires 'sum_column'.")
+                
+        elif operation == "compare_columns":
+            if not self.columns or len(self.columns) != 2 or any(not c or c.strip() == "" for c in self.columns):
+                raise ValueError("Operation 'compare_columns' requires exactly two valid column names in 'columns'.")
+                
+        elif operation == "calculate_percentage_change":
+            for field in ["start_row_id", "start_column", "end_row_id", "end_column"]:
+                val = getattr(self, field)
+                if not val or val.strip() == "":
+                    raise ValueError(f"Operation 'calculate_percentage_change' requires grounded '{field}' field.")
+                    
+        elif operation == "analyze_las_interval":
+            if self.depth_start is None:
+                raise ValueError("Operation 'analyze_las_interval' requires 'depth_start'.")
+            if self.depth_end is None:
+                raise ValueError("Operation 'analyze_las_interval' requires 'depth_end'.")
+            if not self.curve or self.curve.strip() == "":
+                raise ValueError("Operation 'analyze_las_interval' requires 'curve'.")
+                
+        return self
+
+def validate_calculation_request(req: Dict[str, Any]) -> None:
+    CalculationRequest.model_validate(req)
+
 class PlannerOutput(BaseModel):
     query_type: Literal["textual", "calculation", "hybrid"]
     tasks: List[str]
     required_evidence_types: List[str]
     candidate_document_ids: List[str]
-    calculation_requirements: Optional[Dict[str, Any]] = None
+    calculation_requirements: Optional[CalculationRequest] = None
     comparison_required: bool = False
     conflict_check_required: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_requirements_presence(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+            
+        qtype = data.get("query_type")
+        calc_req = data.get("calculation_requirements")
+        
+        if qtype in {"calculation", "hybrid"}:
+            if calc_req is None:
+                raise ValueError(f"Query type '{qtype}' requires 'calculation_requirements'.")
+            if isinstance(calc_req, dict) and not calc_req:
+                raise ValueError("Calculation requirements cannot be empty.")
+        elif qtype == "textual":
+            if calc_req is not None:
+                raise ValueError("Calculation requirements must be null for textual queries.")
+            
+        return data
 
 class EvidencePacket(BaseModel):
     evidence_id: str
@@ -51,6 +222,8 @@ class EvidencePacket(BaseModel):
     citation: str
 
 class CalculationPacket(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     operation: str
     inputs: Dict[str, Any]
     filters: Optional[Dict[str, Any]] = None
@@ -61,6 +234,15 @@ class CalculationPacket(BaseModel):
     source_sheet: Optional[str] = None
     status: Literal["success", "error"]
     error_message: Optional[str] = None
+
+    @model_validator(mode="after")
+    def freeze_packet_data(self) -> "CalculationPacket":
+        """Recursively freeze mutable payloads after schema validation."""
+        object.__setattr__(self, "inputs", _deep_freeze(self.inputs))
+        object.__setattr__(self, "filters", _deep_freeze(self.filters))
+        object.__setattr__(self, "result", _deep_freeze(self.result))
+        object.__setattr__(self, "source_rows", _deep_freeze(self.source_rows))
+        return self
 
 class FinalAnswer(BaseModel):
     decision: Literal["PASS", "REVISE", "RETRIEVE_MORE", "ABSTAIN"]

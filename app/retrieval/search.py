@@ -158,6 +158,8 @@ AND sme.user_file_id =
 """
 
 
+# TODO: Filter unit_chunks by chunking_profile_id when multiple chunking
+# profiles are supported. The current demonstration uses one global profile.
 HYBRID_SEARCH_SQL = """
 WITH authorized_chunks AS MATERIALIZED (
     SELECT
@@ -176,37 +178,30 @@ WITH authorized_chunks AS MATERIALIZED (
     FROM session_manifest_entries AS sme
     JOIN sessions AS session_row
     ON session_row.session_id = sme.session_id
-    AND session_row.user_id = %(user_id)s
+    AND session_row.user_id = sme.user_id
     JOIN user_files AS uf
     ON uf.user_file_id = sme.user_file_id
+    AND uf.user_id = sme.user_id
     JOIN document_units AS du
-    ON du.canonical_document_id =
-        uf.canonical_document_id
+    ON du.canonical_document_id = uf.canonical_document_id
     JOIN source_units AS su
-    ON su.source_unit_id =
-        du.source_unit_id
+    ON su.source_unit_id = du.source_unit_id
     JOIN unit_chunks AS uc
-    ON uc.source_unit_id =
-        su.source_unit_id
+    ON uc.source_unit_id = su.source_unit_id
     JOIN canonical_chunks AS cc
-    ON cc.canonical_chunk_id =
-        uc.canonical_chunk_id
+    ON cc.canonical_chunk_id = uc.canonical_chunk_id
     JOIN chunk_embeddings AS ce
-    ON ce.canonical_chunk_id =
-        cc.canonical_chunk_id
+    ON ce.canonical_chunk_id = cc.canonical_chunk_id
     WHERE sme.session_id = %(session_id)s
-    AND uf.user_id = %(user_id)s
+    AND sme.user_id = %(user_id)s
     AND uf.status = 'ready'
     AND sme.user_file_id =
         ANY(%(manifest_user_file_ids)s::uuid[])
+    AND ce.embedding_model_id = %(embedding_model_id)s
+    AND ce.status = 'ready'
+    AND ce.embedding IS NOT NULL
     AND (
-    cardinality(
-        %(candidate_document_ids)s::uuid[]
-    ) = 0
-    AND (
-        cardinality(
-            %(candidate_document_ids)s::uuid[]
-        ) = 0
+        cardinality(%(candidate_document_ids)s::uuid[]) = 0
         OR uf.canonical_document_id =
             ANY(%(candidate_document_ids)s::uuid[])
     )
