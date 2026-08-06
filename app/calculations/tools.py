@@ -406,7 +406,7 @@ def group_and_sum(df: pd.DataFrame, group_column: str, sum_column_name: str, fil
     )
 
 
-def calculate_percentage_change(val1: float, val2: float, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+def _calculate_percentage_values(val1: float, val2: float, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """
     Calculates percentage change from val1 to val2: ((val2 - val1) / abs(val1)) * 100.
     Handles divide-by-zero safely.
@@ -434,6 +434,109 @@ def calculate_percentage_change(val1: float, val2: float, source_file: str = "",
         source_file=source_file,
         source_sheet=source_sheet,
         status="success"
+    )
+
+
+def calculate_percentage_change(
+    df: pd.DataFrame,
+    start_row_id: str,
+    start_column: str,
+    end_row_id: str,
+    end_column: str,
+    source_file: str = "",
+    source_sheet: Optional[str] = None,
+) -> CalculationPacket:
+    """Calculate percentage change from two explicit, traceable table cells."""
+    inputs = {
+        "start_row_id": str(start_row_id),
+        "start_column": str(start_column),
+        "end_row_id": str(end_row_id),
+        "end_column": str(end_column),
+    }
+    source_rows = [str(start_row_id), str(end_row_id)]
+
+    if df is None or df.empty:
+        return CalculationPacket(
+            operation="calculate_percentage_change",
+            inputs=inputs,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="Authorized table is empty; percentage change cannot be calculated.",
+        )
+
+    missing_columns = [
+        column for column in (start_column, end_column) if column not in df.columns
+    ]
+    if missing_columns:
+        return CalculationPacket(
+            operation="calculate_percentage_change",
+            inputs=inputs,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Percentage-change column(s) not found: {missing_columns}.",
+        )
+
+    missing_rows = [row_id for row_id in source_rows if row_id not in df.index]
+    if missing_rows:
+        return CalculationPacket(
+            operation="calculate_percentage_change",
+            inputs=inputs,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Percentage-change source row ID(s) not found: {missing_rows}.",
+        )
+
+    start_value = pd.to_numeric(
+        pd.Series([df.at[str(start_row_id), start_column]]), errors="coerce"
+    ).iloc[0]
+    end_value = pd.to_numeric(
+        pd.Series([df.at[str(end_row_id), end_column]]), errors="coerce"
+    ).iloc[0]
+    if pd.isna(start_value) or pd.isna(end_value):
+        return CalculationPacket(
+            operation="calculate_percentage_change",
+            inputs=inputs,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=(
+                "Percentage-change source cells must both contain numeric cached values."
+            ),
+        )
+
+    resolved_inputs = {
+        **inputs,
+        "start_value": float(start_value),
+        "end_value": float(end_value),
+    }
+    packet = _calculate_percentage_values(
+        float(start_value),
+        float(end_value),
+        source_file=source_file,
+        source_sheet=source_sheet,
+    )
+    return CalculationPacket(
+        operation=packet.operation,
+        inputs=resolved_inputs,
+        filters=packet.filters,
+        result=packet.result,
+        units=packet.units,
+        source_rows=source_rows,
+        source_file=packet.source_file,
+        source_sheet=packet.source_sheet,
+        status=packet.status,
+        error_message=packet.error_message,
     )
 
 
@@ -513,9 +616,11 @@ def analyze_las_interval(
     curve: str,
     start_depth: float,
     stop_depth: float,
-    depth_curve: str = "DEPT",
-    null_value: float = -999.25,
-    source_file: str = ""
+    depth_curve: Optional[str] = "DEPT",
+    null_value: Optional[float] = -999.25,
+    depth_unit: Optional[str] = None,
+    source_file: str = "",
+    source_sheet: Optional[str] = None,
 ) -> CalculationPacket:
     """
     Analyzes LAS curve values (min, max, mean, sample count, null count)
@@ -526,7 +631,8 @@ def analyze_las_interval(
         "start_depth": start_depth,
         "stop_depth": stop_depth,
         "depth_curve": depth_curve,
-        "null_value": null_value
+        "null_value": null_value,
+        "depth_unit": depth_unit,
     }
 
     if las_df is None or las_df.empty:
@@ -535,17 +641,39 @@ def analyze_las_interval(
             inputs=inputs,
             result=None,
             source_file=source_file,
+            source_sheet=source_sheet,
             status="error",
             error_message="LAS DataFrame is empty or None"
         )
 
     # Determine depth index / column
+    if not depth_curve:
+        return CalculationPacket(
+            operation="analyze_las_interval",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message="LAS schema does not declare a depth_column.",
+        )
     if depth_curve in las_df.columns:
         depth_series = las_df[depth_curve]
-    elif las_df.index.name and las_df.index.name.upper().startswith("DEP"):
+    elif las_df.index.name and str(las_df.index.name) == str(depth_curve):
         depth_series = las_df.index.to_series()
     else:
-        depth_series = las_df.index.to_series()
+        return CalculationPacket(
+            operation="analyze_las_interval",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=(
+                f"Depth column '{depth_curve}' not found in LAS dataset. "
+                f"Available columns: {list(las_df.columns)}"
+            ),
+        )
 
     if curve not in las_df.columns:
         return CalculationPacket(
@@ -553,6 +681,7 @@ def analyze_las_interval(
             inputs=inputs,
             result=None,
             source_file=source_file,
+            source_sheet=source_sheet,
             status="error",
             error_message=f"Curve '{curve}' not found in LAS dataset. Available curves: {list(las_df.columns)}"
         )
@@ -565,13 +694,17 @@ def analyze_las_interval(
 
     raw_vals = interval_df[curve]
     # Filter null markers
-    valid_vals = raw_vals[(raw_vals != null_value) & (raw_vals.notnull())]
+    valid_vals = raw_vals.notnull()
+    if null_value is not None:
+        valid_vals &= raw_vals != null_value
+    valid_vals = raw_vals[valid_vals]
 
     if valid_vals.empty:
         result = {
             "curve": curve,
             "start_depth": start_depth,
             "stop_depth": stop_depth,
+            "depth_unit": depth_unit,
             "total_samples": len(interval_df),
             "valid_samples": 0,
             "null_count": len(raw_vals) - len(valid_vals),
@@ -584,9 +717,13 @@ def analyze_las_interval(
             "curve": curve,
             "start_depth": start_depth,
             "stop_depth": stop_depth,
+            "depth_unit": depth_unit,
             "total_samples": len(interval_df),
             "valid_samples": len(valid_vals),
-            "null_count": int((raw_vals == null_value).sum() + raw_vals.isnull().sum()),
+            "null_count": int(
+                ((raw_vals == null_value).sum() if null_value is not None else 0)
+                + raw_vals.isnull().sum()
+            ),
             "mean": float(valid_vals.mean()),
             "min": float(valid_vals.min()),
             "max": float(valid_vals.max())
@@ -598,6 +735,7 @@ def analyze_las_interval(
         result=result,
         source_rows=source_rows,
         source_file=source_file,
+        source_sheet=source_sheet,
         status="success"
     )
 
@@ -643,9 +781,34 @@ def _execute_dataframe_calculation(
 
     try:
         if operation == "calculate_percentage_change":
-            val1 = float(kwargs.get("val1", 0))
-            val2 = float(kwargs.get("val2", 0))
-            return op_func(val1=val1, val2=val2, source_file=source_file, source_sheet=source_sheet)
+            grounded_keys = {
+                "start_row_id",
+                "start_column",
+                "end_row_id",
+                "end_column",
+            }
+            if grounded_keys.issubset(kwargs):
+                return calculate_percentage_change(
+                    df=df,
+                    start_row_id=str(kwargs["start_row_id"]),
+                    start_column=str(kwargs["start_column"]),
+                    end_row_id=str(kwargs["end_row_id"]),
+                    end_column=str(kwargs["end_column"]),
+                    source_file=source_file,
+                    source_sheet=source_sheet,
+                )
+            return CalculationPacket(
+                operation=operation,
+                inputs=kwargs,
+                result=None,
+                source_file=source_file,
+                source_sheet=source_sheet,
+                status="error",
+                error_message=(
+                    "calculate_percentage_change requires start_row_id, start_column, "
+                    "end_row_id, and end_column. Free scalar operands are not accepted."
+                ),
+            )
         elif operation == "inspect_schema":
             return op_func(df=df, source_file=source_file, source_sheet=source_sheet)
         elif operation == "filter_rows":
@@ -674,8 +837,19 @@ def _execute_dataframe_calculation(
             start_depth = float(kwargs.get("start_depth", 0))
             stop_depth = float(kwargs.get("stop_depth", 0))
             depth_curve = kwargs.get("depth_curve", "DEPT")
-            null_val = float(kwargs.get("null_value", -999.25))
-            return op_func(las_df=df, curve=curve, start_depth=start_depth, stop_depth=stop_depth, depth_curve=depth_curve, null_value=null_val, source_file=source_file)
+            raw_null_value = kwargs.get("null_value", -999.25)
+            null_val = float(raw_null_value) if raw_null_value is not None else None
+            return op_func(
+                las_df=df,
+                curve=curve,
+                start_depth=start_depth,
+                stop_depth=stop_depth,
+                depth_curve=depth_curve,
+                null_value=null_val,
+                depth_unit=_normalized_unit(kwargs.get("depth_unit")),
+                source_file=source_file,
+                source_sheet=source_sheet,
+            )
         else:
             return CalculationPacket(
                 operation=operation,
@@ -773,6 +947,21 @@ def _load_authorized_schema_from_storage(
             }
             for row in table.rows
         ],
+        "formula_cells": [
+            {
+                "coordinate": formula_cell.coordinate,
+                "physical_row": formula_cell.physical_row,
+                "normalized_column_name": formula_cell.normalized_column_name,
+                "expression": formula_cell.expression,
+                "cached_displayed_value": formula_cell.cached_displayed_value,
+                "displayed_value_available": formula_cell.displayed_value_available,
+            }
+            for formula_cell in getattr(table, "formula_cells", ())
+        ],
+        "formula_policy": dict(getattr(table, "formula_policy", {})),
+        "depth_column": getattr(table, "depth_column", None),
+        "depth_unit": getattr(table, "depth_unit", None),
+        "null_value": getattr(table, "null_value", None),
     }
 
 
@@ -829,6 +1018,73 @@ def _column_units(schema: Dict[str, Any]) -> Dict[str, Optional[str]]:
     }
 
 
+_REQUIRED_FORMULA_POLICY = {
+    "execute_formulas": False,
+    "value_source": "cached_displayed_value",
+    "missing_cached_value_behavior": "reject_calculation",
+    "policy_version": "1.0",
+}
+
+
+def _calculation_columns(operation: str, arguments: Dict[str, Any]) -> set[str]:
+    """Return columns whose values participate in an operation."""
+    if operation in {"sum_column", "average_column"}:
+        return {str(arguments["column"])}
+    if operation == "group_and_sum":
+        return {str(arguments["group_column"]), str(arguments["sum_column"])}
+    if operation == "calculate_percentage_change":
+        return {str(arguments["start_column"]), str(arguments["end_column"])}
+    if operation == "compare_columns":
+        return {str(arguments["col1"]), str(arguments["col2"])}
+    if operation == "analyze_las_interval":
+        return {str(arguments["curve"]), str(arguments["depth_curve"])}
+    if operation == "filter_rows":
+        filters = arguments.get("filters") or {}
+        return {str(column) for column in filters}
+    return set()
+
+
+def _enforce_formula_policy(
+    schema: Dict[str, Any],
+    operation: str,
+    arguments: Dict[str, Any],
+) -> None:
+    """Reject calculations that would consume unresolved formula values."""
+    formula_cells = schema.get("formula_cells") or []
+    if not formula_cells:
+        return
+    if not isinstance(formula_cells, list):
+        raise ValueError("Authorized formula_cells metadata must be an ordered list.")
+
+    formula_policy = schema.get("formula_policy")
+    if not isinstance(formula_policy, dict):
+        raise ValueError("Authorized formula_policy metadata must be an object.")
+    for key, required_value in _REQUIRED_FORMULA_POLICY.items():
+        if formula_policy.get(key) != required_value:
+            raise ValueError(
+                f"Unsupported formula policy: {key} must be {required_value!r}."
+            )
+
+    selected_columns = _calculation_columns(operation, arguments)
+    unresolved = [
+        formula_cell
+        for formula_cell in formula_cells
+        if isinstance(formula_cell, dict)
+        and str(formula_cell.get("normalized_column_name")) in selected_columns
+        and formula_cell.get("displayed_value_available") is not True
+    ]
+    if unresolved:
+        locations = ", ".join(
+            f"{cell.get('coordinate')} ({cell.get('normalized_column_name')})"
+            for cell in unresolved
+        )
+        raise ValueError(
+            "Calculation rejected because cached displayed values are unavailable for "
+            f"formula cell(s): {locations}. Open and recalculate the workbook in Excel, "
+            "save cached values, then upload it again."
+        )
+
+
 def execute_calculation(
     operation: str,
     df: Optional[pd.DataFrame] = None,
@@ -870,8 +1126,10 @@ def execute_calculation(
             normalized["group_column"] = _required_argument(inputs, "group_column", "group_by")
             normalized["sum_column"] = _required_argument(inputs, "sum_column", "column")
         elif operation == "calculate_percentage_change":
-            normalized["val1"] = _required_argument(inputs, "val1", "value_a")
-            normalized["val2"] = _required_argument(inputs, "val2", "value_b")
+            normalized["start_row_id"] = str(_required_argument(inputs, "start_row_id"))
+            normalized["start_column"] = str(_required_argument(inputs, "start_column"))
+            normalized["end_row_id"] = str(_required_argument(inputs, "end_row_id"))
+            normalized["end_column"] = str(_required_argument(inputs, "end_column"))
         elif operation == "compare_columns":
             normalized["col1"] = _required_argument(inputs, "col1", "group_by")
             normalized["col2"] = _required_argument(inputs, "col2", "column")
@@ -887,8 +1145,21 @@ def execute_calculation(
             normalized["curve"] = _required_argument(inputs, "curve", "column")
             normalized["start_depth"] = _required_argument(inputs, "start_depth", "depth_start")
             normalized["stop_depth"] = _required_argument(inputs, "stop_depth", "depth_end")
+            normalized["depth_curve"] = inputs.get("depth_curve") or schema.get("depth_column")
+            if not normalized["depth_curve"]:
+                raise ValueError(
+                    "Authorized LAS schema does not declare depth_column; interval analysis cannot run."
+                )
+            normalized["depth_unit"] = _normalized_unit(schema.get("depth_unit"))
+            normalized["null_value"] = (
+                inputs["null_value"]
+                if "null_value" in inputs
+                else schema.get("null_value")
+            )
         elif operation in {"sum_column", "average_column"}:
             normalized["column"] = _required_argument(inputs, "column")
+
+        _enforce_formula_policy(schema, operation, normalized)
 
         packet = _execute_dataframe_calculation(
             operation,

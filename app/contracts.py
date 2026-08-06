@@ -77,6 +77,22 @@ class CalculationRequest(TypedDict, total=False):
     las_interval_start: Optional[float]
     las_interval_end: Optional[float]
     las_step: Optional[float]
+    
+    # Additional selections to support robust RAG planning & tools
+    col1: Optional[str]
+    col2: Optional[str]
+    group_by: Optional[str]
+    sum_column: Optional[str]
+    columns: Optional[List[str]]
+    row_ids: Optional[List[str]]
+    curve: Optional[str]
+    start_depth: Optional[float]
+    stop_depth: Optional[float]
+    depth_start: Optional[float]
+    depth_end: Optional[float]
+    depth_curve: Optional[str]
+    depth_unit: Optional[str]
+    null_value: Optional[float]
 
 class PlannerOutput(BaseModel):
     query_type: Literal["textual", "calculation", "hybrid"]
