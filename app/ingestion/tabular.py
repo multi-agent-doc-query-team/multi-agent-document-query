@@ -18,6 +18,28 @@ class ParserError(Exception):
     pass
 
 
+class RowLimitExceededError(ParserError):
+    """Structured parser error used by the public upload validation boundary."""
+
+    def __init__(
+        self,
+        format_name: str,
+        filename: str,
+        row_count: int,
+        max_rows: int,
+        count_kind: str = "data rows",
+    ) -> None:
+        self.format_name = format_name
+        self.filename = filename
+        self.row_count = row_count
+        self.max_rows = max_rows
+        self.count_kind = count_kind
+        super().__init__(
+            f"{format_name} file {filename} has {row_count} {count_kind}, "
+            f"which exceeds the limit of {max_rows} rows."
+        )
+
+
 
 class TabularColumnSchema(BaseModel):
     name: str
@@ -70,6 +92,8 @@ class TabularMetadata(BaseModel):
     file_name: str
     sheet_name: Optional[str] = None
     row_count: int
+    physical_row_count: Optional[int] = None
+    non_empty_row_count: Optional[int] = None
     column_count: int
     columns: List[TabularColumnSchema]
     rows: List[TabularRowSchema] = Field(default_factory=list)
@@ -197,6 +221,9 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
             "depth_end": "LAS interval end",
         },
     }
+    for key in ("physical_row_count", "non_empty_row_count"):
+        if table_meta.get(key) is not None:
+            schema[key] = table_meta[key]
     for key in (
         "csv_dialect",
         "depth_column",
@@ -522,9 +549,7 @@ class CSVParser:
 
         row_count = len(df)
         if row_count > self.max_rows:
-            raise ParserError(
-                f"CSV file {filename} has {row_count} rows, which exceeds the limit of {self.max_rows} rows."
-            )
+            raise RowLimitExceededError("CSV", filename, row_count, self.max_rows)
 
         col_schemas = [
             _column_schema(col, df[col].dtype)
@@ -611,7 +636,7 @@ class ExcelParser:
         full_content_blocks: List[str] = []
         table_metadata: Dict[str, Any] = {}
         warnings: List[str] = []
-        total_rows = 0
+        total_data_rows = 0
         formulas_by_sheet, structures_by_sheet, formula_warnings = _extract_excel_formula_metadata(file_bytes)
         warnings.extend(formula_warnings)
 
@@ -655,10 +680,18 @@ class ExcelParser:
                 continue
 
             sheet_rows = len(df)
-            total_rows += sheet_rows
-            if total_rows > self.max_rows:
-                raise ParserError(
-                    f"Excel file {filename} total rows ({total_rows}) exceeds the limit of {self.max_rows} rows."
+            if physical_rows:
+                non_empty_sheet_rows = sum(not row.empty for row in physical_rows)
+            else:
+                non_empty_sheet_rows = int(df.notna().any(axis=1).sum())
+            total_data_rows += non_empty_sheet_rows
+            if total_data_rows > self.max_rows:
+                raise RowLimitExceededError(
+                    "Excel",
+                    filename,
+                    total_data_rows,
+                    self.max_rows,
+                    count_kind="cumulative non-empty data rows",
                 )
 
             col_schemas = [
@@ -680,6 +713,8 @@ class ExcelParser:
                 file_name=filename,
                 sheet_name=sheet_name,
                 row_count=sheet_rows,
+                physical_row_count=sheet_rows,
+                non_empty_row_count=non_empty_sheet_rows,
                 column_count=len(df.columns),
                 columns=col_schemas,
                 rows=rows,
@@ -722,6 +757,8 @@ class ExcelParser:
                     "table_id": table_id,
                     "sheet_name": sheet_name,
                     "row_count": sheet_rows,
+                    "physical_row_count": sheet_rows,
+                    "non_empty_row_count": non_empty_sheet_rows,
                     "rows": _source_unit_row_metadata(rows),
                     "excel_row_metadata": table_meta["excel_row_metadata"],
                     "tabular_schema": _shared_tabular_schema(table_meta),
@@ -775,8 +812,8 @@ class LASParser:
         df = las.df()
         row_count = len(df)
         if row_count > self.max_rows:
-            raise ParserError(
-                f"LAS file {filename} record count ({row_count}) exceeds maximum allowed limit of {self.max_rows} rows."
+            raise RowLimitExceededError(
+                "LAS", filename, row_count, self.max_rows, count_kind="depth records"
             )
 
         # Collect Header & Curve Information

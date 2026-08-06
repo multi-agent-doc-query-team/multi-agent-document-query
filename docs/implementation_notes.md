@@ -375,12 +375,13 @@ Run all Intern 1 tests:
 
 #### 1. Configuration (`app/config.py`)
 - **Debug Flag:** The system uses `APP_DEBUG` as the environment variable to control application-wide debug settings, preventing collisions with general system `DEBUG` host settings (such as `DEBUG=release`). If needed, `Settings.DEBUG` is exposed as a read-only compatibility property.
-- **Upload Limits:** Per-session file count is capped by `MAX_FILES_PER_SESSION` (default 5), file size is capped by `MAX_FILE_SIZE_MB` (default 20MB), and tabular rows are capped by `MAX_TABULAR_ROWS` (default 5000 rows).
+- **Upload Limits:** Per-session file count is capped by `MAX_FILES_PER_SESSION` (default 5), file size is capped by `MAX_FILE_SIZE_MB` (default 20MB), and non-empty tabular data rows are capped by `MAX_TABLE_ROWS` (default 5000 rows). Excel physical rows, including empty and hidden rows, remain preserved for accurate citations but empty rows do not consume the upload limit.
 
 #### 2. Ingestion & Document Verification (`app/services.py`)
 - **Row limit checking:** Limits for CSV and Excel files are validated prior to storage:
   - Header rows are excluded from the data-row counts.
   - Row counts for Excel files are computed cumulatively across all sheets.
+  - Empty Excel rows are retained for physical worksheet citations but excluded from the upload-limit count.
   - Invalid CSV files or files with encoding issues raise explicit validation errors.
 
 ### Intern 3 — CSV, Excel, LAS Ingestion & Controlled Calculations

@@ -243,6 +243,11 @@ def test_i3_u02_excel_merged_hidden_and_empty_row_handling():
     metadata = parsed.table_metadata["Structured"]
     structure = metadata["excel_structure"]
 
+    assert metadata["row_count"] == 4
+    assert metadata["physical_row_count"] == 4
+    assert metadata["non_empty_row_count"] == 3
+    assert parsed.source_units[0].metadata["physical_row_count"] == 4
+    assert parsed.source_units[0].metadata["non_empty_row_count"] == 3
     assert structure["merged_ranges"] == ["A1:B1"]
     assert structure["hidden_rows"] == [3]
     assert structure["empty_rows"] == [4]
