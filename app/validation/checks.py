@@ -8,7 +8,7 @@ queries.  The gate is deterministic: the same inputs always produce the
 same result, which is a hard requirement from §1.5 of the project charter.
 """
 
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Any
 from app.contracts import (
     DraftAnswer,
     Manifest,
@@ -20,6 +20,10 @@ from app.contracts import (
     FinalAnswer,
     EvidencePacket,
 )
+import asyncio
+from uuid import UUID
+from app.retrieval.postgres_repository import PostgresRetrievalRepository
+from app.retrieval.authorization import AuthorizedContext
 
 # ── Prompt-injection keywords (§1.5 hard constraint) ─────────────────────────
 # If any of these appear verbatim in an answer generated from an uploaded
@@ -264,15 +268,31 @@ def run_validation(
     if not final_answer:
         return ["No final answer provided for validation."]
 
+
     # 1. Reconstruct Citation objects from evidence_packets
     citations = []
-    authorized_evidence_ids = [ep.evidence_id for ep in evidence_packets]
+    
+    authorized_evidence_ids = []
+    if user_id and session_id:
+        context = AuthorizedContext(
+            active_user_id=UUID(user_id),
+            active_session_id=UUID(session_id),
+            authorized_manifest_user_file_ids=frozenset(UUID(u) for u in authorized_manifest) if authorized_manifest else frozenset()
+        )
+        repo = PostgresRetrievalRepository()
+        packet_evidence_ids = [UUID(ep.evidence_id) for ep in evidence_packets if ep.evidence_id]
+        if packet_evidence_ids:
+            try:
+                auth_set = asyncio.run(repo.reauthorize_evidence(context=context, evidence_ids=packet_evidence_ids))
+                authorized_evidence_ids = [str(uid) for uid in auth_set]
+            except Exception:
+                pass
     
     for ep in evidence_packets:
         citations.append(
             Citation(
                 evidence_id=ep.evidence_id,
-                source_file_id=ep.document_id,
+                source_file_id=ep.user_file_id or "",
                 locator=ep.citation
             )
         )
@@ -303,7 +323,7 @@ def run_validation(
         answer_text=final_answer.answer_text,
         citations=citations,
         calculations=calculations,
-        completed_task_ids=[]
+        completed_task_ids=completed_task_ids or []
     )
 
     # 4. Create Manifest
@@ -314,12 +334,21 @@ def run_validation(
         ready_file_ids=authorized_manifest
     )
 
+    # Convert incoming tasks to Task objects for the internal gate
+    mapped_tasks = []
+    if tasks:
+        for t in tasks:
+            if isinstance(t, str):
+                mapped_tasks.append(Task(task_id=t, description=t, is_required=True))
+            else:
+                mapped_tasks.append(t)
+
     # 5. Run master validate_draft_answer
     result = validate_draft_answer(
         draft=draft,
         manifest=manifest,
         verified_packets=verified_packets,
-        tasks=[]
+        tasks=mapped_tasks
     )
 
     return result.failure_reasons

@@ -37,6 +37,7 @@ def _make_evidence(evidence_id: str = "E1", content: str = "Sample content.") ->
     return EvidencePacket(
         evidence_id=evidence_id,
         document_id="doc-001",
+        user_file_id="file-001",
         unit_id="unit-001",
         chunk_id="chunk-001",
         content=content,

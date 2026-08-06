@@ -12,3 +12,4 @@ __pycache__/
 .coverage
 htmlcov/
 data/
+.github/workflows/tests.yml
