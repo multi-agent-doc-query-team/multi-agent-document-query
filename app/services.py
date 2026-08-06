@@ -17,19 +17,26 @@ class ValidationError(Exception):
 def check_csv_rows(file_bytes: bytes, filename: str = "file.csv") -> int:
     try:
         # Do not decode with errors='ignore'
-        text = file_bytes.decode('utf-8')
+        file_bytes.decode('utf-8')
     except Exception as e:
         raise ValidationError(f"CSV file encoding error: {str(e)}")
         
-    from app.ingestion.tabular import TabularParser
-    parser = TabularParser()
-    parsed_doc = parser.parse(file_bytes, filename)
+    from app.ingestion.registry import registry, ParserError
+    try:
+        parsed_doc = registry.parse_file(file_bytes, filename)
+    except ParserError as e:
+        raise ValidationError(f"Failed to parse CSV: {str(e)}")
     
     total_rows = 0
     for unit in parsed_doc.source_units:
         if unit.unit_type == "sheet":
-            rows = unit.metadata.get("rows", 0)
-            total_rows += max(0, rows - 1)
+            # Prefer 'row_count' (which excludes header), fall back to 'rows' (which includes header)
+            row_count = unit.metadata.get("row_count")
+            if row_count is not None:
+                total_rows += row_count
+            else:
+                rows = unit.metadata.get("rows", 0)
+                total_rows += max(0, rows - 1)
     return total_rows
 
 def check_excel_rows(file_bytes: bytes, filename: str) -> int:
@@ -50,32 +57,53 @@ def check_excel_rows(file_bytes: bytes, filename: str) -> int:
         except Exception as e:
             raise ValidationError(f"Invalid XLS file: {str(e)}")
     else:
-        from app.ingestion.tabular import TabularParser
-        parser = TabularParser()
-        parsed_doc = parser.parse(file_bytes, filename)
+        from app.ingestion.registry import registry, ParserError
+        try:
+            parsed_doc = registry.parse_file(file_bytes, filename)
+        except ParserError as e:
+            raise ValidationError(f"Failed to parse Excel: {str(e)}")
         
         total_rows = 0
         for unit in parsed_doc.source_units:
             if unit.unit_type == "sheet":
-                rows = unit.metadata.get("rows", 0)
-                total_rows += max(0, rows - 1)
+                row_count = unit.metadata.get("row_count")
+                if row_count is not None:
+                    total_rows += row_count
+                else:
+                    rows = unit.metadata.get("rows", 0)
+                    total_rows += max(0, rows - 1)
         return total_rows
 
-def check_las_rows(file_bytes: bytes) -> int:
+def check_las_rows(file_bytes: bytes, filename: str = "file.las") -> int:
+    from app.ingestion.registry import registry, ParserError
     try:
-        text = file_bytes.decode('utf-8', errors='ignore')
-        lines = text.splitlines()
-        data_started = False
-        row_count = 0
-        for line in lines:
-            if line.strip().startswith('~A'):
-                data_started = True
-                continue
-            if data_started and line.strip() and not line.strip().startswith('#'):
-                row_count += 1
-        return row_count
-    except Exception:
-        return 0
+        parsed_doc = registry.parse_file(file_bytes, filename)
+    except ParserError as e:
+        raise ValidationError(f"Failed to parse LAS: {str(e)}")
+        
+    total_rows = 0
+    for unit in parsed_doc.source_units:
+        if unit.unit_type == "las_interval":
+            row_count = unit.metadata.get("row_count")
+            if row_count is not None:
+                total_rows += row_count
+            else:
+                # Fallback to manual line counting if 'row_count' is missing
+                try:
+                    text = file_bytes.decode('utf-8', errors='ignore')
+                    lines = text.splitlines()
+                    data_started = False
+                    row_count = 0
+                    for line in lines:
+                        if line.strip().startswith('~A'):
+                            data_started = True
+                            continue
+                        if data_started and line.strip() and not line.strip().startswith('#'):
+                            row_count += 1
+                    total_rows += row_count
+                except Exception:
+                    pass
+    return total_rows
 
 def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_session_file_count: int):
     """
@@ -101,7 +129,7 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
         if rows > 5000:
             raise ValidationError(f"Excel file exceeds the 5,000-row limit (found {rows} rows).")
     elif ext == '.las':
-        rows = check_las_rows(file_bytes)
+        rows = check_las_rows(file_bytes, request.filename)
         if rows > 5000:
             raise ValidationError(f"LAS file exceeds the 5,000-row limit (found {rows} rows).")
 
