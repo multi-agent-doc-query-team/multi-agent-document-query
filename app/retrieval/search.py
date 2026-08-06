@@ -147,11 +147,12 @@ SELECT DISTINCT
 FROM session_manifest_entries AS sme
 JOIN sessions AS session_row
 ON session_row.session_id = sme.session_id
-AND session_row.user_id = %(user_id)s
+AND session_row.user_id = sme.user_id
 JOIN user_files AS uf
 ON uf.user_file_id = sme.user_file_id
+AND uf.user_id = sme.user_id
 WHERE sme.session_id = %(session_id)s
-AND uf.user_id = %(user_id)s
+AND sme.user_id = %(user_id)s
 AND uf.status = 'ready'
 AND sme.user_file_id =
     ANY(%(manifest_user_file_ids)s::uuid[])

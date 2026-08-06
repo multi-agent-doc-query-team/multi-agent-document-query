@@ -72,4 +72,3 @@ pytest>=8,<10
 pytest-asyncio==1.4.0
 pytest-cov>=6,<8
 pytest-mock>=3.14,<4
-pytest-asyncio
