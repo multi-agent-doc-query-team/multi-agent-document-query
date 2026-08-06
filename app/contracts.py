@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional, Any, Dict, Literal
+from typing import List, Optional, Any, Dict, Literal, TypedDict
 from datetime import datetime
+
 
 class UploadRequest(BaseModel):
     user_id: str
@@ -32,12 +33,28 @@ class Chunk(BaseModel):
     content: str
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
+class CalculationRequest(TypedDict, total=False):
+    file_id: Optional[str]
+    table_id: Optional[str]
+    sheet_name: Optional[str]
+    operation: str
+    column: Optional[str]
+    group_column: Optional[str]
+    filters: Optional[Dict[str, Any]]
+    start_row_id: Optional[str]
+    end_row_id: Optional[str]
+    start_column: Optional[str]
+    end_column: Optional[str]
+    las_interval_start: Optional[float]
+    las_interval_end: Optional[float]
+    las_step: Optional[float]
+
 class PlannerOutput(BaseModel):
     query_type: Literal["textual", "calculation", "hybrid"]
     tasks: List[str]
     required_evidence_types: List[str]
     candidate_document_ids: List[str]
-    calculation_requirements: Optional[Dict[str, Any]] = None
+    calculation_requirements: Optional[CalculationRequest] = None
     comparison_required: bool = False
     conflict_check_required: bool = False
 

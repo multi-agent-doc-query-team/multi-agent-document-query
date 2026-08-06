@@ -32,7 +32,12 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "Multi-Agent Document Query System"
     APP_VERSION: str = "1.0.0"
-    DEBUG: bool = False
+    APP_DEBUG: bool = Field(default=False, validation_alias="APP_DEBUG")
+
+    @property
+    def DEBUG(self) -> bool:
+        return self.APP_DEBUG
+
 
     # ==========================================================
     # Upload Limits
