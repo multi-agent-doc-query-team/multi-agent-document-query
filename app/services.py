@@ -156,6 +156,11 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
                 f"LAS file exceeds the {MAX_TABLE_ROWS:,}-row limit (found {rows} rows)."
             )
 
+from app.ingestion.registry import registry
+from app.storage.indexing import index_parsed_document
+from app.storage.embeddings import embed_claimed_chunk_ids
+from app.storage.database import database_transaction
+
 def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_file_count: int) -> Dict[str, Any]:
     """
     Main entry point for file uploads. Validates the file and hands off to storage.
@@ -164,11 +169,9 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
     validate_upload_request(request, file_bytes, current_session_file_count)
     
     # 2. Parse the document using format registry
-    from app.ingestion.registry import registry
     parsed_doc = registry.parse_file(file_bytes, request.filename)
     
     # 3. Index and store in PostgreSQL/pgvector via storage layer
-    from app.storage.indexing import index_parsed_document
     indexing_result = index_parsed_document(
         user_id=request.user_id,
         session_id=request.session_id,
@@ -179,8 +182,6 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
     )
     
     # 4. Process the exact embedding rows claimed by the indexing result
-    from app.storage.embeddings import embed_claimed_chunk_ids
-    from app.storage.database import database_transaction
     try:
         embed_claimed_chunk_ids(
             embedding_model_id=indexing_result.embedding_model_id,
@@ -207,6 +208,8 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
         "canonical_document_id": str(indexing_result.canonical_document_id),
         "duplicate_kind": indexing_result.duplicate_kind,
     }
+
+from app.agents.graph import build_graph, make_initial_state
 
 def handle_question(question_text: str, user_id: str, session_id: str, authorized_manifest: list[str]) -> Dict[str, Any]:
     """
