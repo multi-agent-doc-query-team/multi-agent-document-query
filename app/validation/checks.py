@@ -254,6 +254,8 @@ def run_validation(
     evidence_packets: List[EvidencePacket],
     calculation_packets: List[CalculationPacket],
     authorized_manifest: List[str],
+    tasks: Optional[List[str]] = None,
+    completed_task_ids: Optional[List[str]] = None,
 ) -> List[str]:
     """
     Adapter function that converts the LangGraph state components into DraftAnswer
@@ -262,6 +264,7 @@ def run_validation(
     """
     if not final_answer:
         return ["No final answer provided for validation."]
+
 
     # 1. Reconstruct Citation objects from evidence_packets
     citations = []
@@ -302,7 +305,7 @@ def run_validation(
         answer_text=final_answer.answer_text,
         citations=citations,
         calculations=calculations,
-        completed_task_ids=[]
+        completed_task_ids=completed_task_ids or []
     )
 
     # 4. Create Manifest
@@ -313,12 +316,18 @@ def run_validation(
         ready_file_ids=authorized_manifest
     )
 
+    # Convert incoming string tasks to Task objects for the internal gate
+    mapped_tasks = []
+    if tasks:
+        for t in tasks:
+            mapped_tasks.append(Task(task_id=t, description=t, is_required=True))
+
     # 5. Run master validate_draft_answer
     result = validate_draft_answer(
         draft=draft,
         manifest=manifest,
         verified_packets=verified_packets,
-        tasks=[]
+        tasks=mapped_tasks
     )
 
     return result.failure_reasons
