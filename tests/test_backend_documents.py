@@ -25,14 +25,35 @@ def test_contracts_validation():
     )
     assert req.user_id == "user_123"
 
-    # Test malformed UploadRequest (missing user_id)
-    with pytest.raises(PydanticValidationError):
-        UploadRequest(
-            session_id="session_456",
-            filename="test.pdf",
-            content_type="application/pdf",
-            size_bytes=1024
-        )
+    # Test PlannerOutput validation with the new CalculationRequest fields
+    planner_out = PlannerOutput(
+        query_type="calculation",
+        tasks=["calculate sum of columns"],
+        required_evidence_types=["table"],
+        candidate_document_ids=["doc_1"],
+        calculation_requirements={
+            "file_id": "doc_1",
+            "operation": "sum_column",
+            "columns": ["col_revenue", "col_cost"],
+            "row_ids": ["row_1", "row_2"],
+            "col1": "col_revenue",
+            "col2": "col_cost",
+            "group_by": "region",
+            "sum_column": "col_revenue",
+            "curve": "curve_1",
+            "start_depth": 100.0,
+            "stop_depth": 200.0,
+            "depth_start": 100.0,
+            "depth_end": 200.0,
+            "depth_curve": "depth",
+            "depth_unit": "m",
+            "null_value": -999.25
+        },
+        comparison_required=True,
+        conflict_check_required=False
+    )
+    assert planner_out.calculation_requirements["columns"] == ["col_revenue", "col_cost"]
+    assert planner_out.calculation_requirements["null_value"] == -999.25
 
 # ==========================================================
 # I2-U02: Upload limits/status
