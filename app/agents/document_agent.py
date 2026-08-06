@@ -87,11 +87,27 @@ def _call_retrieval(
 
         # Minimal stubs to satisfy Intern 5's protocols if real implementations are missing
         class StubEmbedder(QueryEmbedder):
+            @property
+            def model_id(self) -> UUID:
+                from app.storage.database import database_transaction
+                from app.storage.embeddings import ensure_embedding_model
+                
+                with database_transaction() as conn:
+                    return ensure_embedding_model(conn)
+
             async def embed_query(self, text: str) -> list[float]:
-                return [0.0] * 1536
+                from app.config import settings
+                return [0.0] * settings.EMBEDDING_DIMENSION
+
         class StubReformulator(QueryReformulator):
-            async def reformulate(self, query: str) -> str:
-                return query
+            async def reformulate(
+                self,
+                *,
+                original: str,
+                previous_query: str,
+                attempt: int,
+            ) -> str:
+                return previous_query
 
         repo = PostgresRetrievalRepository()
         service = RetrievalService(
@@ -127,12 +143,14 @@ def _call_retrieval(
             for hit in res.hits:
                 packets.append(
                     EvidencePacket(
+                        evidence_id=str(hit.evidence_id),
                         user_file_id=str(hit.user_file_id),
                         document_id=str(hit.document_id),
+                        unit_id=str(hit.source_unit_id),
                         chunk_id=str(hit.chunk_id),
                         content=hit.content,
                         relevance_score=hit.hybrid_score,
-                        citation=f"Doc: {hit.document_id}, Chunk: {hit.chunk_id}",
+                        citation=json.dumps(hit.citation_locator) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator),
                     )
                 )
         return packets
