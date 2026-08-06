@@ -133,3 +133,21 @@ from app.ingestion.html_xml import HTMLParser, XMLParser
 registry.register_adapter("text/html", HTMLParser())
 registry.register_adapter("application/xml", XMLParser())
 registry.register_adapter("text/xml", XMLParser())
+
+# Register Intern 3's Tabular adapters centrally.
+try:
+    from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
+except ImportError:
+    from app.ingestion.tabular import TabularParser
+    class CSVParser(TabularParser):
+        pass
+    class ExcelParser(TabularParser):
+        pass
+    class LASParser(TabularParser):
+        pass
+
+registry.register_adapter("text/csv", CSVParser())
+registry.register_adapter("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExcelParser())
+registry.register_adapter("application/vnd.ms-excel", ExcelParser())
+registry.register_adapter("application/vnd.las", LASParser())
+
