@@ -204,6 +204,21 @@ class PlannerOutput(BaseModel):
         if not isinstance(data, dict):
             return data
             
+        # Normalize tasks from List[str] to List[Task]
+        tasks = data.get("tasks")
+        if isinstance(tasks, list):
+            normalized_tasks = []
+            for idx, task in enumerate(tasks):
+                if isinstance(task, str):
+                    normalized_tasks.append({
+                        "task_id": f"task_{idx+1}",
+                        "description": task,
+                        "is_required": True
+                    })
+                else:
+                    normalized_tasks.append(task)
+            data["tasks"] = normalized_tasks
+
         qtype = data.get("query_type")
         calc_req = data.get("calculation_requirements")
         
@@ -239,7 +254,7 @@ class PlannerOutput(BaseModel):
 class EvidencePacket(BaseModel):
     evidence_id: str
     document_id: str
-    user_file_id: str
+    user_file_id: str = ""
     unit_id: str
     chunk_id: str
     content: str
