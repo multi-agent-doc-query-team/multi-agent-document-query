@@ -34,17 +34,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-import importlib.util
-_services_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "services.py")
-_spec = importlib.util.spec_from_file_location("app.services_local", _services_path)
-_services_module = importlib.util.module_from_spec(_spec)
-sys.modules["app.services_local"] = _services_module
-_spec.loader.exec_module(_services_module)
+MAX_FILES_PER_SESSION = 5
+ALLOWED_EXTENSIONS = {
+    ".pdf", ".ppt", ".pptx", ".csv", ".las", 
+    ".xls", ".xlsx", ".docx", ".html", ".xml"
+}
+# We recreate a tiny dummy exception for the UI handler if needed
+class ValidationError(Exception): pass
+validate_upload_request = None # Not needed at top-level
 
-MAX_FILES_PER_SESSION = _services_module.MAX_FILES_PER_SESSION
-ALLOWED_EXTENSIONS = _services_module.ALLOWED_EXTENSIONS
-ValidationError = _services_module.ValidationError
-validate_upload_request = _services_module.validate_upload_request
 from app.contracts import UploadRequest
 from app.storage.database import async_session, init_models
 from app.storage.models import User, Session as DBSession, UserFile, SessionManifestEntry
@@ -138,9 +136,7 @@ async def _add_file_to_session(
     """
     Processes the uploaded file via handle_upload service, which parses
     and indexes the document.
-    Returns notice message string on success (e.g. duplicate notice), or None.
     """
-    from app.services import handle_upload
     from app.contracts import UploadRequest
     import mimetypes
 
@@ -157,8 +153,8 @@ async def _add_file_to_session(
     )
     
     # Run the synchronous handle_upload service (performs parsing, hashing, storage indexing)
+    from app.services import handle_upload
     res = handle_upload(req, file_bytes, current_session_file_count)
-    
     dup_kind = res.get("duplicate_kind")
     if dup_kind == "exact_file_reuse":
         return f"♻️ '{filename}' already indexed — reused from previous upload."
@@ -329,6 +325,7 @@ with tab1:
                             )
 
                             # Validate via services.py
+                            from app.services import validate_upload_request, ValidationError
                             try:
                                 req = UploadRequest(
                                     user_id=str(st.session_state.user_id),
