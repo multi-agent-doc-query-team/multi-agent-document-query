@@ -1,5 +1,5 @@
 # ============================================================
-# PYTHON: use Python 3.11 consistently across laptops and Docker
+# PYTHON: use Python 3.12 consistently across laptops and Docker
 # ============================================================
 
 # ============================================================
@@ -69,5 +69,7 @@ charset-normalizer>=3.4,<4
 # TESTING
 # ============================================================
 pytest>=8,<10
+pytest-asyncio==1.4.0
 pytest-cov>=6,<8
 pytest-mock>=3.14,<4
+pytest-asyncio
