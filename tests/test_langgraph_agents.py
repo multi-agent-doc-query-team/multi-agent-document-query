@@ -212,5 +212,131 @@ def test_i6_e2e01_full_graph_route():
     assert route_after_verification(state) == "tabular_analysis"
     
     # If reformulations maxed out, RETRIEVE_MORE goes to END
+    # If reformulations maxed out, RETRIEVE_MORE goes to END
     state["reformulation_count"] = MAX_REFORMULATIONS
     assert route_after_verification(state) == END
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# I6-INT02: Tabular Agent Deterministic Selection & Error Handling
+# ─────────────────────────────────────────────────────────────────────────────
+@patch("app.agents.tabular_agent.ChatOllama")
+@patch("app.agents.tabular_agent._call_calculation_tool")
+def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm_class):
+    """
+    Verify Agent 3 forces deterministic source parameters and properly 
+    passes through calculation errors without hallucinating a success.
+    """
+    mock_llm = MagicMock()
+    mock_llm_class.return_value = mock_llm
+    
+    # 1) LLM requests calculate_percentage_change with correct grid coords
+    mock_llm.invoke.return_value.content = '''
+    {
+      "operation": "calculate_percentage_change",
+      "arguments": {
+        "file_id": "file-123",
+        "table_id": "table-456",
+        "sheet_name": "Q3",
+        "start_row_id": "r1",
+        "start_column": "Revenue",
+        "end_row_id": "r2",
+        "end_column": "Revenue"
+      }
+    }
+    '''
+    
+    # Tool returns an error packet
+    error_packet = CalculationPacket(
+        operation="calculate_percentage_change",
+        inputs={},
+        result=None,
+        source_file="file-123",
+        status="error",
+        error_message="Invalid grid coordinates."
+    )
+    mock_call_tool.return_value = error_packet
+    
+    plan = PlannerOutput(
+        tasks=["calculate percentage change for revenue"],
+        query_type="calculation",
+        required_evidence_types=["tabular"],
+        candidate_document_ids=[],
+        calculation_requirements={
+            "file_id": "file-123", 
+            "operation": "calculate_percentage_change",
+            "start_row_id": "r1",
+            "start_column": "Revenue",
+            "end_row_id": "r2",
+            "end_column": "Revenue"
+        }
+    )
+    
+    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], calculation_correction_count=MAX_CALC_CORRECTIONS)
+    
+    # Assert Agent 3 extracted the JSON properly and passed it to the tool
+    args_passed = mock_call_tool.call_args[1]["arguments"]
+    assert "start_row_id" in args_passed
+    assert "table_id" in args_passed
+    
+    # Assert Agent 3 propagated the error without fabricating a success packet
+    assert len(packets) == 1
+    assert packets[0].status == "error"
+    assert packets[0].error_message == "Invalid grid coordinates."
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# I6-INT03: Graph User Isolation (Intern 4 Security Requirement)
+# ─────────────────────────────────────────────────────────────────────────────
+@patch("app.agents.planner.run_planner")
+@patch("app.agents.document_agent.run_document_agent")
+def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
+    """
+    Simulates two users running the same graph but with different 
+    authorized manifests. Asserts context isolation.
+    """
+    from app.agents.graph import node_planner, node_document_evidence
+    
+    mock_planner.return_value = PlannerOutput(
+        tasks=["t1"], 
+        query_type="textual",
+        required_evidence_types=["textual"],
+        candidate_document_ids=[], 
+        calculation_requirements=None
+    )
+    mock_doc.return_value = ([], 0, 0)
+    
+    state_u1 = make_initial_state(
+        user_id="u1", session_id="s1", authorized_manifest=["docA"], question="Q"
+    )
+    state_u2 = make_initial_state(
+        user_id="u2", session_id="s2", authorized_manifest=["docB"], question="Q"
+    )
+    
+    # Execute User 1
+    state_u1.update(node_planner(state_u1))
+    node_document_evidence(state_u1)
+    
+    # Verify User 1 context passed to agent
+    mock_doc.assert_called_with(
+        planner_output=state_u1["planner_output"],
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["docA"],
+        reformulation_count=0,
+        llm_call_count=2
+    )
+    
+    # Execute User 2
+    state_u2.update(node_planner(state_u2))
+    node_document_evidence(state_u2)
+    
+    # Verify User 2 context passed to agent without pollution
+    mock_doc.assert_called_with(
+        planner_output=state_u2["planner_output"],
+        user_id="u2",
+        session_id="s2",
+        authorized_manifest=["docB"],
+        reformulation_count=0,
+        llm_call_count=2
+    )
