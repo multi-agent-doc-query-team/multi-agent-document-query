@@ -1,28 +1,46 @@
-"""Unit tests for the concrete PostgreSQL retrieval repository."""
+"""Tests for the concrete PostgreSQL retrieval repository."""
 
 from __future__ import annotations
 
+import asyncio
+import os
 from contextlib import contextmanager
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
 import app.retrieval.postgres_repository as repository_module
+from app.config import settings
 from app.retrieval.authorization import AuthorizedContext
 from app.retrieval.citations import stable_evidence_id
 from app.retrieval.postgres_repository import (
     PostgresRetrievalRepository,
 )
+from app.storage import database
 
 
-USER_ID = UUID("11111111-1111-1111-1111-111111111111")
-SESSION_ID = UUID("22222222-2222-2222-2222-222222222222")
-USER_FILE_ID = UUID("33333333-3333-3333-3333-333333333333")
-DOCUMENT_ID = UUID("44444444-4444-4444-4444-444444444444")
-SOURCE_UNIT_ID = UUID("55555555-5555-5555-5555-555555555555")
-CHUNK_ID = UUID("66666666-6666-6666-6666-666666666666")
-MODEL_ID = UUID("77777777-7777-7777-7777-777777777777")
+USER_ID = UUID(
+    "11111111-1111-1111-1111-111111111111"
+)
+SESSION_ID = UUID(
+    "22222222-2222-2222-2222-222222222222"
+)
+USER_FILE_ID = UUID(
+    "33333333-3333-3333-3333-333333333333"
+)
+DOCUMENT_ID = UUID(
+    "44444444-4444-4444-4444-444444444444"
+)
+SOURCE_UNIT_ID = UUID(
+    "55555555-5555-5555-5555-555555555555"
+)
+CHUNK_ID = UUID(
+    "66666666-6666-6666-6666-666666666666"
+)
+MODEL_ID = UUID(
+    "77777777-7777-7777-7777-777777777777"
+)
 UNKNOWN_EVIDENCE_ID = UUID(
     "88888888-8888-8888-8888-888888888888"
 )
@@ -151,7 +169,9 @@ async def test_hybrid_search_builds_retrieval_hit(
                 "source_unit_id": SOURCE_UNIT_ID,
                 "chunk_id": CHUNK_ID,
                 "embedding_model_id": MODEL_ID,
-                "content": "Authorized reservoir pressure.",
+                "content": (
+                    "Authorized reservoir pressure."
+                ),
                 "citation_locator": {"page": 3},
                 "keyword_score": 0.5,
                 "vector_score": 0.8,
@@ -238,13 +258,16 @@ async def test_reauthorize_evidence_returns_intersection(
         ),
     )
 
-    assert result == frozenset({expected_evidence_id})
+    assert result == frozenset(
+        {expected_evidence_id}
+    )
     assert len(connection.calls) == 1
 
     query, parameters = connection.calls[0]
 
     assert "sessions AS session_row" in query
     assert "session_manifest_entries" in query
+    assert "ce.status = 'ready'" in query
     assert "ce.embedding IS NOT NULL" in query
     assert parameters["user_id"] == USER_ID
     assert parameters["session_id"] == SESSION_ID
@@ -268,3 +291,74 @@ async def test_empty_evidence_avoids_database(
 
     assert result == frozenset()
     assert connection.calls == []
+
+
+@pytest.mark.integration
+def test_repository_queries_execute_against_postgres() -> None:
+    """Execute retrieval SQL against real PostgreSQL."""
+
+    if os.getenv("RUN_POSTGRES_TESTS") != "1":
+        pytest.skip(
+            "Set RUN_POSTGRES_TESTS=1 to run PostgreSQL tests"
+        )
+
+    async def run_test() -> None:
+        user_id = uuid4()
+        session_id = uuid4()
+        user_file_id = uuid4()
+        embedding_model_id = uuid4()
+        requested_evidence_id = uuid4()
+
+        context = AuthorizedContext(
+            active_user_id=user_id,
+            active_session_id=session_id,
+            authorized_manifest_user_file_ids=(
+                user_file_id,
+            ),
+        )
+
+        repository = PostgresRetrievalRepository()
+
+        manifest_ids = (
+            await repository.find_authorized_manifest_ids(
+                context
+            )
+        )
+
+        hits = await repository.hybrid_search(
+            context=context,
+            task_id="postgres-integration-task",
+            subquestion_id=(
+                "postgres-integration-subquestion"
+            ),
+            candidate_document_ids=(),
+            query="integration test query",
+            query_embedding=[
+                0.0
+                for _ in range(
+                    settings.EMBEDDING_DIMENSION
+                )
+            ],
+            embedding_model_id=embedding_model_id,
+            top_k=5,
+            keyword_weight=0.4,
+            vector_weight=0.6,
+        )
+
+        authorized_evidence_ids = (
+            await repository.reauthorize_evidence(
+                context=context,
+                evidence_ids=(
+                    requested_evidence_id,
+                ),
+            )
+        )
+
+        assert manifest_ids == frozenset()
+        assert hits == ()
+        assert authorized_evidence_ids == frozenset()
+
+    try:
+        asyncio.run(run_test())
+    finally:
+        database.close_pool()
