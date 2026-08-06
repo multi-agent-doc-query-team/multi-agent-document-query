@@ -233,7 +233,7 @@ class PlannerOutput(BaseModel):
 class EvidencePacket(BaseModel):
     evidence_id: str
     document_id: str
-    user_file_id: Optional[str] = None
+    user_file_id: str
     unit_id: str
     chunk_id: str
     content: str
