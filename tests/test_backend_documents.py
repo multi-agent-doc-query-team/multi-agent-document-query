@@ -25,14 +25,145 @@ def test_contracts_validation():
     )
     assert req.user_id == "user_123"
 
-    # Test malformed UploadRequest (missing user_id)
-    with pytest.raises(PydanticValidationError):
-        UploadRequest(
-            session_id="session_456",
-            filename="test.pdf",
-            content_type="application/pdf",
-            size_bytes=1024
+    # Test PlannerOutput validation with valid CalculationRequest fields
+    planner_out = PlannerOutput(
+        query_type="calculation",
+        tasks=["calculate sum of columns"],
+        required_evidence_types=["table"],
+        candidate_document_ids=["doc_1"],
+        calculation_requirements={
+            "file_id": "doc_1",
+            "operation": "sum_column",
+            "column": "col_revenue"
+        },
+        comparison_required=True,
+        conflict_check_required=False
+    )
+    assert planner_out.calculation_requirements.column == "col_revenue"
+
+def test_calculation_request_validation():
+    from app.contracts import PlannerOutput, validate_calculation_request
+
+    # Helper to build a plan envelope
+    def make_plan(req, query_type="calculation"):
+        return PlannerOutput(
+            query_type=query_type,
+            tasks=["task"],
+            required_evidence_types=["table"],
+            candidate_document_ids=["doc_1"],
+            calculation_requirements=req
         )
+
+    # 1. file_id is absent
+    with pytest.raises(PydanticValidationError, match="Field required|CalculationRequest must specify a non-empty 'file_id'"):
+        make_plan({"operation": "sum_column", "column": "col"})
+    # Non-empty file_id verification
+    with pytest.raises(PydanticValidationError, match="CalculationRequest must specify a non-empty 'file_id'"):
+        make_plan({"file_id": "", "operation": "sum_column", "column": "col"})
+
+    # 2. operation is absent or unsupported
+    with pytest.raises(PydanticValidationError, match="Field required|CalculationRequest must specify 'operation'"):
+        make_plan({"file_id": "doc_1"})
+    # Pydantic's Literal check for unsupported operation
+    with pytest.raises(PydanticValidationError, match="Input should be 'sum_column'"):
+        make_plan({"file_id": "doc_1", "operation": "bad_op"})
+
+    # 3. Verify {} is rejected
+    with pytest.raises(PydanticValidationError, match="Calculation requirements cannot be empty"):
+        make_plan({})
+
+    # 4. Verify None is rejected for calculation and hybrid queries
+    with pytest.raises(PydanticValidationError, match="requires 'calculation_requirements'"):
+        make_plan(None, query_type="calculation")
+    with pytest.raises(PydanticValidationError, match="requires 'calculation_requirements'"):
+        make_plan(None, query_type="hybrid")
+
+    # 5. Verify None remains valid for textual queries
+    text_plan = make_plan(None, query_type="textual")
+    assert text_plan.calculation_requirements is None
+
+    # 6. Verify every approved operation accepts its canonical arguments
+    make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col"})
+    make_plan({"file_id": "doc_1", "operation": "average_column", "column": "col"})
+    make_plan({"file_id": "doc_1", "operation": "min_max_column", "column": "col"})
+    make_plan({"file_id": "doc_1", "operation": "filter_rows", "filters": {"col": 1}})
+    make_plan({"file_id": "doc_1", "operation": "group_and_sum", "group_column": "gcol", "sum_column": "scol"})
+    make_plan({"file_id": "doc_1", "operation": "compare_columns", "columns": ["c1", "c2"]})
+    make_plan({
+        "file_id": "doc_1",
+        "operation": "calculate_percentage_change",
+        "start_row_id": "r1",
+        "start_column": "c1",
+        "end_row_id": "r2",
+        "end_column": "c2"
+    })
+    make_plan({
+        "file_id": "doc_1",
+        "operation": "analyze_las_interval",
+        "depth_start": 10.0,
+        "depth_end": 20.0,
+        "curve": "GR"
+    })
+
+    # 7. Verify every operation rejects missing required arguments
+    with pytest.raises(PydanticValidationError, match="requires 'column' field"):
+        make_plan({"file_id": "doc_1", "operation": "sum_column"})
+    with pytest.raises(PydanticValidationError, match="requires a non-empty 'filters' mapping"):
+        make_plan({"file_id": "doc_1", "operation": "filter_rows"})
+    with pytest.raises(PydanticValidationError, match="requires a non-empty 'filters' mapping"):
+        make_plan({"file_id": "doc_1", "operation": "filter_rows", "filters": {}})
+    with pytest.raises(PydanticValidationError, match="requires 'group_column'"):
+        make_plan({"file_id": "doc_1", "operation": "group_and_sum", "sum_column": "col"})
+    with pytest.raises(PydanticValidationError, match="requires exactly two valid column names"):
+        make_plan({"file_id": "doc_1", "operation": "compare_columns", "columns": ["col1"]})
+    with pytest.raises(PydanticValidationError, match="requires grounded 'start_row_id' field"):
+        make_plan({
+            "file_id": "doc_1",
+            "operation": "calculate_percentage_change",
+            "start_column": "c1",
+            "end_row_id": "r2",
+            "end_column": "c2"
+        })
+    with pytest.raises(PydanticValidationError, match="requires 'depth_start'"):
+        make_plan({
+            "file_id": "doc_1",
+            "operation": "analyze_las_interval",
+            "depth_end": 20.0,
+            "curve": "GR"
+        })
+
+    # 8. Verify every forbidden field raises an error naming canonical replacements (or showing reason)
+    # Check forbidden fields are not silently discarded
+    replacements = {
+        "col1": "columns",
+        "col2": "columns",
+        "group_by": "group_column",
+        "las_interval_start": "depth_start",
+        "las_interval_end": "depth_end",
+        "start_depth": "depth_start",
+        "stop_depth": "depth_end",
+        "depth_curve": "curve",
+    }
+    for key, repl in replacements.items():
+        with pytest.raises(PydanticValidationError, match=f"Parameter '{key}' is deprecated and rejected. Use '{repl}' instead."):
+            make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col", key: "value"})
+
+    prohibited = {
+        "value_a": "Free scalar percentage change operand 'value_a' is rejected",
+        "value_b": "Free scalar percentage change operand 'value_b' is rejected",
+        "val1": "Free scalar percentage change operand 'val1' is rejected",
+        "val2": "Free scalar percentage change operand 'val2' is rejected",
+        "depth_column": "LAS request parameter 'depth_column' is prohibited",
+        "depth_unit": "LAS request parameter 'depth_unit' is prohibited",
+        "null_value": "LAS request parameter 'null_value' is prohibited"
+    }
+    for key, msg in prohibited.items():
+        with pytest.raises(PydanticValidationError, match=msg):
+            make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col", key: "value"})
+
+    # 9. Verify random unknown fields are not silently discarded (raises extra forbid error)
+    with pytest.raises(PydanticValidationError, match="Extra inputs are not permitted"):
+        make_plan({"file_id": "doc_1", "operation": "sum_column", "column": "col", "random_field": "val"})
 
 # ==========================================================
 # I2-U02: Upload limits/status

@@ -3,7 +3,12 @@ import io
 from pathlib import Path
 import pandas as pd
 
-from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
+from app.ingestion.tabular import (
+    CSVParser,
+    EXCEL_FORMULA_POLICY,
+    ExcelParser,
+    LASParser,
+)
 from app.ingestion.registry import registry, ParserError
 from app.contracts import ParsedDocument
 
@@ -11,6 +16,25 @@ from app.contracts import ParsedDocument
 def _unitless_las_bytes() -> bytes:
     """Load the committed LAS fixture whose source declares no depth unit."""
     return (Path(__file__).parent / "fixtures" / "i3_missing_depth_unit.las").read_bytes()
+
+
+def _md_las_bytes() -> bytes:
+    return b"""~Version Information
+ VERS. 2.0 : CWLS LOG ASCII STANDARD
+ WRAP. NO : ONE LINE PER DEPTH STEP
+~Well Information
+ STRT.M 100.0 : START DEPTH
+ STOP.M 102.0 : STOP DEPTH
+ STEP.M 1.0 : STEP
+ NULL. -999.25 : NULL VALUE
+~Curve Information
+ MD.M : MEASURED DEPTH
+ GR.API : GAMMA RAY
+~ASCII
+100.0 50.0
+101.0 -999.25
+102.0 70.0
+"""
 
 
 def test_i3_u01_csv_excel_row_limits():
@@ -70,7 +94,7 @@ def test_i3_u02_excel_multi_sheet_and_formula_policy():
     assert len(parsed_doc.source_units) == 2
     assert "Sales" in parsed_doc.table_metadata
     assert "Costs" in parsed_doc.table_metadata
-    assert parsed_doc.table_metadata["Sales"]["formula_policy"] == "cached_displayed_values_no_formula_execution"
+    assert parsed_doc.table_metadata["Sales"]["formula_policy"] == EXCEL_FORMULA_POLICY
     assert parsed_doc.table_metadata["Sales"]["table_id"] != parsed_doc.table_metadata["Costs"]["table_id"]
     assert parsed_doc.source_units[0].metadata["table_id"] == parsed_doc.table_metadata["Sales"]["table_id"]
 
@@ -104,23 +128,48 @@ def test_i3_u02_committed_excel_calculation_fixture():
 
     assert summary["formula_cells"] == [
         {
-            "cell": "B2",
-            "formula": "=SUM(Quarterly!B3:B6)",
-            "displayed_value": 270,
+            "coordinate": "B2",
+            "physical_row": 2,
+            "normalized_column_name": "Value [USD]",
+            "expression": "=SUM(Quarterly!B3:B6)",
+            "cached_displayed_value": 270,
             "displayed_value_available": True,
         },
         {
-            "cell": "B3",
-            "formula": "=AVERAGE(Quarterly!C3:C6)",
-            "displayed_value": 123.33333333333333,
+            "coordinate": "B3",
+            "physical_row": 3,
+            "normalized_column_name": "Value [USD]",
+            "expression": "=AVERAGE(Quarterly!C3:C6)",
+            "cached_displayed_value": 123.33333333333333,
             "displayed_value_available": True,
         },
+        {
+            "coordinate": "B6",
+            "physical_row": 6,
+            "normalized_column_name": "Value [USD]",
+            "expression": "=SUM(Quarterly!B3:B6)*2",
+            "cached_displayed_value": None,
+            "displayed_value_available": False,
+        },
     ]
+    summary_payload = parsed.source_units[1].metadata["table_payload"]
+    assert summary_payload["formula_cells"] == summary["formula_cells"]
+    assert summary_payload["formula_policy"] == {
+        "execute_formulas": False,
+        "value_source": "cached_displayed_value",
+        "missing_cached_value_behavior": "reject_calculation",
+        "policy_version": "1.0",
+    }
     summary_values = {row["values"]["Metric"]: row["values"]["Value [USD]"] for row in summary["rows"]}
     assert summary_values["Q1 Total"] == 270.0
     assert summary_values["Q2 Average"] == pytest.approx(123.33333333333333)
     assert summary_values["Expected Q1 Total"] == 270.0
     assert summary_values["Expected Q2 Average"] == pytest.approx(123.33333333333333)
+    assert pd.isna(summary_values["Unresolved Formula"])
+    assert any(
+        "formula cell B6 has no cached displayed value" in warning
+        for warning in parsed.warnings
+    )
 
 
 def test_i3_u01_table_ids_are_deterministic_and_filename_independent():
@@ -134,6 +183,9 @@ def test_i3_u01_table_ids_are_deterministic_and_filename_independent():
     second_id = second.table_metadata["default_sheet"]["table_id"]
     assert first_id == second_id
     assert first.source_units[0].metadata["table_id"] == first_id
+    assert first.document_id == second.document_id
+    assert first.complete_normalized_content == second.complete_normalized_content
+    assert first.source_units[0].unit_id == second.source_units[0].unit_id
 
 
 def test_i3_u01_row_ids_are_stable_unique_and_citation_ready():
@@ -212,13 +264,18 @@ def test_i3_u02_excel_formula_and_displayed_value_metadata():
     parsed = ExcelParser().parse(buffer.getvalue(), "formulas.xlsx")
     metadata = parsed.table_metadata["Calculations"]
 
-    assert metadata["formula_policy"] == "cached_displayed_values_no_formula_execution"
+    assert metadata["formula_policy"] == EXCEL_FORMULA_POLICY
     assert metadata["formula_cells"] == [{
-        "cell": "B2",
-        "formula": "=A2*2",
-        "displayed_value": None,
+        "coordinate": "B2",
+        "physical_row": 2,
+        "normalized_column_name": "Double",
+        "expression": "=A2*2",
+        "cached_displayed_value": None,
         "displayed_value_available": False,
     }]
+    payload = parsed.source_units[0].metadata["table_payload"]
+    assert payload["formula_cells"] == metadata["formula_cells"]
+    assert payload["formula_policy"] == EXCEL_FORMULA_POLICY
     assert any("B2 has no cached displayed value" in warning for warning in parsed.warnings)
 
 
@@ -590,10 +647,19 @@ def test_i3_u04_controlled_tool_safety():
     assert clean_sum.result == 300.0
     assert clean_sum.inputs["null_policy"] == "exclude"
 
-    # 3. Divide by zero in percentage change
-    pkt_pct = calculate_percentage_change(val1=0.0, val2=150.0, source_file="test.csv")
+    # 3. Divide by zero in a row-grounded percentage change
+    pct_df = pd.DataFrame({"Amount": [0.0, 150.0]}, index=["row_start", "row_end"])
+    pkt_pct = calculate_percentage_change(
+        pct_df,
+        start_row_id="row_start",
+        start_column="Amount",
+        end_row_id="row_end",
+        end_column="Amount",
+        source_file="test.csv",
+    )
     assert pkt_pct.status == "error"
     assert "zero" in pkt_pct.error_message
+    assert pkt_pct.source_rows == ("row_start", "row_end")
 
     # 4. Reject arbitrary code or unapproved operation
     pkt_unapproved = execute_calculation("eval('import os; os.system(\"dir\")')", df=df, kwargs={}, source_file="test.csv")
@@ -847,6 +913,9 @@ def test_i3_int01_intern6_generic_compare_and_las_argument_aliases():
     las_schema = {
         "file_name": "well.las",
         "sheet_name": None,
+        "depth_column": "DEPT",
+        "depth_unit": "FT",
+        "null_value": -999.25,
         "columns": [
             {"name": "DEPT", "units": "FT"},
             {"name": "GR", "units": "API"},
@@ -912,6 +981,182 @@ def test_i3_int01_ingestion_emits_intern4_table_payload():
     ]
     assert "row_id" not in payload["rows"][0]
     assert metadata["tabular_schema"]["rows"][0]["row_id"].startswith("row_")
+
+
+def test_i3_int01_unresolved_formula_cached_value_rejects_calculation():
+    """The committed fixture rejects unresolved formulas but permits ordinary values."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    fixture = Path(__file__).parent / "fixtures" / "i3_excel_calculations.xlsx"
+    parsed = ExcelParser().parse(fixture.read_bytes(), fixture.name)
+    schemas = {
+        unit.metadata["sheet_name"]: unit.metadata["tabular_schema"]
+        for unit in parsed.source_units
+    }
+
+    def loader(_user_id, _session_id, _file_id, _table_id, sheet_name):
+        return schemas[sheet_name]
+
+    configure_authorized_table_loader(loader)
+
+    rejected = execute_calculation(
+        "sum_column",
+        arguments={
+            "file_id": "uf1",
+            "sheet_name": "Summary",
+            "column": "Value [USD]",
+        },
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+    unaffected = execute_calculation(
+        "sum_column",
+        arguments={
+            "file_id": "uf1",
+            "sheet_name": "Quarterly",
+            "column": "Sales | Q1 [USD]",
+        },
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert rejected.status == "error"
+    assert "cached displayed values are unavailable" in rejected.error_message
+    assert "B6 (Value [USD])" in rejected.error_message
+    assert "upload it again" in rejected.error_message
+    assert unaffected.status == "success"
+    assert unaffected.result == 270
+
+
+def test_i3_u04_percentage_change_requires_explicit_source_cells():
+    """Percentage operands are resolved from authorized rows and remain traceable."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    schema = CSVParser().parse(
+        b"Period,Revenue [USD]\nStart,100\nEnd,125\n",
+        "revenue.csv",
+    ).source_units[0].metadata["tabular_schema"]
+    start_row_id, end_row_id = [row["row_id"] for row in schema["rows"]]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    packet = execute_calculation(
+        "calculate_percentage_change",
+        arguments={
+            "file_id": "uf1",
+            "start_row_id": start_row_id,
+            "start_column": "Revenue [USD]",
+            "end_row_id": end_row_id,
+            "end_column": "Revenue [USD]",
+        },
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+    scalar_attempt = execute_calculation(
+        "calculate_percentage_change",
+        df=pd.DataFrame({"Revenue [USD]": [100, 125]}),
+        kwargs={"val1": 100, "val2": 125},
+        source_file="revenue.csv",
+    )
+
+    assert packet.status == "success"
+    assert packet.result == 25.0
+    assert packet.units == "%"
+    assert packet.source_rows == (start_row_id, end_row_id)
+    assert packet.inputs["start_row_id"] == start_row_id
+    assert packet.inputs["end_row_id"] == end_row_id
+    assert "val1" not in packet.inputs
+    assert "val2" not in packet.inputs
+    assert scalar_attempt.status == "error"
+    assert "Free scalar operands are not accepted" in scalar_attempt.error_message
+
+
+def test_i3_u03_authorized_las_uses_declared_md_depth_metadata():
+    """LAS interval execution consumes MD/unit/null metadata from its schema."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    parsed = LASParser().parse(_md_las_bytes(), "measured-depth.las")
+    unit = parsed.source_units[0]
+    schema = unit.metadata["tabular_schema"]
+    payload = unit.metadata["table_payload"]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    packet = execute_calculation(
+        "analyze_las_interval",
+        arguments={
+            "file_id": "uf1",
+            "curve": "GR",
+            "start_depth": 100,
+            "stop_depth": 102,
+        },
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert schema["depth_column"] == "MD"
+    assert schema["depth_unit"] == "M"
+    assert schema["null_value"] == -999.25
+    assert payload["depth_column"] == "MD"
+    assert payload["depth_unit"] == "M"
+    assert payload["null_value"] == -999.25
+    assert packet.status == "success"
+    assert packet.inputs["depth_curve"] == "MD"
+    assert packet.inputs["depth_unit"] == "M"
+    assert packet.inputs["null_value"] == -999.25
+    assert packet.result["mean"] == 60.0
+    assert packet.result["null_count"] == 1
+    assert packet.result["depth_unit"] == "M"
+    assert packet.units == "API"
+
+
+def test_i3_u01_las_canonical_identity_is_filename_independent():
+    las_bytes = _md_las_bytes()
+    first = LASParser().parse(las_bytes, "first-name.las")
+    renamed = LASParser().parse(las_bytes, "renamed.las")
+
+    assert first.document_id == renamed.document_id
+    assert first.complete_normalized_content == renamed.complete_normalized_content
+    assert first.source_units[0].unit_id == renamed.source_units[0].unit_id
+    assert first.source_units[0].metadata["filename"] == "first-name.las"
+    assert renamed.source_units[0].metadata["filename"] == "renamed.las"
+
+
+def test_i3_u02_excel_reports_legacy_xls_mime_type():
+    """A genuine BIFF8 workbook is readable through the registered XLS adapter."""
+    import xlrd
+
+    legacy_fixture = Path(__file__).parent / "fixtures" / "i3_legacy_excel.xls"
+    legacy = registry.parse_file(legacy_fixture.read_bytes(), legacy_fixture.name)
+
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        pd.DataFrame({"Value": [10]}).to_excel(writer, index=False)
+    modern = ExcelParser().parse(buffer.getvalue(), "modern.xlsx")
+
+    assert tuple(int(part) for part in xlrd.__version__.split(".")[:2]) >= (2, 0)
+    assert legacy.detected_type == "application/vnd.ms-excel"
+    assert list(legacy.table_metadata) == ["Legacy Data", "Summary"]
+    assert [column["name"] for column in legacy.table_metadata["Legacy Data"]["columns"]] == [
+        "Region",
+        "Revenue [USD]",
+    ]
+    assert legacy.table_metadata["Legacy Data"]["rows"][1]["values"] == {
+        "Region": "South",
+        "Revenue [USD]": 200,
+    }
+    assert legacy.table_metadata["Legacy Data"]["rows"][1]["citation_locator"] == (
+        "Sheet 'Legacy Data' row 3"
+    )
+    assert any(
+        "formula and structure metadata unavailable" in warning
+        for warning in legacy.warnings
+    )
+    assert modern.detected_type == (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
 
 
 def test_i3_int01_default_intern4_repository_adapter_preserves_uuid_rows(monkeypatch):
