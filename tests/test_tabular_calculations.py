@@ -1090,6 +1090,10 @@ def test_i3_u03_authorized_las_uses_declared_md_depth_metadata():
             "curve": "GR",
             "start_depth": 100,
             "stop_depth": 102,
+            # A direct caller must not be able to replace the source-declared
+            # NULL marker. If accepted, this would wrongly exclude GR=50 and
+            # include the source's -999.25 sentinel in the calculation.
+            "null_value": 50,
         },
         user_id="u1",
         session_id="s1",

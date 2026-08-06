@@ -8,7 +8,7 @@ queries.  The gate is deterministic: the same inputs always produce the
 same result, which is a hard requirement from §1.5 of the project charter.
 """
 
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Any
 from app.contracts import (
     DraftAnswer,
     Manifest,
@@ -258,7 +258,7 @@ def run_validation(
     evidence_packets: List[EvidencePacket],
     calculation_packets: List[CalculationPacket],
     authorized_manifest: List[str],
-    tasks: Optional[List[str]] = None,
+    tasks: List[Any],
     completed_task_ids: Optional[List[str]] = None,
     user_id: Optional[str] = None,
     session_id: Optional[str] = None,
@@ -278,8 +278,8 @@ def run_validation(
     authorized_evidence_ids = []
     if user_id and session_id:
         context = AuthorizedContext(
-            user_id=UUID(user_id),
-            session_id=UUID(session_id),
+            active_user_id=UUID(user_id),
+            active_session_id=UUID(session_id),
             authorized_manifest_user_file_ids=frozenset(UUID(u) for u in authorized_manifest) if authorized_manifest else frozenset()
         )
         repo = PostgresRetrievalRepository()
@@ -337,11 +337,14 @@ def run_validation(
         ready_file_ids=authorized_manifest
     )
 
-    # Convert incoming string tasks to Task objects for the internal gate
+    # Convert incoming tasks to Task objects for the internal gate
     mapped_tasks = []
     if tasks:
         for t in tasks:
-            mapped_tasks.append(Task(task_id=t, description=t, is_required=True))
+            if isinstance(t, str):
+                mapped_tasks.append(Task(task_id=t, description=t, is_required=True))
+            else:
+                mapped_tasks.append(t)
 
     # 5. Run master validate_draft_answer
     result = validate_draft_answer(

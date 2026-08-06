@@ -15,10 +15,9 @@ from app.contracts import EvidencePacket, FinalAnswer, Citation, Task
 @patch("app.agents.planner.ChatOllama")
 @patch("app.agents.document_agent._call_retrieval")
 @patch("app.agents.document_agent.ChatOllama")
-@patch("app.agents.tabular_agent.ChatOllama")
 @patch("app.agents.synthesis_agent.run_synthesis")
 @patch("app.agents.verification_agent.run_verification")
-def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ollama, mock_retrieve, mock_plan_ollama):
+def test_e2e_full_workflow(mock_verify, mock_synth, mock_doc_ollama, mock_retrieve, mock_plan_ollama):
     """
     Test a full LangGraph end-to-end execution.
     We mock ChatOllama and retrieval to ensure fast, deterministic CI execution
@@ -43,8 +42,9 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ol
     # 2. Mock Document Agent Retrieval to return a valid EvidencePacket
     mock_retrieve.return_value = [
         EvidencePacket(
-            evidence_id="ev-1",
-            document_id="doc-1",
+            evidence_id="33333333-3333-3333-3333-333333333333",
+            document_id="44444444-4444-4444-4444-444444444444",
+            user_file_id="55555555-5555-5555-5555-555555555555",
             unit_id="unit-1",
             chunk_id="chunk-1",
             content="The total revenue was 54,000 USD.",
@@ -55,8 +55,7 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ol
     
     # 3. Mock other LLMs so they don't crash if called
     mock_doc_ollama.return_value = MagicMock()
-    mock_tab_ollama.return_value = MagicMock()
-
+    
     # 4. Mock Synthesis to return a valid FinalAnswer draft
     # Synthesis needs to return an answer that passes the deterministic gate
     mock_synth.return_value = FinalAnswer(
@@ -71,9 +70,9 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ol
 
     # 6. Initialize graph state with a mock user question and manifest
     initial_state = make_initial_state(
-        user_id="user-a",
-        session_id="sess-001",
-        authorized_manifest=["doc-1"],
+        user_id="11111111-1111-1111-1111-111111111111",
+        session_id="22222222-2222-2222-2222-222222222222",
+        authorized_manifest=["55555555-5555-5555-5555-555555555555"],
         question="What was the total revenue?"
     )
     
@@ -88,7 +87,7 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ol
     
     # The document agent should have populated evidence
     assert len(final_state["evidence_packets"]) == 1
-    assert final_state["evidence_packets"][0].evidence_id == "ev-1"
+    assert final_state["evidence_packets"][0].evidence_id == "33333333-3333-3333-3333-333333333333"
     
     # The execution trace should show correct ordering
     expected_trace = [

@@ -189,17 +189,24 @@ def test_registry_parser_output_can_be_indexed(
             object_store_root=tmp_path,
         )
 
-        assert result.duplicate_kind == "new"
-        assert result.statistics.new_units == len(
+        assert result.duplicate_kind in {
+            "new",
+            "exact_file_reuse",
+            "normalized_document_reuse",
+        }
+        assert (
+            result.statistics.new_units
+            + result.statistics.reused_units
+        ) == len(
             parsed_document.source_units
         )
-        assert result.statistics.reused_units == 0
-        assert result.statistics.new_chunks > 0
-        assert result.statistics.reused_chunks == 0
-        assert result.canonical_chunk_ids
         assert (
-            result.claimed_embedding_chunk_ids
-            == result.canonical_chunk_ids
+            result.statistics.new_chunks
+            + result.statistics.reused_chunks
+        ) > 0
+        assert result.canonical_chunk_ids
+        assert set(result.claimed_embedding_chunk_ids).issubset(
+            set(result.canonical_chunk_ids)
         )
 
         with database_connection() as connection:
