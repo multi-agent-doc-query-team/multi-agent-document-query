@@ -135,19 +135,26 @@ registry.register_adapter("application/xml", XMLParser())
 registry.register_adapter("text/xml", XMLParser())
 
 # Register Intern 3's Tabular adapters centrally.
-try:
-    from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
-except ImportError:
-    from app.ingestion.tabular import TabularParser
-    class CSVParser(TabularParser):
-        pass
-    class ExcelParser(TabularParser):
-        pass
-    class LASParser(TabularParser):
-        pass
+from app.config import settings
+from app.ingestion import tabular as tabular_module
 
-registry.register_adapter("text/csv", CSVParser())
-registry.register_adapter("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExcelParser())
-registry.register_adapter("application/vnd.ms-excel", ExcelParser())
-registry.register_adapter("application/vnd.las", LASParser())
+if all(
+    hasattr(tabular_module, parser_name)
+    for parser_name in ("CSVParser", "ExcelParser", "LASParser")
+):
+    csv_parser = tabular_module.CSVParser(max_rows=settings.MAX_TABLE_ROWS)
+    excel_parser = tabular_module.ExcelParser(max_rows=settings.MAX_TABLE_ROWS)
+    las_parser = tabular_module.LASParser(max_rows=settings.MAX_TABLE_ROWS)
+elif hasattr(tabular_module, "TabularParser"):
+    # Compatibility for the legacy combined parser while feature branches merge.
+    csv_parser = tabular_module.TabularParser()
+    excel_parser = tabular_module.TabularParser()
+    las_parser = tabular_module.TabularParser()
+else:
+    raise ImportError("No CSV, Excel, or LAS parser implementation is available.")
+
+registry.register_adapter("text/csv", csv_parser)
+registry.register_adapter("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", excel_parser)
+registry.register_adapter("application/vnd.ms-excel", excel_parser)
+registry.register_adapter("application/vnd.las", las_parser)
 

@@ -278,29 +278,42 @@ def test_registry_autoloading():
 # ==========================================================
 # APP_DEBUG and Tabular cumulative row validation tests
 # ==========================================================
-def test_app_debug_config():
+def test_app_debug_config(monkeypatch):
     from app.config import Settings
     import pydantic
+
+    monkeypatch.delenv("APP_DEBUG", raising=False)
+    monkeypatch.setenv("DEBUG", "release")
+    unrelated_debug = Settings(_env_file=None)
+    assert unrelated_debug.APP_DEBUG is False
+    assert unrelated_debug.DEBUG is False
     
     # APP_DEBUG=true loads as True
-    s1 = Settings(APP_DEBUG="true")
+    s1 = Settings(APP_DEBUG="true", _env_file=None)
     assert s1.APP_DEBUG is True
     assert s1.DEBUG is True
     
     # APP_DEBUG=false loads as False
-    s2 = Settings(APP_DEBUG="false")
+    s2 = Settings(APP_DEBUG="false", _env_file=None)
     assert s2.APP_DEBUG is False
     assert s2.DEBUG is False
 
-    # DEBUG=release is ignored
-    s3 = Settings(APP_DEBUG="true", DEBUG="release")
-    assert s3.APP_DEBUG is True
-    assert s3.DEBUG is True
-    
     # Invalid APP_DEBUG raises clear configuration/validation error
+    monkeypatch.setenv("APP_DEBUG", "invalid_boolean")
     with pytest.raises(pydantic.ValidationError) as exc_info:
-        Settings(APP_DEBUG="invalid_boolean")
-    assert "APP_DEBUG" in str(exc_info.value)
+        Settings(_env_file=None)
+    error_message = str(exc_info.value)
+    assert "APP_DEBUG" in error_message
+    assert "valid boolean" in error_message
+
+
+def test_upload_limits_use_project_settings():
+    from app.config import settings
+    from app import services
+
+    assert services.MAX_FILES_PER_SESSION == settings.MAX_FILES_PER_SESSION
+    assert services.MAX_FILE_SIZE_BYTES == settings.MAX_FILE_SIZE_MB * 1024 * 1024
+    assert services.MAX_TABLE_ROWS == settings.MAX_TABLE_ROWS
 
 def test_csv_upload_limit_excluding_header():
     from app.services import check_csv_rows, validate_upload_request, ValidationError

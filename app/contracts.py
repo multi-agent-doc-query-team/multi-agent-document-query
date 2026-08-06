@@ -1,6 +1,35 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import List, Optional, Any, Dict, Literal, TypedDict
 from datetime import datetime
+
+
+class FrozenDict(dict):
+    """Dictionary with normal read/equality behavior but no mutation operations."""
+
+    def _immutable(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("CalculationPacket data is immutable")
+
+    __setitem__ = _immutable
+    __delitem__ = _immutable
+    clear = _immutable
+    pop = _immutable
+    popitem = _immutable
+    setdefault = _immutable
+    update = _immutable
+    __ior__ = _immutable
+
+
+def _deep_freeze(value: Any) -> Any:
+    """Recursively freeze mutable values stored in an immutable packet."""
+    if isinstance(value, dict):
+        return FrozenDict({key: _deep_freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_deep_freeze(item) for item in value)
+    if isinstance(value, tuple):
+        return tuple(_deep_freeze(item) for item in value)
+    if isinstance(value, set):
+        return frozenset(_deep_freeze(item) for item in value)
+    return value
 
 
 class UploadRequest(BaseModel):
@@ -68,6 +97,8 @@ class EvidencePacket(BaseModel):
     citation: str
 
 class CalculationPacket(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     operation: str
     inputs: Dict[str, Any]
     filters: Optional[Dict[str, Any]] = None
@@ -78,6 +109,15 @@ class CalculationPacket(BaseModel):
     source_sheet: Optional[str] = None
     status: Literal["success", "error"]
     error_message: Optional[str] = None
+
+    @model_validator(mode="after")
+    def freeze_packet_data(self) -> "CalculationPacket":
+        """Recursively freeze mutable payloads after schema validation."""
+        object.__setattr__(self, "inputs", _deep_freeze(self.inputs))
+        object.__setattr__(self, "filters", _deep_freeze(self.filters))
+        object.__setattr__(self, "result", _deep_freeze(self.result))
+        object.__setattr__(self, "source_rows", _deep_freeze(self.source_rows))
+        return self
 
 class FinalAnswer(BaseModel):
     decision: Literal["PASS", "REVISE", "RETRIEVE_MORE", "ABSTAIN"]
