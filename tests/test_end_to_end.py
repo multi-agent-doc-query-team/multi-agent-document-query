@@ -94,6 +94,7 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_tab_ollama, mock_doc_ol
     expected_trace = [
         "planner", 
         "document_evidence", 
+        "tabular_analysis_skipped",
         "join", 
         "synthesis", 
         "validation", 
