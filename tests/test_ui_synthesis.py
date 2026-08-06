@@ -64,7 +64,7 @@ def _make_planner() -> PlannerOutput:
         tasks=["retrieve_evidence", "calculate_sum"],
         required_evidence_types=["text", "table"],
         candidate_document_ids=["doc-001"],
-        calculation_requirements={"operation": "SUM", "column": "revenue"},
+        calculation_requirements={"file_id": "doc-001", "operation": "sum_column", "column": "revenue"},
         comparison_required=False,
         conflict_check_required=False,
     )

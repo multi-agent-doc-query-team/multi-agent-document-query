@@ -34,17 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
-import importlib.util
-_services_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "services.py")
-_spec = importlib.util.spec_from_file_location("app.services_local", _services_path)
-_services_module = importlib.util.module_from_spec(_spec)
-sys.modules["app.services_local"] = _services_module
-_spec.loader.exec_module(_services_module)
-
-MAX_FILES_PER_SESSION = _services_module.MAX_FILES_PER_SESSION
-ALLOWED_EXTENSIONS = _services_module.ALLOWED_EXTENSIONS
-ValidationError = _services_module.ValidationError
-validate_upload_request = _services_module.validate_upload_request
+from app.services import MAX_FILES_PER_SESSION, ALLOWED_EXTENSIONS, ValidationError, validate_upload_request
 from app.contracts import UploadRequest
 from app.storage.database import async_session, init_models
 from app.storage.models import User, Session as DBSession, UserFile, SessionManifestEntry
@@ -128,7 +118,7 @@ async def _get_session_files(user_id: uuid.UUID, session_id: uuid.UUID) -> List[
         return files
 
 
-async def _add_file_to_session(
+def _add_file_to_session(
     user_id: uuid.UUID,
     session_id: uuid.UUID,
     filename: str,
@@ -139,9 +129,12 @@ async def _add_file_to_session(
     Processes the uploaded file via handle_upload service, which parses
     and indexes the document.
     Returns notice message string on success (e.g. duplicate notice), or None.
+
+    NOTE: This is intentionally a synchronous function because handle_upload
+    calls Intern 4's synchronous psycopg database layer (database_transaction).
+    Wrapping it in async adds no value and blocks the event loop anyway.
     """
     from app.services import handle_upload
-    from app.contracts import UploadRequest
     import mimetypes
 
     mime_type, _ = mimetypes.guess_type(filename)
@@ -155,16 +148,16 @@ async def _add_file_to_session(
         content_type=mime_type,
         size_bytes=len(file_bytes),
     )
-    
-    # Run the synchronous handle_upload service (performs parsing, hashing, storage indexing)
+
+    # Synchronous call — handle_upload runs parsing, hashing, storage indexing
     res = handle_upload(req, file_bytes, current_session_file_count)
-    
+
     dup_kind = res.get("duplicate_kind")
     if dup_kind == "exact_file_reuse":
         return f"♻️ '{filename}' already indexed — reused from previous upload."
     elif dup_kind in ["normalized_document_reuse", "partial_content_reuse"]:
         return f"♻️ '{filename}' shares content with another document — reused existing chunks."
-    
+
     return None
 
 
@@ -329,6 +322,7 @@ with tab1:
                             )
 
                             # Validate via services.py
+                            from app.services import validate_upload_request, ValidationError
                             try:
                                 req = UploadRequest(
                                     user_id=str(st.session_state.user_id),
@@ -344,14 +338,12 @@ with tab1:
 
                             # Store in DB
                             try:
-                                notice = asyncio.run(
-                                    _add_file_to_session(
-                                        st.session_state.user_id,
-                                        st.session_state.session_id,
-                                        filename,
-                                        file_bytes,
-                                        file_count + success_count,
-                                    )
+                                notice = _add_file_to_session(
+                                    st.session_state.user_id,
+                                    st.session_state.session_id,
+                                    filename,
+                                    file_bytes,
+                                    file_count + success_count,
                                 )
                                 if notice:
                                     st.session_state.setdefault("upload_notices", []).append(("info", notice))
