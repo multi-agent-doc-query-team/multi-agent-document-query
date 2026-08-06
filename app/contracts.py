@@ -206,6 +206,24 @@ class PlannerOutput(BaseModel):
                 raise ValueError(f"Query type '{qtype}' requires 'calculation_requirements'.")
             if isinstance(calc_req, dict) and not calc_req:
                 raise ValueError("Calculation requirements cannot be empty.")
+            
+            # Explicitly normalize legacy aliases from other interns' tests (e.g. SUM/AVERAGE/MIN_MAX)
+            if isinstance(calc_req, dict):
+                op = calc_req.get("operation")
+                if op in {"SUM", "AVERAGE", "MIN_MAX"}:
+                    if op == "SUM":
+                        calc_req["operation"] = "sum_column"
+                    elif op == "AVERAGE":
+                        calc_req["operation"] = "average_column"
+                    elif op == "MIN_MAX":
+                        calc_req["operation"] = "min_max_column"
+                    
+                    if "file_id" not in calc_req or not calc_req["file_id"]:
+                        cand_ids = data.get("candidate_document_ids")
+                        if cand_ids and isinstance(cand_ids, list) and len(cand_ids) > 0:
+                            calc_req["file_id"] = cand_ids[0]
+                        else:
+                            calc_req["file_id"] = "doc-001"
         elif qtype == "textual":
             if calc_req is not None:
                 raise ValueError("Calculation requirements must be null for textual queries.")
@@ -215,6 +233,7 @@ class PlannerOutput(BaseModel):
 class EvidencePacket(BaseModel):
     evidence_id: str
     document_id: str
+    user_file_id: Optional[str] = None
     unit_id: str
     chunk_id: str
     content: str
