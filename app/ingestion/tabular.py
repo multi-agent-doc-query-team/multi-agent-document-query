@@ -56,9 +56,11 @@ class TabularRowSchema(BaseModel):
 
 
 class FormulaCellMetadata(BaseModel):
-    cell: str
-    formula: str
-    displayed_value: Any = None
+    coordinate: str
+    physical_row: int
+    normalized_column_name: str
+    expression: str
+    cached_displayed_value: Any = None
     displayed_value_available: bool
 
 
@@ -97,9 +99,17 @@ class TabularMetadata(BaseModel):
     column_count: int
     columns: List[TabularColumnSchema]
     rows: List[TabularRowSchema] = Field(default_factory=list)
-    formula_policy: str = "not_applicable"
+    formula_policy: Dict[str, Any] = Field(default_factory=dict)
     formula_cells: List[FormulaCellMetadata] = Field(default_factory=list)
     excel_structure: Optional[ExcelSheetStructure] = None
+
+
+EXCEL_FORMULA_POLICY: Dict[str, Any] = {
+    "execute_formulas": False,
+    "value_source": "cached_displayed_value",
+    "missing_cached_value_behavior": "reject_calculation",
+    "policy_version": "1.0",
+}
 
 
 def _generate_deterministic_id(prefix: str, content: str) -> str:
@@ -210,13 +220,16 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
         "column_count": table_meta["column_count"],
         "columns": table_meta["columns"],
         "rows": table_meta["rows"],
-        "formula_policy": table_meta.get("formula_policy", "not_applicable"),
+        "formula_policy": table_meta.get("formula_policy", {}),
+        "formula_cells": table_meta.get("formula_cells", []),
         "agent3_argument_contract": {
             "file_id": "authorized user_file_id",
             "column": "primary/value/curve column",
             "group_by": "grouping or first comparison column",
-            "value_a": "percentage-change starting value",
-            "value_b": "percentage-change ending value",
+            "start_row_id": "percentage-change starting source row",
+            "start_column": "percentage-change starting source column",
+            "end_row_id": "percentage-change ending source row",
+            "end_column": "percentage-change ending source column",
             "depth_start": "LAS interval start",
             "depth_end": "LAS interval end",
         },
@@ -240,7 +253,7 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
 
 def _storage_table_payload(table_meta: Dict[str, Any]) -> Dict[str, Any]:
     """Build Intern 4's canonical persistence payload from rich table metadata."""
-    return {
+    payload = {
         "sheet_name": table_meta.get("sheet_name") or "Sheet 1",
         "columns": [
             {
@@ -253,7 +266,13 @@ def _storage_table_payload(table_meta: Dict[str, Any]) -> Dict[str, Any]:
         # Storage assigns canonical UUID row IDs. Parser-specific row identity
         # and citations remain available separately in tabular_schema.
         "rows": [row["values"] for row in table_meta["rows"]],
+        "formula_cells": list(table_meta.get("formula_cells", [])),
+        "formula_policy": dict(table_meta.get("formula_policy") or {}),
     }
+    for key in ("depth_column", "depth_unit", "null_value"):
+        if key in table_meta:
+            payload[key] = table_meta[key]
+    return payload
 
 
 def _decode_text_strict(file_bytes: bytes, filename: str) -> tuple[str, str, List[str]]:
@@ -467,6 +486,17 @@ def _extract_excel_formula_metadata(
             normalized_names, header_depth, normalized_headers, merged_header_ranges, header_warnings = (
                 _normalize_excel_merged_headers(formula_sheet)
             )
+            if normalized_names:
+                normalized_column_names = normalized_names
+            else:
+                normalized_column_names = []
+                for column_number in range(1, formula_sheet.max_column + 1):
+                    header_value = formula_sheet.cell(row=header_depth, column=column_number).value
+                    normalized_column_names.append(
+                        str(header_value).strip()
+                        if header_value is not None and str(header_value).strip()
+                        else f"Column {column_number}"
+                    )
             warnings.extend(f"Sheet '{sheet_name}': {warning}" for warning in header_warnings)
             structures_by_sheet[sheet_name] = ExcelSheetStructure(
                 merged_ranges=merged_ranges,
@@ -505,9 +535,11 @@ def _extract_excel_formula_metadata(
                     available = displayed_value is not None
                     formula_cells.append(
                         FormulaCellMetadata(
-                            cell=cell.coordinate,
-                            formula=str(cell.value),
-                            displayed_value=displayed_value,
+                            coordinate=cell.coordinate,
+                            physical_row=cell.row,
+                            normalized_column_name=normalized_column_names[cell.column - 1],
+                            expression=str(cell.value),
+                            cached_displayed_value=displayed_value,
                             displayed_value_available=available,
                         )
                     )
@@ -575,7 +607,7 @@ class CSVParser:
 
         # Markdown representation of the tabular data
         table_md = df.to_markdown(index=False) if not df.empty else "[EMPTY TABLE]"
-        content_summary = f"--- CSV File: {filename} ---\nRows: {row_count}, Columns: {len(df.columns)}\n\n{table_md}"
+        content_summary = f"--- CSV Table ---\nRows: {row_count}, Columns: {len(df.columns)}\n\n{table_md}"
 
         unit_id = _generate_deterministic_id("unit_csv", content_summary)
         citation = f"Sheet 1 (Rows 1-{row_count})" if row_count > 0 else "Sheet 1 (Empty)"
@@ -718,7 +750,7 @@ class ExcelParser:
                 column_count=len(df.columns),
                 columns=col_schemas,
                 rows=rows,
-                formula_policy="cached_displayed_values_no_formula_execution",
+                formula_policy=dict(EXCEL_FORMULA_POLICY),
                 formula_cells=formulas_by_sheet.get(sheet_name, []),
                 excel_structure=structures_by_sheet.get(sheet_name),
             ).model_dump()
@@ -772,9 +804,16 @@ class ExcelParser:
         complete_content = "\n\n".join(full_content_blocks) if full_content_blocks else "[EMPTY WORKBOOK]"
         doc_id = _generate_deterministic_id("doc_excel", complete_content)
 
+        extension = os.path.splitext(filename)[1].casefold()
+        detected_type = (
+            "application/vnd.ms-excel"
+            if extension == ".xls"
+            else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+
         return ParsedDocument(
             document_id=doc_id,
-            detected_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            detected_type=detected_type,
             parser_version=self.parser_version,
             complete_normalized_content=complete_content,
             source_units=source_units,
@@ -857,7 +896,7 @@ class LASParser:
         # storage, retrieval, and calculations.
         data_md = df.to_markdown() if not df.empty else "[NO LOG DATA]"
         complete_content = (
-            f"--- LAS File: {filename} ---\n"
+            "--- LAS Well Log ---\n"
             + "\n".join(header_info) + "\n"
             + "\n".join(curves_info) + "\n\n"
             + f"Depth Range: {start_depth} - {stop_depth}{depth_range_unit} ({row_count} samples)\n\n"
