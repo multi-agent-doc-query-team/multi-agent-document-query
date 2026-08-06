@@ -37,6 +37,18 @@ class TabularColumn:
 
 
 @dataclass(frozen=True, slots=True)
+class TabularFormulaCell:
+    """Formula provenance returned without evaluating workbook code."""
+
+    coordinate: str
+    physical_row: int
+    normalized_column_name: str
+    expression: str
+    cached_displayed_value: object | None
+    displayed_value_available: bool
+
+
+@dataclass(frozen=True, slots=True)
 class TabularRow:
     """One normalized row with a deterministic canonical identity."""
 
@@ -58,6 +70,7 @@ class AuthorizedTableSummary:
     citation_locator: dict[str, object]
     row_count: int
     columns: tuple[TabularColumn, ...]
+    formula_cell_count: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +86,8 @@ class AuthorizedTable:
     citation_locator: dict[str, object]
     columns: tuple[TabularColumn, ...]
     rows: tuple[TabularRow, ...]
+    formula_cells: tuple[TabularFormulaCell, ...]
+    formula_policy: dict[str, object]
 
 
 _AUTHORIZED_TABLE_SQL = """
@@ -225,6 +240,7 @@ def _build_summary(record: Mapping[str, Any]) -> AuthorizedTableSummary:
         citation_locator=table.citation_locator,
         row_count=len(table.rows),
         columns=table.columns,
+        formula_cell_count=len(table.formula_cells),
     )
 
 
@@ -251,6 +267,8 @@ def _build_authorized_table(
         columns=columns,
         canonical_table_id=record["canonical_table_id"],
     )
+    formula_cells = _parse_formula_cells(payload)
+    formula_policy = _parse_formula_policy(payload)
 
     return AuthorizedTable(
         user_file_id=record["user_file_id"],
@@ -267,6 +285,8 @@ def _build_authorized_table(
         citation_locator=locator,
         columns=columns,
         rows=rows,
+        formula_cells=formula_cells,
+        formula_policy=formula_policy,
     )
 
 
@@ -410,6 +430,156 @@ def _parse_rows(
         )
 
     return tuple(parsed)
+
+
+def _parse_formula_cells(
+    payload: Mapping[str, Any],
+) -> tuple[TabularFormulaCell, ...]:
+    """Validate and return formula provenance stored in table_payload."""
+
+    raw_formula_cells = payload.get("formula_cells", [])
+
+    if not isinstance(raw_formula_cells, Sequence) or isinstance(
+        raw_formula_cells,
+        (str, bytes),
+    ):
+        raise TabularPayloadError(
+            "table_payload.formula_cells must be an ordered list"
+        )
+
+    parsed: list[TabularFormulaCell] = []
+    seen_coordinates: set[str] = set()
+
+    for raw_formula_cell in raw_formula_cells:
+        if not isinstance(raw_formula_cell, Mapping):
+            raise TabularPayloadError(
+                "Each formula cell must be a JSON object"
+            )
+
+        coordinate = str(
+            raw_formula_cell.get("coordinate", "")
+        ).strip().upper()
+        physical_row = raw_formula_cell.get("physical_row")
+        normalized_column_name = str(
+            raw_formula_cell.get("normalized_column_name", "")
+        ).strip()
+        expression = str(
+            raw_formula_cell.get(
+                "formula",
+                raw_formula_cell.get("expression", ""),
+            )
+        ).strip()
+        displayed_value_available = raw_formula_cell.get(
+            "displayed_value_available"
+        )
+
+        if not coordinate:
+            raise TabularPayloadError(
+                "Formula cell coordinate cannot be empty"
+            )
+
+        if coordinate in seen_coordinates:
+            raise TabularPayloadError(
+                f"Duplicate formula cell coordinate: {coordinate}"
+            )
+
+        if (
+            isinstance(physical_row, bool)
+            or not isinstance(physical_row, int)
+            or physical_row < 1
+        ):
+            raise TabularPayloadError(
+                f"Formula physical_row must be a positive integer for {coordinate}"
+            )
+
+        if not normalized_column_name:
+            raise TabularPayloadError(
+                "Formula normalized_column_name cannot be empty for "
+                f"{coordinate}"
+            )
+
+        if not expression:
+            raise TabularPayloadError(
+                f"Formula expression cannot be empty for {coordinate}"
+            )
+
+        if not isinstance(displayed_value_available, bool):
+            raise TabularPayloadError(
+                "Formula displayed_value_available must be a boolean"
+            )
+
+        if "cached_displayed_value" in raw_formula_cell:
+            cached_displayed_value = raw_formula_cell[
+                "cached_displayed_value"
+            ]
+        else:
+            cached_displayed_value = raw_formula_cell.get("cached_value")
+
+        parsed.append(
+            TabularFormulaCell(
+                coordinate=coordinate,
+                physical_row=physical_row,
+                normalized_column_name=normalized_column_name,
+                expression=expression,
+                cached_displayed_value=cached_displayed_value,
+                displayed_value_available=displayed_value_available,
+            )
+        )
+        seen_coordinates.add(coordinate)
+
+    return tuple(parsed)
+
+
+def _parse_formula_policy(
+    payload: Mapping[str, Any],
+) -> dict[str, object]:
+    """Return the workbook/sheet formula policy without interpretation."""
+
+    raw_policy = payload.get("formula_policy", {})
+
+    if not isinstance(raw_policy, Mapping):
+        raise TabularPayloadError(
+            "table_payload.formula_policy must be a JSON object"
+        )
+
+    policy = {
+        str(key): value
+        for key, value in raw_policy.items()
+    }
+
+    has_formula_cells = bool(payload.get("formula_cells", []))
+
+    if not has_formula_cells:
+        return policy
+
+    if policy.get("execute_formulas") is not False:
+        raise TabularPayloadError(
+            "formula_policy.execute_formulas must be false"
+        )
+
+    if policy.get("value_source") != "cached_displayed_value":
+        raise TabularPayloadError(
+            "formula_policy.value_source must be "
+            "'cached_displayed_value'"
+        )
+
+    if (
+        policy.get("missing_cached_value_behavior")
+        != "reject_calculation"
+    ):
+        raise TabularPayloadError(
+            "formula_policy.missing_cached_value_behavior must be "
+            "'reject_calculation'"
+        )
+
+    policy_version = policy.get("policy_version")
+    if not isinstance(policy_version, str) or not policy_version.strip():
+        raise TabularPayloadError(
+            "formula_policy.policy_version must be a non-empty string"
+        )
+
+    policy["policy_version"] = policy_version.strip()
+    return policy
 
 
 def _resolve_sheet_name(
