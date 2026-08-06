@@ -167,7 +167,7 @@ def _call_retrieval(
 # ─────────────────────────────────────────────────────────────────────────────
 # Internal: LLM-based query reformulation
 # ─────────────────────────────────────────────────────────────────────────────
-def _reformulate_query(original_query: str, task: str) -> str:
+def _reformulate_query(original_query: str, task_description: str) -> str:
     """
     Uses the local Ollama model to produce one improved search query.
     Returns the reformulated query string.
@@ -182,7 +182,7 @@ def _reformulate_query(original_query: str, task: str) -> str:
         SystemMessage(content=_REFORMULATION_PROMPT),
         HumanMessage(
             content=(
-                f"Original task: {task}\n"
+                f"Original task: {task_description}\n"
                 f"Original search query: {original_query}\n\n"
                 f"Provide ONE improved search query:"
             )
@@ -283,7 +283,7 @@ def run_document_agent(
                 MAX_REFORMULATIONS,
             )
 
-            query = _reformulate_query(original_query=query, task=task)
+            query = _reformulate_query(original_query=query, task_description=task.description)
 
             packets = _call_retrieval(
                 query=query,

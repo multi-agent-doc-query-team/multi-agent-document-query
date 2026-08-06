@@ -142,6 +142,17 @@ class PostgresRetrievalRepository:
         keyword_weight: float,
         vector_weight: float,
     ) -> tuple[RetrievalHit, ...]:
+        from app.config import settings
+        from app.storage.hashing import build_profile_id
+        chunking_profile_id = build_profile_id(
+            "chunking-v1",
+            {
+                "chunk_size": settings.CHUNK_SIZE,
+                "chunk_overlap": settings.CHUNK_OVERLAP,
+                "strategy": "typed-table-or-ordered-character-window",
+            },
+        )
+
         parameters = {
             "user_id": context.active_user_id,
             "session_id": context.active_session_id,
@@ -154,6 +165,7 @@ class PostgresRetrievalRepository:
             "query": query,
             "query_embedding": list(query_embedding),
             "embedding_model_id": embedding_model_id,
+            "chunking_profile_id": chunking_profile_id,
             "top_k": top_k,
             "keyword_weight": keyword_weight,
             "vector_weight": vector_weight,

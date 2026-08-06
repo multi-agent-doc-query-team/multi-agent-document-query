@@ -150,6 +150,5 @@ for directory in (
 
 MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
 MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
-MAX_CALC_CORRECTIONS: int = 1   # tabular-analysis correction attempts
 MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
 MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts

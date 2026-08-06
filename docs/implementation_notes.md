@@ -453,7 +453,7 @@ Every tabular `SourceUnit` also exposes Intern 4's persistence boundary: `metada
 #### 1. Graph State (`app/agents/graph.py`)
 - **Immutable Context:** `user_id`, `session_id`, `authorized_manifest`, `question`. These are set once by `make_initial_state` and never mutated by nodes.
 - **Mutable Accumulators:** `evidence_packets`, `calculation_packets`, `errors`.
-- **Counters:** `llm_call_count`, `reformulation_count`, `calculation_correction_count`, `synthesis_revision_count`, `planner_restart_count`.
+- **Counters:** `llm_call_count`, `reformulation_count`, `synthesis_revision_count`, `planner_restart_count`.
 
 #### 2. Nodes and Routing
 - **Sequential Execution:** While the architecture diagram depicts Agent 2 (Document) and Agent 3 (Tabular) executing in parallel, they are currently implemented sequentially (`document_evidence` -> `tabular_analysis`). This is an intentional simplification for local Ollama setups, where parallel LLM calls can cause resource contention.
@@ -465,9 +465,8 @@ Every tabular `SourceUnit` also exposes Intern 4's persistence boundary: `metada
 #### 3. Execution Limits and Retry Policy
 - Defined centrally in `app/config.py`:
   - `MAX_LLM_CALLS = 8`: Hard cap on LLM interactions across the entire graph. Enforced by `_guard_llm_calls`.
-  - `MAX_REFORMULATIONS = 2`: Maximum query reformulation attempts in Agent 2.
-  - `MAX_CALC_CORRECTIONS = 1`: Maximum error correction attempts in Agent 3.
-  - `MAX_SYNTHESIS_REVISIONS = 1`: Maximum times Agent 5 can reject Agent 4's answer.
+  - `MAX_REFORMULATIONS = 2`: Maximum hybrid search query reformulations in Agent 2.
+  - `MAX_SYNTHESIS_REVISIONS = 1`: Maximum synthesis revision attempts after REVISE feedback.
 - **Deferred Implementation:** The `planner_restart_count` exists in the state, but `MAX_PLANNER_RESTARTS` logic is intentionally deferred. Currently, the graph does not route back to the planner.
 
 #### 4. Execution Trace Interpretation

@@ -94,6 +94,8 @@ Rules:
 def run_planner(
     question: str,
     authorized_manifest: List[str],
+    user_id: str,
+    session_id: str,
     llm_call_count: int,
 ) -> PlannerOutput:
     """
@@ -105,6 +107,10 @@ def run_planner(
         The raw user question.  Treated as untrusted text after this point.
     authorized_manifest : List[str]
         Immutable list of user_file_id values for the current session.
+    user_id : str
+        The current user ID.
+    session_id : str
+        The current session ID.
     llm_call_count : int
         Current LLM call count (already incremented by graph.py).
 
@@ -116,6 +122,8 @@ def run_planner(
     if not authorized_manifest:
         raise ValueError("authorized_manifest is empty; nothing to plan against.")
 
+    schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
+
     llm = ChatOllama(
         model=settings.CHAT_MODEL,
         base_url=settings.OLLAMA_BASE_URL,
@@ -125,6 +133,7 @@ def run_planner(
 
     user_message = (
         f"Authorized document IDs: {json.dumps(authorized_manifest)}\n\n"
+        f"{schema_context}\n"
         f"User question: {question}"
     )
 
@@ -212,6 +221,50 @@ def _sanitise_plan(plan_dict: Dict[str, Any], authorized_manifest: List[str]) ->
         plan_dict["required_evidence_types"] = ["text"]
 
     return plan_dict
+
+
+def _build_schema_context(user_id: str, session_id: str, authorized_manifest: List[str]) -> str:
+    """
+    Fetches the schema of authorized tables to inject into the planner's context,
+    thereby preventing the LLM from hallucinating column names.
+    """
+    try:
+        from app.storage.tabular_repository import list_authorized_tables
+        
+        schema_lines = ["Available Tabular Data:"]
+        found_any = False
+        
+        for file_id in authorized_manifest:
+            try:
+                tables = list_authorized_tables(
+                    user_id=user_id,
+                    session_id=session_id,
+                    user_file_id=file_id
+                )
+                if not tables:
+                    continue
+                    
+                schema_lines.append(f"- File ID: {file_id}")
+                found_any = True
+                for table in tables:
+                    col_names = [col.name for col in table.columns]
+                    # Edge Case Safety: Truncate massive schemas to prevent LLM context overflow
+                    if len(col_names) > 50:
+                        omitted = len(col_names) - 50
+                        col_names = col_names[:50]
+                        col_names.append(f"... (and {omitted} more columns)")
+                        
+                    schema_lines.append(f"  - Table ID: {table.table_id} (Sheet: {table.sheet_name})")
+                    schema_lines.append(f"    - Columns: {col_names}")
+            except Exception as e:
+                logger.warning(f"Could not load schema for file {file_id}: {e}")
+                
+        if found_any:
+            return "\n".join(schema_lines)
+        return ""
+    except Exception as e:
+        logger.warning(f"Failed to build schema context: {e}")
+        return ""
 
 
 def _fallback_plan(authorized_manifest: List[str], question: str) -> PlannerOutput:

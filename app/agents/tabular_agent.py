@@ -14,8 +14,7 @@ Hard rules enforced here:
   - The LLM's role is limited to choosing which approved tool to call
     and selecting the correct arguments (column names, filters, etc.)
     from the planner's calculation_requirements.
-  - If the first calculation fails, one correction attempt is allowed
-    (MAX_CALC_CORRECTIONS = 1, charter Section 1.1).
+  - If the calculation fails, it is an actionable error and NO retry is performed.
   - All results are returned as immutable CalculationPacket objects
     owned by Intern 3.
 """
@@ -198,8 +197,7 @@ def run_tabular_agent(
     user_id: str,
     session_id: str,
     authorized_manifest: List[str],
-    calculation_correction_count: int,
-) -> Tuple[List[CalculationPacket], int, int]:
+) -> Tuple[List[CalculationPacket], int]:
     """
     Selects and executes approved calculation tools for the planner's
     calculation requirements.
@@ -214,26 +212,23 @@ def run_tabular_agent(
         Immutable active session ID.
     authorized_manifest : List[str]
         Immutable list of authorized user_file_id values.
-    calculation_correction_count : int
-        How many correction attempts have already been used.
 
     Returns
     -------
-    Tuple[List[CalculationPacket], int, int]
-        (all calculation results, updated correction count,
+    Tuple[List[CalculationPacket], int]
+        (all calculation results,
          number of LLM calls consumed by tool selection)
     """
     all_packets: List[CalculationPacket] = []
     
     # extra_llm_calls must always be 0 because we removed the LLM.
-    # calculation_correction_count remains unchanged because we don't retry.
     extra_llm_calls = 0
 
     calc_reqs = planner_output.calculation_requirements or {}
 
     if not calc_reqs:
         logger.info("Tabular agent: no calculation requirements in plan; skipping.")
-        return all_packets, calculation_correction_count, extra_llm_calls
+        return all_packets, extra_llm_calls
 
     # Ensure it's a dictionary for processing
     req_dict = calc_reqs.model_dump() if hasattr(calc_reqs, "model_dump") else dict(calc_reqs)
@@ -250,7 +245,7 @@ def run_tabular_agent(
             message="Unauthorized or missing file_id."
         )
         all_packets.append(packet)
-        return all_packets, calculation_correction_count, extra_llm_calls
+        return all_packets, extra_llm_calls
         
     # 2. Resolve table candidate using the repository
     table_id, sheet_name, error_msg = _resolve_table_candidate(
@@ -269,7 +264,7 @@ def run_tabular_agent(
             message=error_msg
         )
         all_packets.append(packet)
-        return all_packets, calculation_correction_count, extra_llm_calls
+        return all_packets, extra_llm_calls
         
     # 3. Merge resolved table selection
     if table_id:
@@ -289,7 +284,7 @@ def run_tabular_agent(
             message=f"Validation error: {e}"
         )
         all_packets.append(packet)
-        return all_packets, calculation_correction_count, extra_llm_calls
+        return all_packets, extra_llm_calls
         
     # 5. Execute exactly once
     final_operation = final_request.operation
@@ -313,10 +308,9 @@ def run_tabular_agent(
         all_packets.append(packet)
         
     logger.info(
-        "Tabular agent complete: %d calculation packets, corrections used=%d, LLM calls=%d",
+        "Tabular agent complete: %d calculation packets, LLM calls=%d",
         len(all_packets),
-        calculation_correction_count,
         extra_llm_calls,
     )
 
-    return all_packets, calculation_correction_count, extra_llm_calls
+    return all_packets, extra_llm_calls

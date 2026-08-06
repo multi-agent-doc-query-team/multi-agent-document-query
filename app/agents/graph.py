@@ -41,7 +41,6 @@ from app.config import settings  # noqa: F401
 from app.config import (
     MAX_LLM_CALLS,
     MAX_REFORMULATIONS,
-    MAX_CALC_CORRECTIONS,
     MAX_SYNTHESIS_REVISIONS,
     MAX_PLANNER_RESTARTS,
 )
@@ -55,7 +54,6 @@ from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer, Planne
 __all__ = [
     "MAX_LLM_CALLS",
     "MAX_REFORMULATIONS",
-    "MAX_CALC_CORRECTIONS",
     "MAX_SYNTHESIS_REVISIONS",
     "MAX_PLANNER_RESTARTS",
 ]
@@ -90,7 +88,6 @@ class GraphState(TypedDict):
     # by parallel branches rather than overwriting with the last writer's value.
     llm_call_count: Annotated[int, operator.add]
     reformulation_count: int            # retrieval reformulations (≤ 2)
-    calculation_correction_count: int   # calc-tool corrections   (≤ 1)
     synthesis_revision_count: int       # synthesis revisions      (≤ 1)
     planner_restart_count: int          # full planner restarts    (≤ 1)
 
@@ -135,7 +132,6 @@ def make_initial_state(
         # counters – all start at zero
         llm_call_count=0,
         reformulation_count=0,
-        calculation_correction_count=0,
         synthesis_revision_count=0,
         planner_restart_count=0,
         # routing
@@ -194,6 +190,8 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
     planner_output: PlannerOutput = run_planner(
         question=state["question"],
         authorized_manifest=state["authorized_manifest"],
+        user_id=state["user_id"],
+        session_id=state["session_id"],
         llm_call_count=new_call_count,
     )
 
@@ -257,26 +255,23 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
         logger.info("Tabular analysis: no calculation required by planner; skipping.")
         return {
             "calculation_packets": [],
-            "calculation_correction_count": state["calculation_correction_count"],
             "llm_call_count": 0,  # delta: 0 LLM calls
             "execution_trace": _trace(state, "tabular_analysis_skipped"),
         }
 
-    # Guard for worst case: 1 tool-selection call + 1 correction call = 2.
-    _guard_llm_calls(state, increment=2)
-
-    packets, new_correction_count, extra_llm_calls = run_tabular_agent(
+    logger.info("node_tabular_analysis: Executing Agent 3 (Tabular)")
+    
+    # We assume the Tabular Agent no longer takes calculation_correction_count.
+    packets, extra_llm_calls = run_tabular_agent(
         planner_output=state["planner_output"],
         user_id=state["user_id"],
         session_id=state["session_id"],
         authorized_manifest=state["authorized_manifest"],
-        calculation_correction_count=state["calculation_correction_count"],
     )
 
     return {
         "calculation_packets": state["calculation_packets"] + packets,
-        "calculation_correction_count": new_correction_count,
-        # delta: actual LLM calls consumed (1 = tool selection only, 2 = + correction)
+        # delta: actual LLM calls consumed
         "llm_call_count": extra_llm_calls,
         "execution_trace": _trace(state, "tabular_analysis"),
     }

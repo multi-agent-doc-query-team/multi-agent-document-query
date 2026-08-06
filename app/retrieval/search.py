@@ -197,6 +197,7 @@ WITH authorized_chunks AS MATERIALIZED (
     AND uf.status = 'ready'
     AND sme.user_file_id =
         ANY(%(manifest_user_file_ids)s::uuid[])
+    AND uc.chunking_profile_id = %(chunking_profile_id)s
     AND ce.embedding_model_id = %(embedding_model_id)s
     AND ce.status = 'ready'
     AND ce.embedding IS NOT NULL

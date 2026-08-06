@@ -10,7 +10,6 @@ from app.config import (
     MAX_LLM_CALLS,
     MAX_REFORMULATIONS,
     MAX_SYNTHESIS_REVISIONS,
-    MAX_CALC_CORRECTIONS,
 )
 from app.contracts import PlannerOutput, EvidencePacket, CalculationPacket, Task
 from app.agents.graph import (
@@ -129,7 +128,7 @@ def test_i6_u05_document_prompt_injection(MockChatOllama):
     question = "What is the revenue?"
     manifest = ["doc1"]
     
-    run_planner(question, manifest, llm_call_count=0)
+    run_planner(question, manifest, user_id="u1", session_id="s1", llm_call_count=0)
     
     messages = mock_llm.invoke.call_args[0][0]
     human_content = messages[1].content
@@ -260,7 +259,7 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     )
     
     plan = make_plan()
-    packets, new_count, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"], calculation_correction_count=0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     
     assert extra_calls == 0
     assert len(packets) == 1
@@ -275,7 +274,7 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     # 2. Unauthorized file rejected without DB lookup
     plan = make_plan(file_id="unauthorized-file")
     mock_list_tables.reset_mock()
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "Unauthorized" in packets[0].error_message
     mock_list_tables.assert_not_called()
@@ -283,21 +282,21 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     # 3. No tables found
     plan = make_plan(file_id="file-123")
     mock_list_tables.return_value = []
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "No authorized tables" in packets[0].error_message
     
     # 4. Unknown sheet
     plan = make_plan(table_id=None, sheet_name="Q4")
     mock_list_tables.return_value = [mock_table]
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "Unknown sheet" in packets[0].error_message
     
     # 5. Exactly one table auto-selected
     plan = make_plan(sheet_name=None, table_id=None)
     mock_list_tables.return_value = [mock_table]
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "success"
     assert mock_call_tool.call_args[1]["arguments"]["table_id"] == "table-456"
     mock_call_tool.reset_mock()
@@ -307,14 +306,14 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     mock_table2.table_id = "table-789"
     mock_list_tables.return_value = [mock_table, mock_table2]
     plan = make_plan(sheet_name=None, table_id=None)
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "Ambiguous table selection" in packets[0].error_message
     
     # 7. Mismatching table and sheet
     plan = make_plan(table_id="table-456", sheet_name="WrongSheet")
     mock_list_tables.return_value = [mock_table]
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "do not match" in packets[0].error_message
 
@@ -324,14 +323,14 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     mock_table3.sheet_name = "Q3"
     plan = make_plan(table_id=None, sheet_name="q3")
     mock_list_tables.return_value = [mock_table, mock_table3]
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "Ambiguous sheet_name" in packets[0].error_message
 
     # 9. Storage exception sanitized
     plan = make_plan(table_id="table-456")
     mock_list_tables.side_effect = Exception("DB Connection Failed")
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], 0)
+    packets, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"])
     assert packets[0].status == "error"
     assert "Storage error retrieving table information" in packets[0].error_message
     assert "DB Connection Failed" not in packets[0].error_message
@@ -434,3 +433,37 @@ def test_i6_int04_node_validation_contract(mock_run_validation):
     assert isinstance(kwargs["tasks"], list)
     assert len(kwargs["tasks"]) == 1
     assert kwargs["tasks"][0].task_id == "T1"
+
+
+@patch("app.agents.document_agent.ChatOllama")
+def test_i6_int05_document_agent_task_description_prompt(mock_chat_ollama):
+    """
+    Ensure the document agent interpolates only the task description into the prompt,
+    not the stringified Pydantic Task object.
+    """
+    from app.agents.document_agent import _reformulate_query
+    from langchain_core.messages import HumanMessage
+    
+    # Setup mock
+    mock_llm_instance = MagicMock()
+    mock_llm_instance.invoke.return_value = MagicMock(content="reformulated query")
+    mock_chat_ollama.return_value = mock_llm_instance
+    
+    # Call with string task description
+    _reformulate_query("original query", "This is the task description")
+    
+    # Verify the LLM was called
+    assert mock_llm_instance.invoke.called
+    
+    # Extract the messages passed to invoke
+    messages = mock_llm_instance.invoke.call_args[0][0]
+    
+    # Find the HumanMessage
+    human_msg = next(m for m in messages if isinstance(m, HumanMessage))
+    
+    # Assert the raw task description is in the prompt
+    assert "Original task: This is the task description" in human_msg.content
+    
+    # Assert Pydantic internals are NOT in the prompt
+    assert "task_id=" not in human_msg.content
+    assert "is_required=" not in human_msg.content
