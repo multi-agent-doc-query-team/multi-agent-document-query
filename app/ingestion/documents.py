@@ -72,7 +72,10 @@ class PDFParser:
                 
                 # 3. Create the normalized SourceUnit
                 citation = f"Page {page_num + 1}"
-                unit_id = self._generate_deterministic_id("unit_pdf", combined_content)
+                unit_id = self._generate_deterministic_id(
+                    "unit_pdf",
+                    f"page:{page_num + 1}\n{combined_content}",
+                )
                 
                 unit = SourceUnit(
                     unit_id=unit_id,
@@ -205,7 +208,10 @@ class PPTXParser:
                 
                 # Create the normalized SourceUnit
                 citation = f"Slide {slide_num + 1}"
-                unit_id = self._generate_deterministic_id("unit_pptx", combined_content)
+                unit_id = self._generate_deterministic_id(
+                    "unit_pptx",
+                    f"slide:{slide_num + 1}\n{combined_content}",
+                )
                 
                 unit = SourceUnit(
                     unit_id=unit_id,
