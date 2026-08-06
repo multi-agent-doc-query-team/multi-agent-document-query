@@ -20,7 +20,7 @@ services:
       POSTGRES_PASSWORD: app_password
 
     ports:
-      - "5432:5432"
+      - "5499:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -60,7 +60,7 @@ services:
     volumes:
       - ollama_models:/root/.ollama
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:11434 || exit 1"]
+      test: ["CMD-SHELL", "ollama list || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 6

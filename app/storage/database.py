@@ -29,7 +29,7 @@ if sys.platform == 'win32':
 # Default to local dev database if not provided
 DATABASE_URL = os.getenv(
     "DATABASE_URL", 
-    "postgresql+psycopg://app_user:app_password@localhost:5432/document_query"
+    f"postgresql+psycopg://{settings.POSTGRES_USER}:{settings.POSTGRES_PASSWORD}@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_DB}"
 )
 
 # SQLAlchemy Async engine
