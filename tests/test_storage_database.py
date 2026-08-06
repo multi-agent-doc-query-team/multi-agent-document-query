@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from unittest import result
 from uuid import uuid4
 
 import pytest
@@ -96,12 +95,12 @@ def test_database_health_against_local_postgres() -> None:
 
     result = database.check_database_health()
 
-    assert result.database == "document_query"
-    assert result.user == "app_user"
+    assert result.database == settings.POSTGRES_DB
+    assert result.user == settings.POSTGRES_USER
     assert result.pgvector_version is not None
     assert (
-    result.embedding_column_type
-    == f"vector({settings.EMBEDDING_DIMENSION})"
+        result.embedding_column_type
+        == f"vector({settings.EMBEDDING_DIMENSION})"
     )
 
 
