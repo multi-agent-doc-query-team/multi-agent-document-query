@@ -97,7 +97,7 @@ def test_upload_limits():
     )
     mock_wb = MagicMock()
     mock_sheet = MagicMock()
-    mock_sheet.nrows = 5001
+    mock_sheet.nrows = 5002
     mock_wb.sheets.return_value = [mock_sheet]
     with patch("xlrd.open_workbook", return_value=mock_wb):
         with pytest.raises(ValidationError, match="Excel file exceeds the 5,000-row limit"):
@@ -273,4 +273,144 @@ def test_registry_autoloading():
     assert "application/vnd.openxmlformats-officedocument.presentationml.presentation" in registry._adapters
     assert "application/vnd.ms-powerpoint" in registry._adapters
     assert "application/vnd.openxmlformats-officedocument.wordprocessingml.document" in registry._adapters
+
+
+# ==========================================================
+# APP_DEBUG and Tabular cumulative row validation tests
+# ==========================================================
+def test_app_debug_config(monkeypatch):
+    from app.config import Settings
+    import pydantic
+
+    monkeypatch.delenv("APP_DEBUG", raising=False)
+    monkeypatch.setenv("DEBUG", "release")
+    unrelated_debug = Settings(_env_file=None)
+    assert unrelated_debug.APP_DEBUG is False
+    assert unrelated_debug.DEBUG is False
+    
+    # APP_DEBUG=true loads as True
+    s1 = Settings(APP_DEBUG="true", _env_file=None)
+    assert s1.APP_DEBUG is True
+    assert s1.DEBUG is True
+    
+    # APP_DEBUG=false loads as False
+    s2 = Settings(APP_DEBUG="false", _env_file=None)
+    assert s2.APP_DEBUG is False
+    assert s2.DEBUG is False
+
+    # Invalid APP_DEBUG raises clear configuration/validation error
+    monkeypatch.setenv("APP_DEBUG", "invalid_boolean")
+    with pytest.raises(pydantic.ValidationError) as exc_info:
+        Settings(_env_file=None)
+    error_message = str(exc_info.value)
+    assert "APP_DEBUG" in error_message
+    assert "valid boolean" in error_message
+
+
+def test_upload_limits_use_project_settings():
+    from app.config import settings
+    from app import services
+
+    assert services.MAX_FILES_PER_SESSION == settings.MAX_FILES_PER_SESSION
+    assert services.MAX_FILE_SIZE_BYTES == settings.MAX_FILE_SIZE_MB * 1024 * 1024
+    assert services.MAX_TABLE_ROWS == settings.MAX_TABLE_ROWS
+
+def test_csv_upload_limit_excluding_header():
+    from app.services import check_csv_rows, validate_upload_request, ValidationError
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.csv",
+        content_type="text/csv",
+        size_bytes=1024
+    )
+    
+    # 5000 data rows + 1 header row = 5001 lines -> count is 5000 -> accepted
+    ok_csv_bytes = b"col1,col2\n" + b"1,2\n" * 5000
+    validate_upload_request(req, ok_csv_bytes, 0)
+    
+    # 5001 data rows + 1 header row = 5002 lines -> count is 5001 -> rejected
+    bad_csv_bytes = b"col1,col2\n" + b"1,2\n" * 5001
+    with pytest.raises(ValidationError, match="CSV file exceeds the 5,000-row limit"):
+        validate_upload_request(req, bad_csv_bytes, 0)
+
+def test_excel_upload_limit_cumulative_excluding_header():
+    import io
+    import openpyxl
+    from app.services import validate_upload_request, ValidationError
+    
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.xlsx",
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        size_bytes=1024
+    )
+    
+    # 1. 5000 cumulative data rows across two sheets -> accepted
+    wb = openpyxl.Workbook()
+    # Active sheet (Sheet 1) has 1 header + 2500 data rows = 2501 rows total
+    ws1 = wb.active
+    ws1.title = "Sheet1"
+    ws1.append(["Header1", "Header2"])
+    for i in range(2500):
+        ws1.append([f"val_{i}_1", f"val_{i}_2"])
+        
+    # Sheet 2 has 1 header + 2500 data rows = 2501 rows total
+    ws2 = wb.create_sheet(title="Sheet2")
+    ws2.append(["Header1", "Header2"])
+    for i in range(2500):
+        ws2.append([f"val_{i}_1", f"val_{i}_2"])
+        
+    out = io.BytesIO()
+    wb.save(out)
+    ok_xlsx_bytes = out.getvalue()
+    
+    validate_upload_request(req, ok_xlsx_bytes, 0)
+    
+    # 2. 5001 cumulative data rows across two sheets -> rejected
+    # Add one more data row to Sheet2
+    ws2.append(["one_more_row", "value"])
+    out2 = io.BytesIO()
+    wb.save(out2)
+    bad_xlsx_bytes = out2.getvalue()
+    
+    with pytest.raises(ValidationError, match="Excel file exceeds the 5,000-row limit"):
+        validate_upload_request(req, bad_xlsx_bytes, 0)
+
+def test_excel_empty_rows_handling():
+    import io
+    import openpyxl
+    from app.services import validate_upload_request, check_excel_rows
+    
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["Header1", "Header2"])
+    # 4999 non-empty rows
+    for i in range(4999):
+        ws.append([i, i])
+    # Add 10 completely empty rows
+    for i in range(10):
+        ws.append([None, None])
+    # Add 1 more non-empty row (total 5000 non-empty data rows)
+    ws.append(["final", "row"])
+    
+    out = io.BytesIO()
+    wb.save(out)
+    xlsx_bytes = out.getvalue()
+    
+    # Cumulative non-empty data rows should be exactly 5000 (meaning it passes)
+    rows = check_excel_rows(xlsx_bytes, "test.xlsx")
+    assert rows == 5000
+    
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.xlsx",
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        size_bytes=1024
+    )
+    validate_upload_request(req, xlsx_bytes, 0)
+
+
 

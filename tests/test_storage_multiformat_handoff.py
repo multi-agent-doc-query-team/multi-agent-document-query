@@ -1,17 +1,15 @@
-"""Intern 4 integration tests for available non-PDF parser handoffs."""
+"""Registry-to-storage integration tests for supported non-PDF formats."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Callable
 from uuid import UUID, uuid4
 
 import pytest
 
 from app.contracts import ParsedDocument
-from app.ingestion.html_xml import HTMLParser, XMLParser
-from app.ingestion.tabular import TabularParser
+from app.ingestion.registry import registry
 from app.storage.database import (
     close_pool,
     database_connection,
@@ -22,9 +20,12 @@ from app.storage.indexing import (
     create_simulated_user_session,
     index_parsed_document,
 )
+from app.storage.tabular_repository import (
+    list_authorized_tables,
+    load_authorized_table,
+)
 
 
-ParserFactory = Callable[[], object]
 FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures"
 
 
@@ -120,29 +121,35 @@ def _cleanup_test_records(
 
 @pytest.mark.integration
 @pytest.mark.parametrize(
-    ("fixture_name", "parser_factory", "media_type"),
+    ("fixture_name", "media_type", "expect_structured_tables"),
     [
-        ("valid_document.html", HTMLParser, "text/html"),
-        ("valid_report.xml", XMLParser, "application/xml"),
-        ("valid_log.las", TabularParser, "application/vnd.las"),
+        ("valid_document.html", "text/html", False),
+        ("valid_report.xml", "application/xml", False),
+        ("valid_table.csv", "text/csv", True),
+        (
+            "i3_excel_calculations.xlsx",
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet",
+            True,
+        ),
+        ("valid_log.las", "application/vnd.las", True),
     ],
-    ids=["html", "xml", "las"],
+    ids=["html", "xml", "csv", "xlsx", "las"],
 )
-def test_available_parser_output_can_be_indexed(
+def test_registry_parser_output_can_be_indexed(
     fixture_name: str,
-    parser_factory: ParserFactory,
     media_type: str,
+    expect_structured_tables: bool,
     tmp_path: Path,
 ) -> None:
-    """Interns 1/3 parser output satisfies Intern 4 storage contract."""
+    """The global registry must produce storage-compatible documents."""
 
     _require_local_postgres()
     fixture_path = FIXTURE_ROOT / fixture_name
     assert fixture_path.is_file(), f"Missing fixture: {fixture_path}"
 
     file_bytes = fixture_path.read_bytes()
-    parser = parser_factory()
-    parsed_document: ParsedDocument = parser.parse(
+    parsed_document: ParsedDocument = registry.parse_file(
         file_bytes,
         fixture_name,
     )
@@ -150,9 +157,24 @@ def test_available_parser_output_can_be_indexed(
     assert parsed_document.source_units
     assert parsed_document.complete_normalized_content.strip()
 
+    structured_source_units = [
+        unit
+        for unit in parsed_document.source_units
+        if "table_payload" in unit.metadata
+    ]
+
+    if expect_structured_tables:
+        assert structured_source_units
+        for unit in structured_source_units:
+            assert unit.metadata.get("content_kind") == "table"
+            payload = unit.metadata["table_payload"]
+            assert isinstance(payload, dict)
+            assert payload.get("columns")
+            assert isinstance(payload.get("rows"), list)
+
     marker = uuid4().hex
     user_session = create_simulated_user_session(
-        f"multiformat-handoff-{marker}"
+        f"registry-handoff-{marker}"
     )
     result: IndexingResult | None = None
 
@@ -184,20 +206,27 @@ def test_available_parser_output_can_be_indexed(
             row = connection.execute(
                 """
                 SELECT
-                    uf.user_id,
-                    uf.status,
+                    files.user_id,
+                    files.status,
                     manifest.session_id,
-                    (
-                        SELECT COUNT(*)
-                        FROM document_units
-                        WHERE canonical_document_id =
-                            uf.canonical_document_id
-                    ) AS occurrence_count
-                FROM user_files AS uf
+                    COUNT(units.source_unit_id) AS occurrence_count,
+                    COUNT(units.source_unit_id) FILTER (
+                        WHERE units.normalized_payload ? 'table_payload'
+                    ) AS structured_count
+                FROM user_files AS files
                 INNER JOIN session_manifest_entries AS manifest
-                    ON manifest.user_file_id = uf.user_file_id
-                   AND manifest.user_id = uf.user_id
-                WHERE uf.user_file_id = %s
+                    ON manifest.user_file_id = files.user_file_id
+                   AND manifest.user_id = files.user_id
+                INNER JOIN document_units AS occurrences
+                    ON occurrences.canonical_document_id =
+                       files.canonical_document_id
+                INNER JOIN source_units AS units
+                    ON units.source_unit_id = occurrences.source_unit_id
+                WHERE files.user_file_id = %s
+                GROUP BY
+                    files.user_id,
+                    files.status,
+                    manifest.session_id
                 """,
                 (result.user_file_id,),
             ).fetchone()
@@ -209,7 +238,34 @@ def test_available_parser_output_can_be_indexed(
         assert row["occurrence_count"] == len(
             parsed_document.source_units
         )
+        assert row["structured_count"] == len(
+            structured_source_units
+        )
 
+        if expect_structured_tables:
+            summaries = list_authorized_tables(
+                user_id=user_session.user_id,
+                session_id=user_session.session_id,
+                user_file_id=result.user_file_id,
+            )
+            assert len(summaries) == len(structured_source_units)
+
+            for summary in summaries:
+                first = load_authorized_table(
+                    user_id=user_session.user_id,
+                    session_id=user_session.session_id,
+                    user_file_id=result.user_file_id,
+                    table_id=summary.table_id,
+                )
+                repeated = load_authorized_table(
+                    user_id=user_session.user_id,
+                    session_id=user_session.session_id,
+                    user_file_id=result.user_file_id,
+                    table_id=summary.table_id,
+                )
+                assert [row.row_id for row in first.rows] == [
+                    row.row_id for row in repeated.rows
+                ]
     finally:
         _cleanup_test_records(
             user_id=user_session.user_id,

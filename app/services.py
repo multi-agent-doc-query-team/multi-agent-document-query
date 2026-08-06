@@ -1,63 +1,120 @@
 import os
 from typing import Dict, Any
+from app.config import settings
 from app.contracts import UploadRequest
 
-MAX_FILES_PER_SESSION = 5
-MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024 # 20 MB
+MAX_FILES_PER_SESSION = settings.MAX_FILES_PER_SESSION
+MAX_FILE_SIZE_BYTES = settings.MAX_FILE_SIZE_MB * 1024 * 1024
+MAX_TABLE_ROWS = settings.MAX_TABLE_ROWS
 
-ALLOWED_EXTENSIONS = {
-    ".pdf", ".ppt", ".pptx", ".csv", ".las", 
-    ".xls", ".xlsx", ".docx", ".html", ".xml"
-}
+ALLOWED_EXTENSIONS = set(settings.SUPPORTED_DOCUMENT_EXTENSIONS)
 
 class ValidationError(Exception):
     """Exception raised when an upload violates project constraints."""
     pass
 
-def check_csv_rows(file_bytes: bytes) -> int:
+
+def _find_row_limit_error(error: BaseException):
+    """Find a structured tabular row-limit error through registry wrapping."""
+    from app.ingestion.tabular import RowLimitExceededError
+
+    current: BaseException | None = error
+    while current is not None:
+        if isinstance(current, RowLimitExceededError):
+            return current
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def _parse_tabular_for_validation(file_bytes: bytes, filename: str, format_name: str):
+    """Parse through the registry and expose stable upload-validation errors."""
+    from app.ingestion.registry import ParserError, registry
+
     try:
-        text = file_bytes.decode('utf-8', errors='ignore')
-        return len(text.splitlines())
-    except Exception:
-        return 0
+        return registry.parse_file(file_bytes, filename)
+    except ParserError as exc:
+        row_limit_error = _find_row_limit_error(exc)
+        if row_limit_error is not None:
+            raise ValidationError(
+                f"{format_name} file exceeds the {row_limit_error.max_rows:,}-row limit "
+                f"(found {row_limit_error.row_count} rows)."
+            ) from exc
+        raise ValidationError(f"Failed to parse {format_name}: {exc}") from exc
+
+
+def check_csv_rows(file_bytes: bytes, filename: str = "file.csv") -> int:
+    parsed_doc = _parse_tabular_for_validation(file_bytes, filename, "CSV")
+    
+    total_rows = 0
+    for unit in parsed_doc.source_units:
+        if unit.unit_type == "sheet":
+            row_count = unit.metadata.get("row_count")
+            if row_count is not None:
+                total_rows += row_count
+            else:
+                rows = unit.metadata.get("rows", 0)
+                total_rows += max(0, rows - 1)
+    return total_rows
 
 def check_excel_rows(file_bytes: bytes, filename: str) -> int:
-    import openpyxl
-    import xlrd
-    import io
     _, ext = os.path.splitext(filename.lower())
-    try:
-        if ext == '.xls':
+    if ext == '.xls':
+        import xlrd
+        try:
             wb = xlrd.open_workbook(file_contents=file_bytes)
-            max_rows = 0
+            total_rows = 0
             for sheet in wb.sheets():
-                max_rows = max(max_rows, sheet.nrows)
-            return max_rows
-        else:
-            wb = openpyxl.load_workbook(io.BytesIO(file_bytes), read_only=True)
-            max_rows = 0
-            for sheet in wb.worksheets:
-                if sheet.max_row:
-                    max_rows = max(max_rows, sheet.max_row)
-            return max_rows
-    except Exception:
-        return 0
+                sheet_rows = 0
+                for r in range(sheet.nrows):
+                    row_values = sheet.row_values(r)
+                    if not isinstance(row_values, list) or any(val != '' and val is not None for val in row_values):
+                        sheet_rows += 1
+                total_rows += max(0, sheet_rows - 1)
+            return total_rows
+        except Exception as e:
+            raise ValidationError(f"Invalid XLS file: {str(e)}")
+    else:
+        parsed_doc = _parse_tabular_for_validation(file_bytes, filename, "Excel")
+        
+        total_rows = 0
+        for unit in parsed_doc.source_units:
+            if unit.unit_type == "sheet":
+                row_count = unit.metadata.get("non_empty_row_count")
+                if row_count is None:
+                    row_count = unit.metadata.get("row_count")
+                if row_count is not None:
+                    total_rows += row_count
+                else:
+                    rows = unit.metadata.get("rows", 0)
+                    total_rows += max(0, rows - 1)
+        return total_rows
 
-def check_las_rows(file_bytes: bytes) -> int:
-    try:
-        text = file_bytes.decode('utf-8', errors='ignore')
-        lines = text.splitlines()
-        data_started = False
-        row_count = 0
-        for line in lines:
-            if line.strip().startswith('~A'):
-                data_started = True
-                continue
-            if data_started and line.strip() and not line.strip().startswith('#'):
-                row_count += 1
-        return row_count
-    except Exception:
-        return 0
+def check_las_rows(file_bytes: bytes, filename: str = "file.las") -> int:
+    parsed_doc = _parse_tabular_for_validation(file_bytes, filename, "LAS")
+        
+    total_rows = 0
+    for unit in parsed_doc.source_units:
+        if unit.unit_type == "las_interval":
+            row_count = unit.metadata.get("row_count")
+            if row_count is not None:
+                total_rows += row_count
+            else:
+                # Fallback to manual line counting if 'row_count' is missing
+                try:
+                    text = file_bytes.decode('utf-8', errors='ignore')
+                    lines = text.splitlines()
+                    data_started = False
+                    row_count = 0
+                    for line in lines:
+                        if line.strip().startswith('~A'):
+                            data_started = True
+                            continue
+                        if data_started and line.strip() and not line.strip().startswith('#'):
+                            row_count += 1
+                    total_rows += row_count
+                except Exception:
+                    pass
+    return total_rows
 
 def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_session_file_count: int):
     """
@@ -67,25 +124,37 @@ def validate_upload_request(request: UploadRequest, file_bytes: bytes, current_s
         raise ValidationError(f"Session limit reached: Maximum {MAX_FILES_PER_SESSION} files allowed per session.")
         
     if request.size_bytes > MAX_FILE_SIZE_BYTES:
-        raise ValidationError(f"File too large: {request.filename} exceeds the 20MB limit.")
+        raise ValidationError(
+            f"File too large: {request.filename} exceeds the "
+            f"{settings.MAX_FILE_SIZE_MB}MB limit."
+        )
         
     _, ext = os.path.splitext(request.filename.lower())
     if ext not in ALLOWED_EXTENSIONS:
-        raise ValidationError(f"Unsupported file type: {ext}. Allowed types are: {', '.join(ALLOWED_EXTENSIONS)}")
+        raise ValidationError(
+            f"Unsupported file type: {ext}. Allowed types are: "
+            f"{', '.join(sorted(ALLOWED_EXTENSIONS))}"
+        )
         
-    # Tabular row limit checks (5,000 rows limit)
+    # Tabular data-row limit checks.
     if ext == '.csv':
-        rows = check_csv_rows(file_bytes)
-        if rows > 5000:
-            raise ValidationError(f"CSV file exceeds the 5,000-row limit (found {rows} rows).")
+        rows = check_csv_rows(file_bytes, request.filename)
+        if rows > MAX_TABLE_ROWS:
+            raise ValidationError(
+                f"CSV file exceeds the {MAX_TABLE_ROWS:,}-row limit (found {rows} rows)."
+            )
     elif ext in ['.xls', '.xlsx']:
         rows = check_excel_rows(file_bytes, request.filename)
-        if rows > 5000:
-            raise ValidationError(f"Excel file exceeds the 5,000-row limit (found {rows} rows).")
+        if rows > MAX_TABLE_ROWS:
+            raise ValidationError(
+                f"Excel file exceeds the {MAX_TABLE_ROWS:,}-row limit (found {rows} rows)."
+            )
     elif ext == '.las':
-        rows = check_las_rows(file_bytes)
-        if rows > 5000:
-            raise ValidationError(f"LAS file exceeds the 5,000-row limit (found {rows} rows).")
+        rows = check_las_rows(file_bytes, request.filename)
+        if rows > MAX_TABLE_ROWS:
+            raise ValidationError(
+                f"LAS file exceeds the {MAX_TABLE_ROWS:,}-row limit (found {rows} rows)."
+            )
 
 from app.ingestion.registry import registry
 from app.storage.indexing import index_parsed_document
