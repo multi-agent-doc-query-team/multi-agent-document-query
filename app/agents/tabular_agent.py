@@ -26,10 +26,6 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
-
-from app.config import settings, MAX_CALC_CORRECTIONS
 from app.contracts import CalculationPacket, PlannerOutput
 
 logger = logging.getLogger(__name__)
@@ -51,52 +47,26 @@ ALLOWED_OPERATIONS = frozenset([
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# System prompt for tool selection
+# Helper: Build Error Packet
 # ─────────────────────────────────────────────────────────────────────────────
-_TOOL_SELECTION_PROMPT = """You are Agent 3 - Tabular Analysis for a document query system.
-
-Your ONLY job is to select the correct deterministic calculation tool and
-its arguments based on the user's calculation requirements.
-
-Available tools (you MUST use exactly one of these):
-- inspect_schema: Get column names, types, and sample values
-- filter_rows: Filter table rows by condition
-- sum_column: Sum values in a numeric column
-- average_column: Average values in a numeric column
-- group_and_sum: Group by one column, sum another
-- calculate_percentage_change: Percentage change between two values
-- compare_columns: Compare values across two columns
-- analyze_las_interval: Analyse a depth interval in LAS data
-
-Output STRICT JSON with exactly these fields:
-{
-  "operation": "<one of the tools above>",
-  "arguments": {
-    "file_id": "<ID of the target document/table>",
-    "table_id": "<ID of the specific table in the file, if applicable>",
-    "sheet_name": "<name of the sheet, if applicable>",
-    "column": "<column name if applicable>",
-    "columns": ["<list of columns for comparison, if applicable>"],
-    "filters": {"<column>": "<value>"} or null,
-    "group_column": "<column to group by>" or null,
-    "sum_column": "<column to sum>" or null,
-    "start_row_id": "<row_id of the starting value for percentage change>" or null,
-    "start_column": "<column name of the starting value>" or null,
-    "end_row_id": "<row_id of the ending value for percentage change>" or null,
-    "end_column": "<column name of the ending value>" or null,
-    "depth_start": <number> or null,
-    "depth_end": <number> or null,
-    "curve": "<name of LAS curve>" or null
-  }
-}
-
-Rules:
-- Respond ONLY with valid JSON. No explanation, no markdown.
-- operation MUST be exactly one of the listed tool names.
-- The file_id MUST be chosen from the provided Authorized File IDs.
-- Do NOT invent new tools or operations.
-- Do NOT write SQL, Python or arbitrary code.
-"""
+def _build_error_packet(
+    operation: str,
+    arguments: Dict[str, Any],
+    message: str,
+) -> CalculationPacket:
+    """Creates a standard error CalculationPacket."""
+    return CalculationPacket(
+        operation=operation,
+        inputs=arguments,
+        filters=arguments.get("filters"),
+        result=None,
+        units=None,
+        source_rows=[],
+        source_file=arguments.get("file_id", ""),
+        source_sheet=arguments.get("sheet_name"),
+        status="error",
+        error_message=message,
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -158,91 +128,66 @@ def _call_calculation_tool(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Internal: LLM selects which tool to call
+# Internal: Resolve Table Candidate
 # ─────────────────────────────────────────────────────────────────────────────
-def _select_tool(
-    calculation_requirements: Dict[str, Any],
-    task: str,
-    authorized_manifest: List[str],
-    locked_file_id: Optional[str] = None,
-) -> Tuple[str, Dict[str, Any]]:
+def _resolve_table_candidate(
+    *,
+    user_id: str,
+    session_id: str,
+    file_id: str,
+    table_id: Optional[str],
+    sheet_name: Optional[str],
+) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """
-    Uses the LLM to decide which approved tool and arguments to use.
-    Falls back to inspect_schema if the LLM returns an invalid selection.
-
-    Returns
-    -------
-    Tuple[str, Dict[str, Any]]
-        (operation_name, arguments_dict)
+    Return resolved table_id, sheet_name, or actionable error.
+    Returns: (resolved_table_id, resolved_sheet_name, error_message)
     """
-    # Deterministic fallback: if locked_file_id is provided, or there is only 1 file
-    forced_file_id = locked_file_id
-    if not forced_file_id and len(authorized_manifest) == 1:
-        forced_file_id = authorized_manifest[0]
-
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,
-        format="json",
-    )
-
-    reqs_dump = calculation_requirements.model_dump() if hasattr(calculation_requirements, "model_dump") else calculation_requirements
-    
-    messages = [
-        SystemMessage(content=_TOOL_SELECTION_PROMPT),
-        HumanMessage(
-            content=(
-                f"Task: {task}\n\n"
-                f"Authorized File IDs: {json.dumps(authorized_manifest)}\n"
-                f"Calculation requirements: {json.dumps(reqs_dump)}\n\n"
-                f"Select the appropriate tool and arguments."
-            )
-        ),
-    ]
-
-    response = llm.invoke(messages)
-    raw_text = response.content.strip()
-
     try:
-        parsed = json.loads(raw_text)
-        operation = parsed.get("operation", "")
-        arguments = parsed.get("arguments", {})
+        from app.storage.tabular_repository import list_authorized_tables
+        tables = list_authorized_tables(
+            user_id=user_id,
+            session_id=session_id,
+            user_file_id=file_id,
+        )
+    except Exception as e:
+        logger.error(f"Storage error resolving table candidate: {e}")
+        return None, None, "Storage error retrieving table information."
 
-        if operation not in ALLOWED_OPERATIONS:
-            logger.warning(
-                "LLM selected disallowed operation=%r; falling back to inspect_schema",
-                operation,
-            )
-            return "inspect_schema", {}
+    if not tables:
+        return None, None, f"No authorized tables found for file {file_id}."
 
-        if not isinstance(arguments, dict):
-            arguments = {}
-
-        # Enforce deterministic locking
-        if forced_file_id:
-            arguments["file_id"] = forced_file_id
+    # Convert table_id to string for reliable comparison
+    provided_table_id = str(table_id) if table_id else None
+    
+    if provided_table_id and sheet_name:
+        # Both provided: must match the same table
+        for t in tables:
+            if str(t.table_id) == provided_table_id and t.sheet_name.lower() == sheet_name.lower():
+                return str(t.table_id), t.sheet_name, None
+        return None, None, f"The provided table_id and sheet_name do not match any authorized table."
         
-        # Verify file_id is in authorized_manifest
-        if arguments.get("file_id") not in authorized_manifest:
-            logger.warning(f"LLM hallucinated unauthorized file_id {arguments.get('file_id')}")
-            return "inspect_schema", {"file_id": authorized_manifest[0] if authorized_manifest else ""}
-
-        arguments["operation"] = operation
-
-        # Validate against the contract
-        from app.contracts import validate_calculation_request
-        try:
-            validate_calculation_request(arguments)
-        except Exception as ve:
-            logger.warning(f"Validation failed for calculation arguments: {ve}")
-            return "inspect_schema", {"file_id": arguments.get("file_id")}
-
-        return operation, arguments
-
-    except (json.JSONDecodeError, AttributeError) as exc:
-        logger.warning("LLM tool selection failed (%s); falling back to inspect_schema", exc)
-        return "inspect_schema", {"file_id": forced_file_id or (authorized_manifest[0] if authorized_manifest else "")}
+    elif provided_table_id:
+        # Only table_id provided
+        for t in tables:
+            if str(t.table_id) == provided_table_id:
+                return str(t.table_id), t.sheet_name, None
+        return None, None, f"Unauthorized or unknown table_id: {provided_table_id}."
+        
+    elif sheet_name:
+        # Only sheet_name provided
+        matches = [t for t in tables if t.sheet_name.lower() == sheet_name.lower()]
+        if not matches:
+            return None, None, f"Unknown sheet_name: {sheet_name}."
+        if len(matches) > 1:
+            return None, None, f"Ambiguous sheet_name: multiple sheets found named '{sheet_name}'."
+        return str(matches[0].table_id), matches[0].sheet_name, None
+        
+    else:
+        # Neither provided
+        if len(tables) == 1:
+            return str(tables[0].table_id), tables[0].sheet_name, None
+        else:
+            return None, None, f"Ambiguous table selection: file contains {len(tables)} tables but no selector was provided."
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -279,116 +224,99 @@ def run_tabular_agent(
          number of LLM calls consumed by tool selection)
     """
     all_packets: List[CalculationPacket] = []
-    current_correction_count = calculation_correction_count
-    extra_llm_calls = 0  # counts each _select_tool() LLM call
+    
+    # extra_llm_calls must always be 0 because we removed the LLM.
+    # calculation_correction_count remains unchanged because we don't retry.
+    extra_llm_calls = 0
 
     calc_reqs = planner_output.calculation_requirements or {}
 
     if not calc_reqs:
         logger.info("Tabular agent: no calculation requirements in plan; skipping.")
-        return all_packets, current_correction_count, 0
+        return all_packets, calculation_correction_count, extra_llm_calls
 
-    # Use the first calculation-related task (or generic fallback)
-    calc_tasks = [t for t in planner_output.tasks if any(
-        kw in t.lower() for kw in ("calc", "sum", "average", "total", "percent", "compare", "group", "interval")
-    )]
-    task_text = calc_tasks[0] if calc_tasks else planner_output.tasks[0] if planner_output.tasks else "Perform calculation"
-
-    logger.info("Tabular agent: selecting tool for task=%r", task_text[:60])
-
-    # ── First attempt ────────────────────────────────────────────────────────
-    operation, arguments = _select_tool(
-        calculation_requirements=calc_reqs,
-        task=task_text,
-        authorized_manifest=authorized_manifest,
+    # Ensure it's a dictionary for processing
+    req_dict = calc_reqs.model_dump() if hasattr(calc_reqs, "model_dump") else dict(calc_reqs)
+    
+    file_id = req_dict.get("file_id")
+    operation = req_dict.get("operation", "unknown")
+    
+    # 1. Check authorization before storage access
+    if not file_id or file_id not in authorized_manifest:
+        logger.error(f"Unauthorized or missing file_id: {file_id}")
+        packet = _build_error_packet(
+            operation=operation,
+            arguments=req_dict,
+            message="Unauthorized or missing file_id."
+        )
+        all_packets.append(packet)
+        return all_packets, calculation_correction_count, extra_llm_calls
+        
+    # 2. Resolve table candidate using the repository
+    table_id, sheet_name, error_msg = _resolve_table_candidate(
+        user_id=user_id,
+        session_id=session_id,
+        file_id=file_id,
+        table_id=req_dict.get("table_id"),
+        sheet_name=req_dict.get("sheet_name"),
     )
-    extra_llm_calls += 1  # _select_tool makes one LLM call
-
+    
+    if error_msg:
+        logger.error(error_msg)
+        packet = _build_error_packet(
+            operation=operation,
+            arguments=req_dict,
+            message=error_msg
+        )
+        all_packets.append(packet)
+        return all_packets, calculation_correction_count, extra_llm_calls
+        
+    # 3. Merge resolved table selection
+    if table_id:
+        req_dict["table_id"] = table_id
+    if sheet_name:
+        req_dict["sheet_name"] = sheet_name
+    
+    # 4. Validate final request
+    from app.contracts import CalculationRequest
+    try:
+        final_request = CalculationRequest.model_validate(req_dict)
+    except Exception as e:
+        logger.error(f"Validation failed for final calculation arguments: {e}")
+        packet = _build_error_packet(
+            operation=operation,
+            arguments=req_dict,
+            message=f"Validation error: {e}"
+        )
+        all_packets.append(packet)
+        return all_packets, calculation_correction_count, extra_llm_calls
+        
+    # 5. Execute exactly once
+    final_operation = final_request.operation
+    arguments = final_request.model_dump(exclude={"operation"}, exclude_none=True)
+    
     packet = _call_calculation_tool(
-        operation=operation,
+        operation=final_operation,
         arguments=arguments,
         user_id=user_id,
         session_id=session_id,
         authorized_manifest=authorized_manifest,
     )
-
-    if packet and packet.status == "error":
-        # Agent 3 must not fabricate a fix; simply log and return the error packet.
-        logger.error(
-            "Calculation operation=%r returned error: %s",
-            operation,
-            packet.error_message,
-        )
-        all_packets.append(packet)
-    elif packet:
-        all_packets.append(packet)
-
-    # ── Correction attempt (if first failed and limit allows) ─────────────
-    if (
-        packet is not None
-        and packet.status == "error"
-        and current_correction_count < MAX_CALC_CORRECTIONS
-    ):
-        current_correction_count += 1
-        logger.info(
-            "Calculation failed; attempting correction (attempt %d/%d)",
-            current_correction_count,
-            MAX_CALC_CORRECTIONS,
-        )
-
-        # Retry with a slightly different approach: include the error message
-        # Convert to dict if it's a Pydantic model
-        if hasattr(calc_reqs, "model_dump"):
-            retry_reqs = calc_reqs.model_dump()
-        else:
-            retry_reqs = dict(calc_reqs)
-            
-        retry_reqs["_previous_error"] = packet.error_message
-        
-        # Freeze source identities to prevent hallucinating a successful result on a different file
-        locked_file_id = arguments.get("file_id")
-        locked_fields = ["table_id", "sheet_name", "start_row_id", "start_column", "end_row_id", "end_column", "curve"]
-        for field in locked_fields:
-            if field in arguments:
-                retry_reqs[field] = arguments[field]
-
-        operation2, arguments2 = _select_tool(
-            calculation_requirements=retry_reqs,
-            task=f"RETRY: {task_text} (previous error: {packet.error_message})",
-            authorized_manifest=authorized_manifest,
-            locked_file_id=locked_file_id,
-        )
-        
-        # Restore locked fields into arguments2 to ensure LLM didn't overwrite them
-        for field in locked_fields:
-            if field in arguments:
-                arguments2[field] = arguments[field]
-                
-        extra_llm_calls += 1  # correction attempt is another LLM call
-
-        packet2 = _call_calculation_tool(
-            operation=operation2,
-            arguments=arguments2,
-            user_id=user_id,
-            session_id=session_id,
-            authorized_manifest=authorized_manifest,
-        )
-
-        if packet2 and packet2.status == "error":
+    
+    if packet:
+        if packet.status == "error":
             logger.error(
-                "Correction operation=%r returned error: %s",
-                operation2,
-                packet2.error_message,
+                "Calculation operation=%r returned error: %s",
+                final_operation,
+                packet.error_message,
             )
-            all_packets[-1] = packet2
-        elif packet2:
-            all_packets[-1] = packet2
-
+        all_packets.append(packet)
+        
     logger.info(
         "Tabular agent complete: %d calculation packets, corrections used=%d, LLM calls=%d",
         len(all_packets),
-        current_correction_count,
+        calculation_correction_count,
         extra_llm_calls,
     )
 
-    return all_packets, current_correction_count, extra_llm_calls
+    return all_packets, calculation_correction_count, extra_llm_calls
