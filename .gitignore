@@ -3,6 +3,7 @@ multi_agent_document_query_project_charter.md
 venv/
 env/
 multi_agent_document_query.egg-info/
+brain/
 
 __pycache__/
 *.pyc
