@@ -811,9 +811,19 @@ def _dataframe_from_schema(schema: Dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame(records, index=row_ids)
 
 
+def _normalized_unit(value: Any) -> Optional[str]:
+    """Normalize absent/placeholder units without inventing a measurement unit."""
+    if value is None:
+        return None
+    normalized = str(value).strip()
+    if not normalized or normalized.casefold() == "unknown":
+        return None
+    return normalized
+
+
 def _column_units(schema: Dict[str, Any]) -> Dict[str, Optional[str]]:
     return {
-        str(column.get("name")): column.get("units")
+        str(column.get("name")): _normalized_unit(column.get("units"))
         for column in schema.get("columns", [])
         if isinstance(column, dict) and column.get("name") is not None
     }
@@ -866,7 +876,12 @@ def execute_calculation(
             normalized["col1"] = _required_argument(inputs, "col1", "group_by")
             normalized["col2"] = _required_argument(inputs, "col2", "column")
             unit1, unit2 = units.get(str(normalized["col1"])), units.get(str(normalized["col2"]))
-            if unit1 != unit2 and (unit1 or unit2):
+            if unit1 is None or unit2 is None:
+                raise ValueError(
+                    "Cannot compare columns because compare_columns requires known units for both "
+                    f"columns; received {unit1!r} and {unit2!r}."
+                )
+            if unit1 != unit2:
                 raise ValueError(f"Cannot compare columns with incompatible units: {unit1!r} and {unit2!r}.")
         elif operation == "analyze_las_interval":
             normalized["curve"] = _required_argument(inputs, "curve", "column")

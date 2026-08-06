@@ -40,10 +40,28 @@ class FormulaCellMetadata(BaseModel):
     displayed_value_available: bool
 
 
+class ExcelColumnHeader(BaseModel):
+    column_index: int
+    column_letter: str
+    normalized_name: str
+    source_cells: List[str] = Field(default_factory=list)
+    merged_ranges: List[str] = Field(default_factory=list)
+
+
+class ExcelPhysicalRow(BaseModel):
+    row_number: int
+    hidden: bool = False
+    empty: bool = False
+
+
 class ExcelSheetStructure(BaseModel):
     merged_ranges: List[str] = Field(default_factory=list)
     hidden_rows: List[int] = Field(default_factory=list)
     empty_rows: List[int] = Field(default_factory=list)
+    header_rows: List[int] = Field(default_factory=lambda: [1])
+    merged_header_ranges: List[str] = Field(default_factory=list)
+    normalized_headers: List[ExcelColumnHeader] = Field(default_factory=list)
+    physical_data_rows: List[ExcelPhysicalRow] = Field(default_factory=list)
     handling_policy: str = "preserve_values_and_record_structure"
 
 
@@ -123,12 +141,13 @@ def _build_row_metadata(
     citation_prefix: str,
     first_source_row: int = 2,
     locator_values: Optional[List[Any]] = None,
+    source_row_numbers: Optional[List[int]] = None,
 ) -> List[TabularRowSchema]:
     """Build stable row identities and source locators for normalized table rows."""
     rows: List[TabularRowSchema] = []
     records = _normalized_records(df)
     for offset, values in enumerate(records):
-        row_number = first_source_row + offset
+        row_number = source_row_numbers[offset] if source_row_numbers is not None else first_source_row + offset
         normalized_values = json.dumps(
             values,
             ensure_ascii=False,
@@ -178,7 +197,15 @@ def _shared_tabular_schema(table_meta: Dict[str, Any]) -> Dict[str, Any]:
             "depth_end": "LAS interval end",
         },
     }
-    for key in ("csv_dialect", "depth_column", "depth_unit", "null_value", "curve_metadata"):
+    for key in (
+        "csv_dialect",
+        "depth_column",
+        "depth_unit",
+        "null_value",
+        "curve_metadata",
+        "excel_structure",
+        "excel_row_metadata",
+    ):
         if key in table_meta:
             schema[key] = table_meta[key]
     return schema
@@ -271,6 +298,98 @@ def _json_safe_scalar(value: Any) -> Any:
     return value
 
 
+def _normalize_excel_merged_headers(
+    sheet: Any,
+) -> tuple[Optional[List[str]], int, List[ExcelColumnHeader], List[str], List[str]]:
+    """Normalize a rectangular merged header block anchored in worksheet row 1."""
+    from openpyxl.utils import get_column_letter
+
+    all_ranges = sorted(sheet.merged_cells.ranges, key=lambda item: str(item))
+    top_ranges = [cell_range for cell_range in all_ranges if cell_range.min_row == 1]
+    if not top_ranges:
+        return None, 1, [], [], []
+
+    header_depth = max(cell_range.max_row for cell_range in top_ranges)
+    max_column = sheet.max_column
+
+    # A horizontal parent header commonly uses row 2 for child labels. Only
+    # promote row 2 when every used column contains a textual label; numeric
+    # row 2 values are data, not headers.
+    if header_depth == 1 and any(cell_range.max_col > cell_range.min_col for cell_range in top_ranges):
+        second_row = [sheet.cell(row=2, column=column).value for column in range(1, max_column + 1)]
+        if second_row and all(isinstance(value, str) and value.strip() for value in second_row):
+            header_depth = 2
+
+    header_ranges = [
+        cell_range
+        for cell_range in all_ranges
+        if cell_range.min_row <= header_depth and cell_range.max_row >= 1
+    ]
+    header_range_names = [str(cell_range) for cell_range in header_ranges]
+    warnings: List[str] = []
+    normalized_headers: List[ExcelColumnHeader] = []
+    base_names: List[str] = []
+
+    def resolved_header_cell(row: int, column: int) -> tuple[Any, str, Optional[str]]:
+        for cell_range in header_ranges:
+            if cell_range.min_row <= row <= cell_range.max_row and cell_range.min_col <= column <= cell_range.max_col:
+                anchor = sheet.cell(row=cell_range.min_row, column=cell_range.min_col)
+                return anchor.value, anchor.coordinate, str(cell_range)
+        cell = sheet.cell(row=row, column=column)
+        return cell.value, cell.coordinate, None
+
+    for column in range(1, max_column + 1):
+        levels: List[str] = []
+        source_cells: List[str] = []
+        source_ranges: List[str] = []
+        for row in range(1, header_depth + 1):
+            value, source_cell, source_range = resolved_header_cell(row, column)
+            if value is None or not str(value).strip():
+                continue
+            label = str(value).strip()
+            if not levels or levels[-1] != label:
+                levels.append(label)
+            if source_cell not in source_cells:
+                source_cells.append(source_cell)
+            if source_range and source_range not in source_ranges:
+                source_ranges.append(source_range)
+
+        if levels:
+            base_name = " | ".join(levels)
+        else:
+            base_name = f"Column {get_column_letter(column)}"
+            warnings.append(
+                f"Column {get_column_letter(column)} has no resolvable label in merged header rows "
+                f"1-{header_depth}; assigned deterministic name '{base_name}'."
+            )
+        base_names.append(base_name)
+        normalized_headers.append(
+            ExcelColumnHeader(
+                column_index=column,
+                column_letter=get_column_letter(column),
+                normalized_name=base_name,
+                source_cells=source_cells,
+                merged_ranges=source_ranges,
+            )
+        )
+
+    counts: Dict[str, int] = {}
+    unique_names: List[str] = []
+    for index, base_name in enumerate(base_names):
+        counts[base_name] = counts.get(base_name, 0) + 1
+        occurrence = counts[base_name]
+        unique_name = base_name if occurrence == 1 else f"{base_name} | {occurrence}"
+        unique_names.append(unique_name)
+        normalized_headers[index].normalized_name = unique_name
+        if occurrence > 1:
+            warnings.append(
+                f"Merged header label '{base_name}' is repeated; column "
+                f"{normalized_headers[index].column_letter} was renamed to '{unique_name}'."
+            )
+
+    return unique_names, header_depth, normalized_headers, header_range_names, warnings
+
+
 def _extract_excel_formula_metadata(
     file_bytes: bytes,
 ) -> tuple[
@@ -318,14 +437,30 @@ def _extract_excel_formula_metadata(
                     for column_number in range(1, formula_sheet.max_column + 1)
                 ):
                     empty_rows.append(row_number)
+            normalized_names, header_depth, normalized_headers, merged_header_ranges, header_warnings = (
+                _normalize_excel_merged_headers(formula_sheet)
+            )
+            warnings.extend(f"Sheet '{sheet_name}': {warning}" for warning in header_warnings)
             structures_by_sheet[sheet_name] = ExcelSheetStructure(
                 merged_ranges=merged_ranges,
                 hidden_rows=hidden_rows,
                 empty_rows=empty_rows,
+                header_rows=list(range(1, header_depth + 1)),
+                merged_header_ranges=merged_header_ranges,
+                normalized_headers=normalized_headers,
+                physical_data_rows=[
+                    ExcelPhysicalRow(
+                        row_number=row_number,
+                        hidden=row_number in hidden_rows,
+                        empty=row_number in empty_rows,
+                    )
+                    for row_number in range(header_depth + 1, formula_sheet.max_row + 1)
+                ],
             )
             if merged_ranges:
                 warnings.append(
-                    f"Sheet '{sheet_name}' contains merged ranges {merged_ranges}; values are preserved at their anchor cells."
+                    f"Sheet '{sheet_name}' contains merged ranges {merged_ranges}; header values are normalized "
+                    "from their anchor cells and original ranges remain in excel_structure metadata."
                 )
             if hidden_rows:
                 warnings.append(
@@ -482,8 +617,40 @@ class ExcelParser:
 
         for sheet_name in excel_file.sheet_names:
             try:
-                df = pd.read_excel(excel_file, sheet_name=sheet_name)
+                structure = structures_by_sheet.get(sheet_name)
+                normalized_headers = structure.normalized_headers if structure else []
+                if normalized_headers:
+                    header_depth = len(structure.header_rows)
+                    df = pd.read_excel(excel_file, sheet_name=sheet_name, header=None, skiprows=header_depth)
+                    if len(df.columns) != len(normalized_headers):
+                        raise ParserError(
+                            f"Merged header layout in sheet '{sheet_name}' of {filename} is ambiguous: "
+                            f"resolved {len(normalized_headers)} headers for {len(df.columns)} data columns. "
+                            "Use a rectangular merged header block beginning in row 1."
+                        )
+                    df.columns = [header.normalized_name for header in normalized_headers]
+                    first_source_row = header_depth + 1
+                else:
+                    df = pd.read_excel(excel_file, sheet_name=sheet_name)
+                    first_source_row = 2
+
+                physical_rows = structure.physical_data_rows if structure else []
+                if physical_rows:
+                    if len(df) > len(physical_rows):
+                        raise ParserError(
+                            f"Excel row mapping in sheet '{sheet_name}' of {filename} is ambiguous: "
+                            f"parsed {len(df)} rows but found {len(physical_rows)} physical worksheet rows."
+                        )
+                    if len(df) < len(physical_rows):
+                        # pandas may trim trailing blank worksheet rows. Restore
+                        # them so every physical row remains addressable.
+                        df = df.reindex(range(len(physical_rows)))
+                    source_row_numbers = [row.row_number for row in physical_rows]
+                else:
+                    source_row_numbers = list(range(first_source_row, first_source_row + len(df)))
             except Exception as e:
+                if isinstance(e, ParserError):
+                    raise
                 warnings.append(f"Could not parse sheet '{sheet_name}' in {filename}: {str(e)}")
                 continue
 
@@ -504,6 +671,8 @@ class ExcelParser:
                 df,
                 table_id,
                 f"Sheet '{sheet_name}' row ",
+                first_source_row=first_source_row,
+                source_row_numbers=source_row_numbers,
             )
 
             table_meta = TabularMetadata(
@@ -518,6 +687,22 @@ class ExcelParser:
                 formula_cells=formulas_by_sheet.get(sheet_name, []),
                 excel_structure=structures_by_sheet.get(sheet_name),
             ).model_dump()
+            row_state_by_number = {
+                row.row_number: row
+                for row in (structure.physical_data_rows if structure else [])
+            }
+            table_meta["excel_row_metadata"] = [
+                {
+                    "row_id": row.row_id,
+                    "row_number": row.row_number,
+                    "citation_locator": row.citation_locator,
+                    "hidden": row_state_by_number.get(row.row_number).hidden
+                    if row.row_number in row_state_by_number else False,
+                    "empty": row_state_by_number.get(row.row_number).empty
+                    if row.row_number in row_state_by_number else False,
+                }
+                for row in rows
+            ]
 
             table_metadata[sheet_name] = table_meta
 
@@ -538,6 +723,7 @@ class ExcelParser:
                     "sheet_name": sheet_name,
                     "row_count": sheet_rows,
                     "rows": _source_unit_row_metadata(rows),
+                    "excel_row_metadata": table_meta["excel_row_metadata"],
                     "tabular_schema": _shared_tabular_schema(table_meta),
                     "content_kind": "table",
                     "table_payload": _storage_table_payload(table_meta),
@@ -619,7 +805,15 @@ class LASParser:
         stop_depth = las.well.STOP.value if hasattr(las.well, 'STOP') and las.well.STOP else (df.index.max() if not df.empty else 0)
         strt_unit = getattr(las.well.STRT, 'unit', '') if hasattr(las.well, 'STRT') and las.well.STRT else ''
         curve_unit = las.curves[0].unit if las.curves and hasattr(las.curves[0], 'unit') else ''
-        depth_unit = (strt_unit.strip() or curve_unit.strip() or "FT")
+        depth_unit = strt_unit.strip() or curve_unit.strip() or None
+        warnings: List[str] = []
+        if depth_unit is None:
+            warnings.append(
+                f"LAS file {filename} does not declare a depth unit; "
+                "depth values and citations are preserved without assuming a unit."
+            )
+
+        depth_range_unit = f" {depth_unit}" if depth_unit else ""
 
         # The normalized document must contain every accepted LAS record. Truncating
         # this representation would make later records unavailable to hashing,
@@ -629,19 +823,19 @@ class LASParser:
             f"--- LAS File: {filename} ---\n"
             + "\n".join(header_info) + "\n"
             + "\n".join(curves_info) + "\n\n"
-            + f"Depth Range: {start_depth} - {stop_depth} {depth_unit} ({row_count} samples)\n\n"
+            + f"Depth Range: {start_depth} - {stop_depth}{depth_range_unit} ({row_count} samples)\n\n"
             + data_md
         )
 
         unit_id = _generate_deterministic_id("unit_las", complete_content)
-        citation = f"Depth Interval {start_depth}-{stop_depth} {depth_unit}"
+        citation = f"Depth Interval {start_depth}-{stop_depth}{depth_range_unit}"
         las_table_df = df.reset_index()
         table_id = _generate_table_id("las", "las_data", las_table_df)
         depth_values = list(df.index)
         rows = _build_row_metadata(
             las_table_df,
             table_id,
-            f"Depth {depth_unit} ",
+            f"Depth {depth_unit} " if depth_unit else "Depth ",
             first_source_row=1,
             locator_values=depth_values,
         )
@@ -693,5 +887,5 @@ class LASParser:
             complete_normalized_content=complete_content,
             source_units=[unit],
             table_metadata={"las_data": table_meta},
-            warnings=[]
+            warnings=warnings
         )

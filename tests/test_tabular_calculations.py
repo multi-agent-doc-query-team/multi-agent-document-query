@@ -1,10 +1,16 @@
 import pytest
 import io
+from pathlib import Path
 import pandas as pd
 
 from app.ingestion.tabular import CSVParser, ExcelParser, LASParser
 from app.ingestion.registry import registry, ParserError
 from app.contracts import ParsedDocument
+
+
+def _unitless_las_bytes() -> bytes:
+    """Load the committed LAS fixture whose source declares no depth unit."""
+    return (Path(__file__).parent / "fixtures" / "i3_missing_depth_unit.las").read_bytes()
 
 
 def test_i3_u01_csv_excel_row_limits():
@@ -67,6 +73,54 @@ def test_i3_u02_excel_multi_sheet_and_formula_policy():
     assert parsed_doc.table_metadata["Sales"]["formula_policy"] == "cached_displayed_values_no_formula_execution"
     assert parsed_doc.table_metadata["Sales"]["table_id"] != parsed_doc.table_metadata["Costs"]["table_id"]
     assert parsed_doc.source_units[0].metadata["table_id"] == parsed_doc.table_metadata["Sales"]["table_id"]
+
+
+def test_i3_u02_committed_excel_calculation_fixture():
+    """The shared Excel fixture preserves structures and known calculation values."""
+    fixture = Path(__file__).parent / "fixtures" / "i3_excel_calculations.xlsx"
+    parsed = ExcelParser().parse(fixture.read_bytes(), fixture.name)
+
+    assert list(parsed.table_metadata) == ["Quarterly", "Summary"]
+    quarterly = parsed.table_metadata["Quarterly"]
+    summary = parsed.table_metadata["Summary"]
+
+    assert [column["name"] for column in quarterly["columns"]] == [
+        "Region",
+        "Sales | Q1 [USD]",
+        "Sales | Q2 [USD]",
+    ]
+    assert [column["units"] for column in quarterly["columns"]] == [None, "USD", "USD"]
+    assert quarterly["excel_structure"]["merged_header_ranges"] == ["A1:A2", "B1:C1"]
+    assert quarterly["excel_structure"]["hidden_rows"] == [4]
+    assert quarterly["excel_structure"]["empty_rows"] == [5]
+    assert quarterly["rows"][1]["values"] == {
+        "Region": "South",
+        "Sales | Q1 [USD]": 80.0,
+        "Sales | Q2 [USD]": 100.0,
+    }
+    assert quarterly["excel_row_metadata"][1]["hidden"] is True
+    assert quarterly["excel_row_metadata"][2]["empty"] is True
+    assert quarterly["rows"][3]["citation_locator"] == "Sheet 'Quarterly' row 6"
+
+    assert summary["formula_cells"] == [
+        {
+            "cell": "B2",
+            "formula": "=SUM(Quarterly!B3:B6)",
+            "displayed_value": 270,
+            "displayed_value_available": True,
+        },
+        {
+            "cell": "B3",
+            "formula": "=AVERAGE(Quarterly!C3:C6)",
+            "displayed_value": 123.33333333333333,
+            "displayed_value_available": True,
+        },
+    ]
+    summary_values = {row["values"]["Metric"]: row["values"]["Value [USD]"] for row in summary["rows"]}
+    assert summary_values["Q1 Total"] == 270.0
+    assert summary_values["Q2 Average"] == pytest.approx(123.33333333333333)
+    assert summary_values["Expected Q1 Total"] == 270.0
+    assert summary_values["Expected Q2 Average"] == pytest.approx(123.33333333333333)
 
 
 def test_i3_u01_table_ids_are_deterministic_and_filename_independent():
@@ -186,14 +240,185 @@ def test_i3_u02_excel_merged_hidden_and_empty_row_handling():
     workbook.save(buffer)
 
     parsed = ExcelParser().parse(buffer.getvalue(), "structured.xlsx")
-    structure = parsed.table_metadata["Structured"]["excel_structure"]
+    metadata = parsed.table_metadata["Structured"]
+    structure = metadata["excel_structure"]
 
     assert structure["merged_ranges"] == ["A1:B1"]
     assert structure["hidden_rows"] == [3]
     assert structure["empty_rows"] == [4]
     assert structure["handling_policy"] == "preserve_values_and_record_structure"
+    assert structure["physical_data_rows"] == [
+        {"row_number": 2, "hidden": False, "empty": False},
+        {"row_number": 3, "hidden": True, "empty": False},
+        {"row_number": 4, "hidden": False, "empty": True},
+        {"row_number": 5, "hidden": False, "empty": False},
+    ]
+    assert [row["row_number"] for row in metadata["rows"]] == [2, 3, 4, 5]
+    assert [row["citation_locator"] for row in metadata["rows"]] == [
+        "Sheet 'Structured' row 2",
+        "Sheet 'Structured' row 3",
+        "Sheet 'Structured' row 4",
+        "Sheet 'Structured' row 5",
+    ]
+    assert metadata["rows"][1]["values"] == {
+        "Measurements": 30.0,
+        "Measurements | 2": 40.0,
+    }
+    assert metadata["rows"][2]["values"] == {
+        "Measurements": None,
+        "Measurements | 2": None,
+    }
+    assert metadata["rows"][3]["values"] == {
+        "Measurements": 50.0,
+        "Measurements | 2": 60.0,
+    }
+    assert metadata["excel_row_metadata"] == [
+        {
+            "row_id": metadata["rows"][0]["row_id"],
+            "row_number": 2,
+            "citation_locator": "Sheet 'Structured' row 2",
+            "hidden": False,
+            "empty": False,
+        },
+        {
+            "row_id": metadata["rows"][1]["row_id"],
+            "row_number": 3,
+            "citation_locator": "Sheet 'Structured' row 3",
+            "hidden": True,
+            "empty": False,
+        },
+        {
+            "row_id": metadata["rows"][2]["row_id"],
+            "row_number": 4,
+            "citation_locator": "Sheet 'Structured' row 4",
+            "hidden": False,
+            "empty": True,
+        },
+        {
+            "row_id": metadata["rows"][3]["row_id"],
+            "row_number": 5,
+            "citation_locator": "Sheet 'Structured' row 5",
+            "hidden": False,
+            "empty": False,
+        },
+    ]
+    assert parsed.source_units[0].metadata["excel_row_metadata"] == metadata["excel_row_metadata"]
+    assert (
+        parsed.source_units[0].metadata["tabular_schema"]["excel_row_metadata"]
+        == metadata["excel_row_metadata"]
+    )
     assert any("anchor cells" in warning for warning in parsed.warnings)
     assert any("values remain included" in warning for warning in parsed.warnings)
+
+
+def test_i3_u02_excel_merged_headers_are_normalized_and_traceable():
+    """Merged parent labels are forward-filled into deterministic child names."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Quarterly"
+    sheet.merge_cells("A1:A2")
+    sheet["A1"] = "Region"
+    sheet.merge_cells("B1:C1")
+    sheet["B1"] = "Sales"
+    sheet["B2"] = "Q1"
+    sheet["C2"] = "Q2"
+    sheet.append(["North", 100, 120])
+    sheet.append(["South", 90, 130])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    parsed = ExcelParser().parse(buffer.getvalue(), "quarterly.xlsx")
+    repeated = ExcelParser().parse(buffer.getvalue(), "quarterly.xlsx")
+    metadata = parsed.table_metadata["Quarterly"]
+    repeated_metadata = repeated.table_metadata["Quarterly"]
+    structure = metadata["excel_structure"]
+
+    assert [column["name"] for column in metadata["columns"]] == [
+        "Region",
+        "Sales | Q1",
+        "Sales | Q2",
+    ]
+    assert [column["name"] for column in repeated_metadata["columns"]] == [
+        "Region",
+        "Sales | Q1",
+        "Sales | Q2",
+    ]
+    assert len({column["name"] for column in metadata["columns"]}) == 3
+    assert metadata["table_id"] == repeated_metadata["table_id"]
+    assert [row["row_id"] for row in metadata["rows"]] == [
+        row["row_id"] for row in repeated_metadata["rows"]
+    ]
+    assert structure["header_rows"] == [1, 2]
+    assert structure["merged_header_ranges"] == ["A1:A2", "B1:C1"]
+    assert structure["normalized_headers"] == [
+        {
+            "column_index": 1,
+            "column_letter": "A",
+            "normalized_name": "Region",
+            "source_cells": ["A1"],
+            "merged_ranges": ["A1:A2"],
+        },
+        {
+            "column_index": 2,
+            "column_letter": "B",
+            "normalized_name": "Sales | Q1",
+            "source_cells": ["B1", "B2"],
+            "merged_ranges": ["B1:C1"],
+        },
+        {
+            "column_index": 3,
+            "column_letter": "C",
+            "normalized_name": "Sales | Q2",
+            "source_cells": ["B1", "C2"],
+            "merged_ranges": ["B1:C1"],
+        },
+    ]
+    assert [row["citation_locator"] for row in metadata["rows"]] == [
+        "Sheet 'Quarterly' row 3",
+        "Sheet 'Quarterly' row 4",
+    ]
+
+
+def test_i3_u02_excel_duplicate_merged_headers_receive_stable_suffixes():
+    """Repeated merged-header paths remain unique without losing their labels."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Duplicates"
+    sheet.merge_cells("A1:B1")
+    sheet["A1"] = "Sales"
+    sheet["A2"] = "Q1"
+    sheet["B2"] = "Q1"
+    sheet.append([100, 120])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    parsed = ExcelParser().parse(buffer.getvalue(), "duplicates.xlsx")
+    names = [column["name"] for column in parsed.table_metadata["Duplicates"]["columns"]]
+
+    assert names == ["Sales | Q1", "Sales | Q1 | 2"]
+    assert len(names) == len(set(names))
+    assert any("was renamed to 'Sales | Q1 | 2'" in warning for warning in parsed.warnings)
+
+
+def test_i3_u02_excel_ambiguous_merged_header_is_rejected_actionably():
+    """A merged header wider than its data cannot silently shift column meaning."""
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Ambiguous"
+    sheet.merge_cells("A1:C1")
+    sheet["A1"] = "Sales"
+    sheet.append([100, 120])
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+
+    with pytest.raises(ParserError, match="Merged header layout.*is ambiguous"):
+        registry.parse_file(buffer.getvalue(), "ambiguous.xlsx")
 
 
 def test_i3_u02_excel_rows_have_sheet_scoped_citations():
@@ -298,6 +523,27 @@ def test_i3_u03_las_normalized_content_includes_records_after_row_100():
     assert len(first.table_metadata["las_data"]["rows"]) == 101
     assert first.document_id != changed_after_100.document_id
     assert first.table_metadata["las_data"]["table_id"] != changed_after_100.table_metadata["las_data"]["table_id"]
+
+
+def test_i3_u03_las_missing_depth_unit_is_not_guessed():
+    """I3-U03: preserve unitless LAS depth data without fabricating feet."""
+    parsed = LASParser().parse(_unitless_las_bytes(), "unitless.las")
+    unit = parsed.source_units[0]
+    metadata = parsed.table_metadata["las_data"]
+
+    assert unit.metadata["depth_unit"] is None
+    assert metadata["depth_unit"] is None
+    assert unit.metadata["tabular_schema"]["depth_unit"] is None
+    assert unit.citation_locator == "Depth Interval 100.0-103.0"
+    assert [row["citation_locator"] for row in metadata["rows"]] == [
+        "Depth 100.0",
+        "Depth 101.0",
+        "Depth 102.0",
+        "Depth 103.0",
+    ]
+    assert "Depth Range: 100.0 - 103.0 (4 samples)" in parsed.complete_normalized_content
+    assert "FT" not in unit.citation_locator
+    assert any("does not declare a depth unit" in warning for warning in parsed.warnings)
 
 
 def test_i3_u04_controlled_tool_safety():
@@ -528,6 +774,52 @@ def test_i3_u04_agent3_facade_rejects_incompatible_column_units():
 
     assert packet.status == "error"
     assert "incompatible units" in packet.error_message
+
+
+def test_i3_u04_unitless_las_rejects_comparison_requiring_known_units():
+    """A parsed unitless LAS cannot enter a unit-dependent comparison."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    schema = LASParser().parse(
+        _unitless_las_bytes(),
+        "unitless.las",
+    ).source_units[0].metadata["tabular_schema"]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    packet = execute_calculation(
+        "compare_columns",
+        arguments={"file_id": "uf1", "col1": "DEPT", "col2": "GR"},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert packet.status == "error"
+    assert packet.units is None
+    assert "requires known units for both columns" in packet.error_message
+
+
+def test_i3_u03_unitless_las_interval_preserves_none_result_unit():
+    """Unit-neutral LAS statistics may run, but must never invent a result unit."""
+    from app.calculations.tools import configure_authorized_table_loader, execute_calculation
+
+    schema = LASParser().parse(
+        _unitless_las_bytes(),
+        "unitless.las",
+    ).source_units[0].metadata["tabular_schema"]
+    configure_authorized_table_loader(lambda *_: schema)
+
+    packet = execute_calculation(
+        "analyze_las_interval",
+        arguments={"file_id": "uf1", "curve": "DEPT", "start_depth": 100, "stop_depth": 101},
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=["uf1"],
+    )
+
+    assert packet.status == "success"
+    assert packet.result["mean"] == 100.5
+    assert packet.units is None
 
 
 def test_i3_int01_intern6_generic_compare_and_las_argument_aliases():
