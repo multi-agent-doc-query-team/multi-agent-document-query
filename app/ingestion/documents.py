@@ -329,13 +329,33 @@ class DOCXParser:
                     table_unit_id = self._generate_deterministic_id("unit_docx_tab", table_content)
                     table_citation = f"Table {table_idx+1} in Section - {current_section_title}"
                     
+                    num_cols = len(item.rows[0].cells) if item.rows else 0
+                    columns_def = [{"name": f"col_{c+1}", "data_type": "string"} for c in range(num_cols)]
+                    rows_data = []
+                    for row in item.rows:
+                        row_cells = [cell.text.replace("\n", " ").strip() for cell in row.cells]
+                        if len(row_cells) < num_cols:
+                            row_cells.extend([""] * (num_cols - len(row_cells)))
+                        elif len(row_cells) > num_cols:
+                            row_cells = row_cells[:num_cols]
+                        rows_data.append(row_cells)
+                    
+                    payload = {
+                        "sheet_name": f"Table {table_idx+1}",
+                        "columns": columns_def,
+                        "rows": rows_data,
+                        "formula_cells": [],
+                        "formula_policy": {}
+                    }
+                    
                     unit = SourceUnit(
                         unit_id=table_unit_id,
                         unit_type="row_group",
                         content=table_content,
                         metadata={
                             "section": current_section_title,
-                            "table_index": table_idx + 1
+                            "table_index": table_idx + 1,
+                            "table_payload": payload
                         },
                         citation_locator=table_citation
                     )
