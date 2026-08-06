@@ -339,7 +339,13 @@ def test_registry_routing():
 # ==========================================================
 # I2-INT02: Backend failure recovery
 # ==========================================================
-def test_services_question():
+@patch("app.agents.graph.graph.invoke")
+def test_services_question(mock_graph_invoke):
+    mock_graph_invoke.return_value = {
+        "final_answer": "stubbed answer",
+        "llm_call_count": 0,
+        "execution_trace": []
+    }
     res = handle_question(
         question_text="What is this?",
         user_id="user_123",
@@ -347,6 +353,7 @@ def test_services_question():
         authorized_manifest=["doc_1", "doc_2"]
     )
     assert res["status"] == "processing"
+    assert res["final_answer"] == "stubbed answer"
     
     with pytest.raises(ValueError, match="Question text cannot be empty"):
         handle_question("", "user_123", "session_456", ["doc_1"])
@@ -542,6 +549,68 @@ def test_excel_empty_rows_handling():
         size_bytes=1024
     )
     validate_upload_request(req, xlsx_bytes, 0)
+
+def test_pdf_pptx_duplicate_pages_regression():
+    from app.ingestion.documents import PDFParser, PPTXParser
+    from app.storage.indexing import _prepare_units, IndexingProfiles
+    from unittest.mock import MagicMock, patch
+    
+    # 1. Test PDFParser duplicate page ID generation
+    pdf_parser = PDFParser()
+    mock_pdf_doc = MagicMock()
+    mock_pdf_page = MagicMock()
+    mock_pdf_page.get_text.return_value = "Identical Content"
+    mock_pdf_page.find_tables.return_value = []
+    mock_pdf_doc.__len__.return_value = 2
+    mock_pdf_doc.__getitem__.side_effect = [mock_pdf_page, mock_pdf_page, mock_pdf_page, mock_pdf_page]
+    
+    with patch("fitz.open", return_value=mock_pdf_doc):
+        parsed_pdf1 = pdf_parser.parse(b"%PDF-1.4", "test.pdf")
+        parsed_pdf2 = pdf_parser.parse(b"%PDF-1.4", "test.pdf")
+        
+    assert len(parsed_pdf1.source_units) == 2
+    assert parsed_pdf1.source_units[0].unit_id != parsed_pdf1.source_units[1].unit_id
+    assert parsed_pdf1.source_units[0].metadata["page_number"] == 1
+    assert parsed_pdf1.source_units[0].citation_locator == "Page 1"
+    assert parsed_pdf1.source_units[1].metadata["page_number"] == 2
+    assert parsed_pdf1.source_units[1].citation_locator == "Page 2"
+    assert parsed_pdf1.source_units[0].unit_id == parsed_pdf2.source_units[0].unit_id
+    assert parsed_pdf1.source_units[1].unit_id == parsed_pdf2.source_units[1].unit_id
+
+    # 2. Test PPTXParser duplicate slide ID generation
+    pptx_parser = PPTXParser()
+    mock_prs = MagicMock()
+    mock_slide = MagicMock()
+    mock_shape = MagicMock()
+    mock_shape.text = "Identical PPTX Slide Content"
+    mock_shape.has_table = False
+    mock_slide.shapes = [mock_shape]
+    mock_slide.has_notes_slide = False
+    mock_prs.slides = [mock_slide, mock_slide]
+    
+    with patch("app.ingestion.documents.Presentation", return_value=mock_prs):
+        parsed_pptx1 = pptx_parser.parse(b"PK\x03\x04dummy", "test.pptx")
+        parsed_pptx2 = pptx_parser.parse(b"PK\x03\x04dummy", "test.pptx")
+        
+    assert len(parsed_pptx1.source_units) == 2
+    assert parsed_pptx1.source_units[0].unit_id != parsed_pptx1.source_units[1].unit_id
+    assert parsed_pptx1.source_units[0].metadata["slide_number"] == 1
+    assert parsed_pptx1.source_units[0].citation_locator == "Slide 1"
+    assert parsed_pptx1.source_units[1].metadata["slide_number"] == 2
+    assert parsed_pptx1.source_units[1].citation_locator == "Slide 2"
+    assert parsed_pptx1.source_units[0].unit_id == parsed_pptx2.source_units[0].unit_id
+    assert parsed_pptx1.source_units[1].unit_id == parsed_pptx2.source_units[1].unit_id
+
+    # 3. Repeated-page PDF can pass the parser-to-storage handoff test
+    profiles = IndexingProfiles(
+        processing_profile_id="p1",
+        normalization_profile_id="n1",
+        chunking_profile_id="c1"
+    )
+    prepared = _prepare_units(parsed_pdf1, profiles)
+    assert len(prepared) == 2
+    assert prepared[0].external_unit_id != prepared[1].external_unit_id
+
 
 
 

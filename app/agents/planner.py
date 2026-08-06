@@ -48,7 +48,24 @@ Output STRICT JSON matching this schema (no markdown, no extra keys):
   "tasks": ["<sub-task 1>", "<sub-task 2>", ...],
   "required_evidence_types": ["<text|table|las|...>"],
   "candidate_document_ids": ["<id from authorized list>"],
-  "calculation_requirements": null | {"operation": "...", "columns": [...], "filters": {...}},
+  "calculation_requirements": null | {
+    "file_id": "<required: ID from authorized list>",
+    "operation": "<required: operation name>",
+    "table_id": "<optional>",
+    "sheet_name": "<optional>",
+    "columns": ["<optional list of columns>"],
+    "column": "<optional single column>",
+    "filters": {"<optional column>": "<value>"},
+    "group_column": "<optional>",
+    "sum_column": "<optional>",
+    "start_row_id": "<optional>",
+    "start_column": "<optional>",
+    "end_row_id": "<optional>",
+    "end_column": "<optional>",
+    "depth_start": "<optional>",
+    "depth_end": "<optional>",
+    "curve": "<optional>"
+  },
   "comparison_required": true | false,
   "conflict_check_required": true | false
 }

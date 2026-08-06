@@ -224,14 +224,15 @@ def test_i6_e2e01_full_graph_route():
 @patch("app.agents.tabular_agent._call_calculation_tool")
 def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm_class):
     """
-    Verify Agent 3 forces deterministic source parameters and properly 
-    passes through calculation errors without hallucinating a success.
+    Verify Agent 3 forces deterministic source parameters and properly
+    locks source fields during a correction retry.
     """
     mock_llm = MagicMock()
     mock_llm_class.return_value = mock_llm
-    
-    # 1) LLM requests calculate_percentage_change with correct grid coords
-    mock_llm.invoke.return_value.content = '''
+
+    # 1) First LLM call requests calculate_percentage_change
+    mock_response_1 = MagicMock()
+    mock_response_1.content = '''
     {
       "operation": "calculate_percentage_change",
       "arguments": {
@@ -246,7 +247,25 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm
     }
     '''
     
-    # Tool returns an error packet
+    # 2) Second LLM call (retry) tries to hallucinate a new file_id and table_id
+    mock_response_2 = MagicMock()
+    mock_response_2.content = '''
+    {
+      "operation": "calculate_percentage_change",
+      "arguments": {
+        "file_id": "hallucinated-file",
+        "table_id": "hallucinated-table",
+        "start_row_id": "r1",
+        "start_column": "Revenue",
+        "end_row_id": "r2",
+        "end_column": "Revenue",
+        "filters": {"some_filter": "value"}
+      }
+    }
+    '''
+    mock_llm.invoke.side_effect = [mock_response_1, mock_response_2]
+
+    # First tool call returns an error packet
     error_packet = CalculationPacket(
         operation="calculate_percentage_change",
         inputs={},
@@ -255,8 +274,17 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm
         status="error",
         error_message="Invalid grid coordinates."
     )
-    mock_call_tool.return_value = error_packet
     
+    # Second tool call returns a success packet
+    success_packet = CalculationPacket(
+        operation="calculate_percentage_change",
+        inputs={},
+        result=10.5,
+        source_file="file-123",
+        status="success",
+    )
+    mock_call_tool.side_effect = [error_packet, success_packet]
+
     plan = PlannerOutput(
         tasks=["calculate percentage change for revenue"],
         query_type="calculation",
@@ -265,24 +293,28 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_llm
         calculation_requirements={
             "file_id": "file-123", 
             "operation": "calculate_percentage_change",
+            "table_id": "table-456",
             "start_row_id": "r1",
             "start_column": "Revenue",
             "end_row_id": "r2",
             "end_column": "Revenue"
         }
     )
-    
-    packets, _, _ = run_tabular_agent(plan, "u1", "s1", ["file-123"], calculation_correction_count=MAX_CALC_CORRECTIONS)
-    
-    # Assert Agent 3 extracted the JSON properly and passed it to the tool
-    args_passed = mock_call_tool.call_args[1]["arguments"]
-    assert "start_row_id" in args_passed
-    assert "table_id" in args_passed
-    
-    # Assert Agent 3 propagated the error without fabricating a success packet
+
+    # Call with correction count 0 to allow exactly 1 retry
+    packets, new_count, extra_calls = run_tabular_agent(plan, "u1", "s1", ["file-123"], calculation_correction_count=0)
+
+    assert extra_calls == 2
+    assert new_count == 1
     assert len(packets) == 1
-    assert packets[0].status == "error"
-    assert packets[0].error_message == "Invalid grid coordinates."
+    assert packets[0].status == "success"
+    
+    # Verify Agent 3 passed the original locked fields into the second tool call, overriding the LLM's hallucination
+    args_passed_second_call = mock_call_tool.call_args_list[1][1]["arguments"]
+    assert args_passed_second_call["file_id"] == "file-123"
+    assert args_passed_second_call["table_id"] == "table-456"
+    assert args_passed_second_call["start_row_id"] == "r1"
+    assert "some_filter" in args_passed_second_call.get("filters", {})
 
 
 # ─────────────────────────────────────────────────────────────────────────────

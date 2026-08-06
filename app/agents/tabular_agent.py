@@ -76,20 +76,24 @@ Output STRICT JSON with exactly these fields:
     "table_id": "<ID of the specific table in the file, if applicable>",
     "sheet_name": "<name of the sheet, if applicable>",
     "column": "<column name if applicable>",
+    "columns": ["<list of columns for comparison, if applicable>"],
     "filters": {"<column>": "<value>"} or null,
-    "group_by": "<column>" or null,
+    "group_column": "<column to group by>" or null,
+    "sum_column": "<column to sum>" or null,
     "start_row_id": "<row_id of the starting value for percentage change>" or null,
     "start_column": "<column name of the starting value>" or null,
     "end_row_id": "<row_id of the ending value for percentage change>" or null,
     "end_column": "<column name of the ending value>" or null,
     "depth_start": <number> or null,
-    "depth_end": <number> or null
+    "depth_end": <number> or null,
+    "curve": "<name of LAS curve>" or null
   }
 }
 
 Rules:
 - Respond ONLY with valid JSON. No explanation, no markdown.
 - operation MUST be exactly one of the listed tool names.
+- The file_id MUST be chosen from the provided Authorized File IDs.
 - Do NOT invent new tools or operations.
 - Do NOT write SQL, Python or arbitrary code.
 """
@@ -159,6 +163,8 @@ def _call_calculation_tool(
 def _select_tool(
     calculation_requirements: Dict[str, Any],
     task: str,
+    authorized_manifest: List[str],
+    locked_file_id: Optional[str] = None,
 ) -> Tuple[str, Dict[str, Any]]:
     """
     Uses the LLM to decide which approved tool and arguments to use.
@@ -169,6 +175,11 @@ def _select_tool(
     Tuple[str, Dict[str, Any]]
         (operation_name, arguments_dict)
     """
+    # Deterministic fallback: if locked_file_id is provided, or there is only 1 file
+    forced_file_id = locked_file_id
+    if not forced_file_id and len(authorized_manifest) == 1:
+        forced_file_id = authorized_manifest[0]
+
     llm = ChatOllama(
         model=settings.CHAT_MODEL,
         base_url=settings.OLLAMA_BASE_URL,
@@ -183,6 +194,7 @@ def _select_tool(
         HumanMessage(
             content=(
                 f"Task: {task}\n\n"
+                f"Authorized File IDs: {json.dumps(authorized_manifest)}\n"
                 f"Calculation requirements: {json.dumps(reqs_dump)}\n\n"
                 f"Select the appropriate tool and arguments."
             )
@@ -204,11 +216,33 @@ def _select_tool(
             )
             return "inspect_schema", {}
 
-        return operation, arguments if isinstance(arguments, dict) else {}
+        if not isinstance(arguments, dict):
+            arguments = {}
+
+        # Enforce deterministic locking
+        if forced_file_id:
+            arguments["file_id"] = forced_file_id
+        
+        # Verify file_id is in authorized_manifest
+        if arguments.get("file_id") not in authorized_manifest:
+            logger.warning(f"LLM hallucinated unauthorized file_id {arguments.get('file_id')}")
+            return "inspect_schema", {"file_id": authorized_manifest[0] if authorized_manifest else ""}
+
+        arguments["operation"] = operation
+
+        # Validate against the contract
+        from app.contracts import validate_calculation_request
+        try:
+            validate_calculation_request(arguments)
+        except Exception as ve:
+            logger.warning(f"Validation failed for calculation arguments: {ve}")
+            return "inspect_schema", {"file_id": arguments.get("file_id")}
+
+        return operation, arguments
 
     except (json.JSONDecodeError, AttributeError) as exc:
         logger.warning("LLM tool selection failed (%s); falling back to inspect_schema", exc)
-        return "inspect_schema", {}
+        return "inspect_schema", {"file_id": forced_file_id or (authorized_manifest[0] if authorized_manifest else "")}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -266,6 +300,7 @@ def run_tabular_agent(
     operation, arguments = _select_tool(
         calculation_requirements=calc_reqs,
         task=task_text,
+        authorized_manifest=authorized_manifest,
     )
     extra_llm_calls += 1  # _select_tool makes one LLM call
 
@@ -302,13 +337,33 @@ def run_tabular_agent(
         )
 
         # Retry with a slightly different approach: include the error message
-        retry_reqs = dict(calc_reqs)
+        # Convert to dict if it's a Pydantic model
+        if hasattr(calc_reqs, "model_dump"):
+            retry_reqs = calc_reqs.model_dump()
+        else:
+            retry_reqs = dict(calc_reqs)
+            
         retry_reqs["_previous_error"] = packet.error_message
+        
+        # Freeze source identities to prevent hallucinating a successful result on a different file
+        locked_file_id = arguments.get("file_id")
+        locked_fields = ["table_id", "sheet_name", "start_row_id", "start_column", "end_row_id", "end_column", "curve"]
+        for field in locked_fields:
+            if field in arguments:
+                retry_reqs[field] = arguments[field]
 
         operation2, arguments2 = _select_tool(
             calculation_requirements=retry_reqs,
             task=f"RETRY: {task_text} (previous error: {packet.error_message})",
+            authorized_manifest=authorized_manifest,
+            locked_file_id=locked_file_id,
         )
+        
+        # Restore locked fields into arguments2 to ensure LLM didn't overwrite them
+        for field in locked_fields:
+            if field in arguments:
+                arguments2[field] = arguments[field]
+                
         extra_llm_calls += 1  # correction attempt is another LLM call
 
         packet2 = _call_calculation_tool(
