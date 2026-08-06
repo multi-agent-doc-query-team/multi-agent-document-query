@@ -223,6 +223,8 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
     if not authorized_manifest:
         raise ValueError("No files available in the current session manifest to answer the question.")
         
+    from app.agents.graph import graph, make_initial_state
+
     # 1. Initialize the state
     initial_state = make_initial_state(
         user_id=user_id,
@@ -231,8 +233,7 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
         question=question_text,
     )
 
-    # 2. Build and invoke the graph
-    graph = build_graph()
+    # 2. Invoke the graph
     final_state = graph.invoke(initial_state)
 
     # 3. Return the final answer and trace (if available)

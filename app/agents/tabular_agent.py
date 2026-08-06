@@ -73,11 +73,15 @@ Output STRICT JSON with exactly these fields:
   "operation": "<one of the tools above>",
   "arguments": {
     "file_id": "<ID of the target document/table>",
+    "table_id": "<ID of the specific table in the file, if applicable>",
+    "sheet_name": "<name of the sheet, if applicable>",
     "column": "<column name if applicable>",
     "filters": {"<column>": "<value>"} or null,
     "group_by": "<column>" or null,
-    "value_a": <number> or null,
-    "value_b": <number> or null,
+    "start_row_id": "<row_id of the starting value for percentage change>" or null,
+    "start_column": "<column name of the starting value>" or null,
+    "end_row_id": "<row_id of the ending value for percentage change>" or null,
+    "end_column": "<column name of the ending value>" or null,
     "depth_start": <number> or null,
     "depth_end": <number> or null
   }
@@ -172,12 +176,14 @@ def _select_tool(
         format="json",
     )
 
+    reqs_dump = calculation_requirements.model_dump() if hasattr(calculation_requirements, "model_dump") else calculation_requirements
+    
     messages = [
         SystemMessage(content=_TOOL_SELECTION_PROMPT),
         HumanMessage(
             content=(
                 f"Task: {task}\n\n"
-                f"Calculation requirements: {json.dumps(calculation_requirements)}\n\n"
+                f"Calculation requirements: {json.dumps(reqs_dump)}\n\n"
                 f"Select the appropriate tool and arguments."
             )
         ),
@@ -271,7 +277,15 @@ def run_tabular_agent(
         authorized_manifest=authorized_manifest,
     )
 
-    if packet is not None:
+    if packet and packet.status == "error":
+        # Agent 3 must not fabricate a fix; simply log and return the error packet.
+        logger.error(
+            "Calculation operation=%r returned error: %s",
+            operation,
+            packet.error_message,
+        )
+        all_packets.append(packet)
+    elif packet:
         all_packets.append(packet)
 
     # ── Correction attempt (if first failed and limit allows) ─────────────
@@ -305,8 +319,14 @@ def run_tabular_agent(
             authorized_manifest=authorized_manifest,
         )
 
-        if packet2 is not None:
-            # Replace the failed packet with the retry result
+        if packet2 and packet2.status == "error":
+            logger.error(
+                "Correction operation=%r returned error: %s",
+                operation2,
+                packet2.error_message,
+            )
+            all_packets[-1] = packet2
+        elif packet2:
             all_packets[-1] = packet2
 
     logger.info(

@@ -361,6 +361,7 @@ def node_validation(state: GraphState) -> Dict[str, Any]:
             evidence_packets=state["evidence_packets"],
             calculation_packets=state["calculation_packets"],
             authorized_manifest=state["authorized_manifest"],
+            tasks=state["planner_output"].tasks if state.get("planner_output") else [],
         )
     except (ImportError, NotImplementedError):
         validation_errors = []  # stub: pass-through
