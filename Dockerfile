@@ -2,7 +2,7 @@
 # Intern 8 — Dockerfile for the multi-agent-document-query application
 # ─────────────────────────────────────────────────────────────────────────────
 # Base image: Python 3.11 slim (matches pyproject.toml requirement >=3.11,<3.14)
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 # Metadata
 LABEL maintainer="Intern 8 — QA/Docker"
