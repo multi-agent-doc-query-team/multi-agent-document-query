@@ -97,7 +97,7 @@ def test_upload_limits():
     )
     mock_wb = MagicMock()
     mock_sheet = MagicMock()
-    mock_sheet.nrows = 5001
+    mock_sheet.nrows = 5002
     mock_wb.sheets.return_value = [mock_sheet]
     with patch("xlrd.open_workbook", return_value=mock_wb):
         with pytest.raises(ValidationError, match="Excel file exceeds the 5,000-row limit"):
@@ -273,4 +273,107 @@ def test_registry_autoloading():
     assert "application/vnd.openxmlformats-officedocument.presentationml.presentation" in registry._adapters
     assert "application/vnd.ms-powerpoint" in registry._adapters
     assert "application/vnd.openxmlformats-officedocument.wordprocessingml.document" in registry._adapters
+
+
+# ==========================================================
+# APP_DEBUG and Tabular cumulative row validation tests
+# ==========================================================
+def test_app_debug_config():
+    from app.config import Settings
+    # APP_DEBUG=true loads as True
+    s1 = Settings(APP_DEBUG="true")
+    assert s1.APP_DEBUG is True
+    assert s1.DEBUG is True
+    
+    # APP_DEBUG=false loads as False
+    s2 = Settings(APP_DEBUG="false")
+    assert s2.APP_DEBUG is False
+    assert s2.DEBUG is False
+
+def test_csv_upload_limit_excluding_header():
+    from app.services import check_csv_rows, validate_upload_request, ValidationError
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.csv",
+        content_type="text/csv",
+        size_bytes=1024
+    )
+    
+    # 5000 data rows + 1 header row = 5001 lines -> count is 5000 -> accepted
+    ok_csv_bytes = b"col1,col2\n" + b"1,2\n" * 5000
+    validate_upload_request(req, ok_csv_bytes, 0)
+    
+    # 5001 data rows + 1 header row = 5002 lines -> count is 5001 -> rejected
+    bad_csv_bytes = b"col1,col2\n" + b"1,2\n" * 5001
+    with pytest.raises(ValidationError, match="CSV file exceeds the 5,000-row limit"):
+        validate_upload_request(req, bad_csv_bytes, 0)
+
+def test_excel_upload_limit_cumulative_excluding_header():
+    from app.services import validate_upload_request, ValidationError
+    req = UploadRequest(
+        user_id="user_123",
+        session_id="session_456",
+        filename="test.xlsx",
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        size_bytes=1024
+    )
+    
+    # Mock TabularParser to return specific cumulative source unit row counts
+    from app.contracts import ParsedDocument, SourceUnit
+    mock_doc = ParsedDocument(
+        document_id="doc_mock",
+        detected_type="application/vnd.ms-excel",
+        parser_version="mock",
+        complete_normalized_content="mock",
+        source_units=[
+            SourceUnit(
+                unit_id="u1",
+                unit_type="sheet",
+                content="mock",
+                metadata={"rows": 2501}, # 2500 data rows
+                citation_locator="Sheet1"
+            ),
+            SourceUnit(
+                unit_id="u2",
+                unit_type="sheet",
+                content="mock",
+                metadata={"rows": 2501}, # 2500 data rows
+                citation_locator="Sheet2"
+            )
+        ]
+    )
+    
+    with patch("app.ingestion.tabular.TabularParser.parse", return_value=mock_doc):
+        # 5000 cumulative data rows -> accepted
+        validate_upload_request(req, b"dummy", 0)
+        
+    # Mock to return 5001 cumulative data rows -> rejected
+    mock_doc_bad = ParsedDocument(
+        document_id="doc_mock",
+        detected_type="application/vnd.ms-excel",
+        parser_version="mock",
+        complete_normalized_content="mock",
+        source_units=[
+            SourceUnit(
+                unit_id="u1",
+                unit_type="sheet",
+                content="mock",
+                metadata={"rows": 2501}, # 2500 data rows
+                citation_locator="Sheet1"
+            ),
+            SourceUnit(
+                unit_id="u2",
+                unit_type="sheet",
+                content="mock",
+                metadata={"rows": 2502}, # 2501 data rows
+                citation_locator="Sheet2"
+            )
+        ]
+    )
+    
+    with patch("app.ingestion.tabular.TabularParser.parse", return_value=mock_doc_bad):
+        with pytest.raises(ValidationError, match="Excel file exceeds the 5,000-row limit"):
+            validate_upload_request(req, b"dummy", 0)
+
 
