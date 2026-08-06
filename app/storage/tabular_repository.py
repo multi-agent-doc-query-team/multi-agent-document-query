@@ -88,6 +88,9 @@ class AuthorizedTable:
     rows: tuple[TabularRow, ...]
     formula_cells: tuple[TabularFormulaCell, ...]
     formula_policy: dict[str, object]
+    depth_column: str | None = None
+    depth_unit: str | None = None
+    null_value: object | None = None
 
 
 _AUTHORIZED_TABLE_SQL = """
@@ -287,7 +290,18 @@ def _build_authorized_table(
         rows=rows,
         formula_cells=formula_cells,
         formula_policy=formula_policy,
+        depth_column=_optional_text(payload.get("depth_column")),
+        depth_unit=_optional_text(payload.get("depth_unit")),
+        null_value=payload.get("null_value"),
     )
+
+
+def _optional_text(value: object) -> str | None:
+    """Normalize an optional persisted text field without inventing a value."""
+    if value is None:
+        return None
+    normalized = str(value).strip()
+    return normalized or None
 
 
 def _parse_columns(
