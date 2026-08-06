@@ -12,7 +12,7 @@ from app.config import (
     MAX_SYNTHESIS_REVISIONS,
     MAX_CALC_CORRECTIONS,
 )
-from app.contracts import PlannerOutput, EvidencePacket, CalculationPacket
+from app.contracts import PlannerOutput, EvidencePacket, CalculationPacket, Task
 from app.agents.graph import (
     GraphState,
     make_initial_state,
@@ -31,7 +31,7 @@ def test_i6_u01_planner_manifest_restriction():
     """Ensure the planner cannot authorize documents outside the manifest."""
     plan_dict = {
         "query_type": "textual",
-        "tasks": ["Task 1"],
+        "tasks": [{"task_id": "T1", "description": "Task 1", "is_required": True}],
         "required_evidence_types": [],
         "candidate_document_ids": ["doc1", "doc2", "unauthorized_doc"],
         "calculation_requirements": None,
@@ -57,7 +57,7 @@ def test_i6_u02_evidence_agent_policy(mock_reformulate, mock_retrieve):
     
     plan = PlannerOutput(
         query_type="textual",
-        tasks=["Find stuff"],
+        tasks=[Task(task_id="T1", description="Find stuff", is_required=True)],
         required_evidence_types=["text"],
         candidate_document_ids=["doc1"],
         calculation_requirements=None,
@@ -226,32 +226,56 @@ def test_i6_int02_tabular_agent_deterministic_selection(mock_call_tool, mock_lis
     """
     Verify Agent 3 forces deterministic source parameters and rejects unauthorized sources.
     """
-    def make_plan(**kwargs):
-        base_reqs = {
-            "file_id": "file-123", 
-            "operation": "calculate_percentage_change",
-            "table_id": "table-456",
-            "start_row_id": "row-plan-1",
-            "start_column": "Revenue",
-            "end_row_id": "r2",
-            "end_column": "Revenue"
-        }
-        base_reqs.update(kwargs)
-        return PlannerOutput(
-            tasks=["calculate percentage change for revenue"],
-            query_type="calculation",
-            required_evidence_types=["tabular"],
-            candidate_document_ids=[],
-            calculation_requirements=base_reqs
-        )
+    mock_llm = MagicMock()
+    mock_llm_class.return_value = mock_llm
 
-    mock_table = MagicMock()
-    mock_table.table_id = "table-456"
-    mock_table.sheet_name = "Q3"
+    # 1) First LLM call requests calculate_percentage_change
+    mock_response_1 = MagicMock()
+    mock_response_1.content = '''
+    {
+      "operation": "calculate_percentage_change",
+      "arguments": {
+        "file_id": "file-123",
+        "table_id": "table-456",
+        "sheet_name": "Q3",
+        "start_row_id": "r1",
+        "start_column": "Revenue",
+        "end_row_id": "r2",
+        "end_column": "Revenue"
+      }
+    }
+    '''
     
-    # 1. Valid table_id accepted, adversarial row override prevented
-    mock_list_tables.return_value = [mock_table]
-    mock_call_tool.return_value = CalculationPacket(
+    # 2) Second LLM call (retry) tries to hallucinate a new file_id and table_id
+    mock_response_2 = MagicMock()
+    mock_response_2.content = '''
+    {
+      "operation": "calculate_percentage_change",
+      "arguments": {
+        "file_id": "hallucinated-file",
+        "table_id": "hallucinated-table",
+        "start_row_id": "r1",
+        "start_column": "Revenue",
+        "end_row_id": "r2",
+        "end_column": "Revenue",
+        "filters": {"some_filter": "value"}
+      }
+    }
+    '''
+    mock_llm.invoke.side_effect = [mock_response_1, mock_response_2]
+
+    # First tool call returns an error packet
+    error_packet = CalculationPacket(
+        operation="calculate_percentage_change",
+        inputs={},
+        result=None,
+        source_file="file-123",
+        status="error",
+        error_message="Invalid grid coordinates."
+    )
+    
+    # Second tool call returns a success packet
+    success_packet = CalculationPacket(
         operation="calculate_percentage_change",
         inputs={},
         result=10.5,
@@ -351,7 +375,7 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
     from app.agents.graph import node_planner, node_document_evidence
     
     mock_planner.return_value = PlannerOutput(
-        tasks=["t1"], 
+        tasks=[Task(task_id="t1", description="t1", is_required=True)], 
         query_type="textual",
         required_evidence_types=["textual"],
         candidate_document_ids=[], 
@@ -393,3 +417,44 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
         reformulation_count=0,
         llm_call_count=2
     )
+
+# ─────────────────────────────────────────────────────────────────────────────
+# I6-INT04: Node Validation Contract
+# ─────────────────────────────────────────────────────────────────────────────
+@patch("app.validation.checks.run_validation")
+def test_i6_int04_node_validation_contract(mock_run_validation):
+    """
+    Ensure node_validation passes the correct keyword arguments to run_validation,
+    including the required tasks list of Task objects.
+    """
+    from app.agents.graph import node_validation
+    
+    mock_run_validation.return_value = []
+    
+    plan = PlannerOutput(
+        query_type="textual",
+        tasks=[Task(task_id="T1", description="Test task", is_required=True)],
+        required_evidence_types=["text"],
+        candidate_document_ids=[],
+        calculation_requirements=None,
+        comparison_required=False,
+        conflict_check_required=False,
+    )
+    
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q"
+    )
+    state["planner_output"] = plan
+    
+    result = node_validation(state)
+    
+    # Assert run_validation was called with the correct tasks parameter
+    assert mock_run_validation.called
+    kwargs = mock_run_validation.call_args.kwargs
+    assert "tasks" in kwargs
+    assert isinstance(kwargs["tasks"], list)
+    assert len(kwargs["tasks"]) == 1
+    assert kwargs["tasks"][0].task_id == "T1"

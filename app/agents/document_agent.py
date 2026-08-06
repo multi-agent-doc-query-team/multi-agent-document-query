@@ -256,10 +256,10 @@ def run_document_agent(
     candidate_ids = planner_output.candidate_document_ids
 
     for task in planner_output.tasks:
-        # Use the task text as the initial search query
-        query = task
+        # Use the task description as the initial search query
+        query = task.description
 
-        logger.info("Document agent: searching for task=%r", task[:60])
+        logger.info("Document agent: searching for task=%r", task.description[:60])
 
         packets = _call_retrieval(
             query=query,
@@ -278,7 +278,7 @@ def run_document_agent(
             extra_llm_calls += 1  # each reformulation is one LLM call
             logger.info(
                 "Weak results for task=%r; reformulating (attempt %d/%d)",
-                task[:40],
+                task.description[:40],
                 current_reformulation_count,
                 MAX_REFORMULATIONS,
             )

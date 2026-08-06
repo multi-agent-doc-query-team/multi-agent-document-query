@@ -45,7 +45,13 @@ You have NO access to document content. You work only with:
 Output STRICT JSON matching this schema (no markdown, no extra keys):
 {
   "query_type": "<textual|calculation|hybrid>",
-  "tasks": ["<sub-task 1>", "<sub-task 2>", ...],
+  "tasks": [
+    {
+      "task_id": "<unique task ID, e.g., T1>",
+      "description": "<concise English sub-task description>",
+      "is_required": true
+    }
+  ],
   "required_evidence_types": ["<text|table|las|...>"],
   "candidate_document_ids": ["<id from authorized list>"],
   "calculation_requirements": null | {
@@ -76,7 +82,7 @@ Rules:
 - query_type is "hybrid" if it needs both.
 - candidate_document_ids MUST only contain IDs from the authorized list.
   If you are unsure which documents are relevant, return ALL authorized IDs.
-- tasks must be a non-empty list of concise English sub-tasks.
+- tasks must be a non-empty list of task objects, each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
 - calculation_requirements must be null unless query_type is "calculation" or "hybrid".
 - Respond ONLY with valid JSON. No explanation, no markdown fences.
 """
@@ -213,10 +219,15 @@ def _fallback_plan(authorized_manifest: List[str], question: str) -> PlannerOutp
     Returns a safe default plan when the LLM output cannot be validated.
     Searches all authorized documents with a single generic task.
     """
+    from app.contracts import Task
     logger.warning("Using fallback planner plan for question: %r", question[:80])
     return PlannerOutput(
         query_type="textual",
-        tasks=["Answer the user question using all available documents."],
+        tasks=[Task(
+            task_id="T_FALLBACK",
+            description="Answer the user question using all available documents.",
+            is_required=True
+        )],
         required_evidence_types=["text"],
         candidate_document_ids=list(authorized_manifest),
         calculation_requirements=None,
