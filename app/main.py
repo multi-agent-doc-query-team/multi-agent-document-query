@@ -541,7 +541,7 @@ with tab2:
                         error_msg = (
                             f"❌ **An error occurred while processing your question.**\n\n"
                             f"Details: `{e}`\n\n"
-                            "Please check that the AI service (Ollama) is running and try again."
+                            "Please check the error details. If it's a connection issue, ensure the AI service (Ollama) is running."
                         )
                         st.error(error_msg)
                         st.session_state.chat_history.append(

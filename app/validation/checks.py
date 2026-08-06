@@ -258,6 +258,8 @@ def run_validation(
     evidence_packets: List[EvidencePacket],
     calculation_packets: List[CalculationPacket],
     authorized_manifest: List[str],
+    user_id: str,
+    session_id: str,
     tasks: List[Task],
 ) -> List[str]:
     """
@@ -323,7 +325,7 @@ def run_validation(
         answer_text=final_answer.answer_text,
         citations=citations,
         calculations=calculations,
-        completed_task_ids=completed_task_ids or []
+        completed_task_ids=final_answer.completed_task_ids if hasattr(final_answer, 'completed_task_ids') else []
     )
 
     # 4. Create Manifest
