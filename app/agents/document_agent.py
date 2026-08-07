@@ -27,8 +27,8 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_groq import ChatGroq
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_ollama import ChatOllama
 
 from app.config import settings, MAX_REFORMULATIONS
 from app.contracts import EvidencePacket, PlannerOutput
@@ -119,10 +119,10 @@ def _call_retrieval(
                 attempt: int,
             ) -> str:
                 from langchain_core.messages import HumanMessage
-                from langchain_groq import ChatGroq
+                from langchain_ollama import ChatOllama
                 from app.config import settings
                 
-                llm = ChatGroq(model=settings.GROQ_CHAT_MODEL, api_key=settings.GROQ_API_KEY, temperature=0)
+                llm = ChatOllama(model=settings.CHAT_MODEL, base_url=settings.OLLAMA_BASE_URL, temperature=0)
                 prompt = f"Reformulate this search query for better retrieval (attempt {attempt}):\nOriginal: {original}\nPrevious: {previous_query}\n\nNew query:"
                 response = llm.invoke([HumanMessage(content=prompt)])
                 return response.content.strip()
@@ -153,6 +153,7 @@ def _call_retrieval(
                 ),
             ),
             top_k=8,
+            minimum_score=0.55,
         )
 
         logger.debug(f"[_call_retrieval] Request built, calling service.retrieve...")
@@ -196,10 +197,10 @@ def _reformulate_query(original_query: str, task_description: str) -> str:
     Uses the local Ollama model to produce one improved search query.
     Returns the reformulated query string.
     """
-    llm = ChatGroq(
-        model=settings.GROQ_CHAT_MODEL,
-        api_key=settings.GROQ_API_KEY,
-        temperature=0.0,
+    llm = ChatOllama(
+        model=settings.CHAT_MODEL,
+        base_url=settings.OLLAMA_BASE_URL,
+        temperature=0,
     )
 
     messages = [

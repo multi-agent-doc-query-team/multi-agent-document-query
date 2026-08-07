@@ -81,7 +81,6 @@ class GraphState(TypedDict):
     session_id: str                     # active session; sourced from server-side state
     authorized_manifest: List[str]      # list of user_file_id values for this session
     question: str                       # raw user question (untrusted text after this point)
-    chat_history: List[Dict[str, str]]  # Sliding window of past messages for context
 
     # ── Agent outputs ────────────────────────────────────────────────────────
     planner_output: Optional[PlannerOutput]
@@ -118,7 +117,6 @@ def make_initial_state(
     session_id: str,
     authorized_manifest: List[str],
     question: str,
-    chat_history: List[Dict[str, str]] = None,
 ) -> GraphState:
     """
     Returns a fully-initialised GraphState ready to be fed into the graph.
@@ -131,7 +129,6 @@ def make_initial_state(
         session_id=session_id,
         authorized_manifest=authorized_manifest,
         question=question,
-        chat_history=chat_history or [],
         # agent outputs
         planner_output=None,
         evidence_packets=[],
@@ -201,7 +198,6 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
         user_id=state["user_id"],
         session_id=state["session_id"],
         llm_call_count=new_call_count,
-        chat_history=state["chat_history"],
     )
 
     return {
@@ -213,21 +209,21 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Node 1B – Chit-Chat Bypass
+# Node 1B – Input Guardrail Bypass (Blocked)
 # ─────────────────────────────────────────────────────────────────────────────
-def node_chitchat(state: GraphState) -> Dict[str, Any]:
+def node_blocked(state: GraphState) -> Dict[str, Any]:
     """
-    Bypasses retrieval when planner detects conversational input.
+    Bypasses retrieval when planner detects out-of-domain or malicious input.
     """
     from app.contracts import FinalAnswer
     planner_output = state["planner_output"]
     return {
         "final_answer": FinalAnswer(
             decision="PASS",
-            answer_text=planner_output.chitchat_response or "Hello!",
+            answer_text=planner_output.blocked_response or "I cannot answer this query.",
             citations=[]
         ),
-        "execution_trace": _trace(state, "chitchat"),
+        "execution_trace": _trace(state, "blocked"),
     }
 
 
@@ -362,8 +358,6 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
             evidence_id_allowlist=state["evidence_id_allowlist"],
-            question=state["question"],
-            chat_history=state["chat_history"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – keeps graph runnable until Intern 7 delivers
@@ -491,8 +485,8 @@ def route_after_verification(
 # ─────────────────────────────────────────────────────────────────────────────
 def route_after_planner(state: GraphState) -> List[str]:
     planner_output = state.get("planner_output")
-    if planner_output and planner_output.query_type == "chitchat":
-        return ["chitchat"]
+    if planner_output and planner_output.query_type == "blocked":
+        return ["blocked"]
     # Parallel fan-out
     return ["document_evidence", "tabular_analysis"]
 
@@ -522,7 +516,7 @@ def build_graph():
 
     # Register nodes
     builder.add_node("planner", node_planner)
-    builder.add_node("chitchat", node_chitchat)
+    builder.add_node("blocked", node_blocked)
     builder.add_node("document_evidence", node_document_evidence)
     builder.add_node("tabular_analysis", node_tabular_analysis)
     builder.add_node("join", node_join)
@@ -534,16 +528,16 @@ def build_graph():
     builder.set_entry_point("planner")
 
     # ── Routing from planner ─────────────────────────────────────────────────
-    # If chitchat, goes straight to end.
+    # If blocked, goes straight to end.
     # Otherwise, parallel fan-out to document_evidence and tabular_analysis.
     builder.add_conditional_edges(
         "planner",
         route_after_planner,
-        ["chitchat", "document_evidence", "tabular_analysis"]
+        ["blocked", "document_evidence", "tabular_analysis"]
     )
     
-    # Chit-chat skips the entire pipeline
-    builder.add_edge("chitchat", END)
+    # Blocked skips the entire pipeline
+    builder.add_edge("blocked", END)
 
     # ── Both parallel branches converge at join ───────────────────────────────
     # LangGraph waits for BOTH to finish before executing join.
