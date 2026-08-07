@@ -23,7 +23,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
+from langchain_groq import ChatGroq
 from pydantic import ValidationError
 
 from app.config import settings
@@ -44,7 +44,8 @@ You have NO access to document content. You work only with:
 
 Output STRICT JSON matching this schema (no markdown, no extra keys):
 {
-  "query_type": "<textual|calculation|hybrid>",
+  "query_type": "<textual|calculation|hybrid|chitchat>",
+  "chitchat_response": "<Only if query_type is chitchat: respond conversationally here>",
   "tasks": [
     {
       "task_id": "<unique task ID, e.g., T1>",
@@ -82,7 +83,9 @@ Rules:
 - query_type is "hybrid" if it needs both.
 - candidate_document_ids MUST only contain IDs from the authorized list.
   If you are unsure which documents are relevant, return ALL authorized IDs.
-- tasks must be a non-empty list of task objects, each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
+- query_type is "chitchat" if the user is just saying hello, giving thanks, or acknowledging a past answer without asking a new question.
+- IF query_type is "chitchat", you MUST provide a conversational response in "chitchat_response" and set "tasks" to an empty list [].
+- tasks must be a non-empty list of task objects (unless chitchat), each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
 - calculation_requirements must be null unless query_type is "calculation" or "hybrid".
 - Respond ONLY with valid JSON. No explanation, no markdown fences.
 """
@@ -97,22 +100,25 @@ def run_planner(
     user_id: str,
     session_id: str,
     llm_call_count: int,
+    chat_history: List[Dict[str, str]] = None,
 ) -> PlannerOutput:
     """
-    Calls the local Ollama model and returns a validated PlannerOutput.
+    Invokes the LLM to generate a plan.
 
     Parameters
     ----------
     question : str
-        The raw user question.  Treated as untrusted text after this point.
+        The raw question from the user.
     authorized_manifest : List[str]
-        Immutable list of user_file_id values for the current session.
+        A list of file IDs this user is currently authorized to access.
     user_id : str
         The current user ID.
     session_id : str
         The current session ID.
     llm_call_count : int
         Current LLM call count (already incremented by graph.py).
+    chat_history : List[Dict[str, str]], optional
+        Sliding window of recent chat messages.
 
     Returns
     -------
@@ -124,16 +130,25 @@ def run_planner(
 
     schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
 
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
+    llm = ChatGroq(
+        model=settings.GROQ_CHAT_MODEL,
+        api_key=settings.GROQ_API_KEY,
         temperature=0,       # deterministic planning
-        format="json",       # enforce JSON output mode
+        model_kwargs={"response_format": {"type": "json_object"}},
     )
+
+    history_text = ""
+    if chat_history:
+        history_text = "Recent Conversation History (for context):\n"
+        for msg in chat_history:
+            role = "User" if msg["role"] == "user" else "System"
+            history_text += f"{role}: {msg['content'][:200]}...\n"
+        history_text += "\n"
 
     user_message = (
         f"Authorized document IDs: {json.dumps(authorized_manifest)}\n\n"
         f"{schema_context}\n"
+        f"{history_text}"
         f"User question: {question}"
     )
 

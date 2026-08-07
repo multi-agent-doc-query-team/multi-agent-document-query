@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator, field_validator
 from typing import List, Optional, Any, Dict, Literal, TypedDict
 from datetime import datetime
 
@@ -190,10 +190,11 @@ class Task(BaseModel):
 
 
 class PlannerOutput(BaseModel):
-    query_type: Literal["textual", "calculation", "hybrid"]
-    tasks: List[Task]
-    required_evidence_types: List[str]
-    candidate_document_ids: List[str]
+    query_type: Literal["textual", "calculation", "hybrid", "chitchat"]
+    chitchat_response: Optional[str] = Field(default=None)
+    tasks: List[Task] = Field(default_factory=list)
+    required_evidence_types: List[str] = Field(default_factory=list)
+    candidate_document_ids: List[str] = Field(default_factory=list)
     calculation_requirements: Optional[CalculationRequest] = None
     comparison_required: bool = False
     conflict_check_required: bool = False
@@ -222,6 +223,11 @@ class PlannerOutput(BaseModel):
         qtype = data.get("query_type")
         calc_req = data.get("calculation_requirements")
         
+        if qtype == "chitchat":
+            if not data.get("chitchat_response"):
+                raise ValueError("Query type 'chitchat' requires a 'chitchat_response'.")
+            return data
+
         if qtype in {"calculation", "hybrid"}:
             if calc_req is None:
                 raise ValueError(f"Query type '{qtype}' requires 'calculation_requirements'.")
@@ -244,7 +250,7 @@ class PlannerOutput(BaseModel):
                         if cand_ids and isinstance(cand_ids, list) and len(cand_ids) > 0:
                             calc_req["file_id"] = cand_ids[0]
                         else:
-                            calc_req["file_id"] = "doc-001"
+                            raise ValueError("Calculation requirements must include a file_id, or candidate_document_ids must not be empty.")
         elif qtype == "textual":
             if calc_req is not None:
                 raise ValueError("Calculation requirements must be null for textual queries.")
@@ -293,6 +299,46 @@ class FinalAnswer(BaseModel):
     partial_answers: List[str] = Field(default_factory=list)
     missing_evidence: List[str] = Field(default_factory=list)
     citations: List[str] = Field(default_factory=list)
+    completed_task_ids: List[str] = Field(default_factory=list)
+
+    @field_validator("citations", "confirmed_findings", "calculated_findings", "conflicting_sources", "partial_answers", "missing_evidence", mode="before")
+    @classmethod
+    def coerce_to_strings(cls, v: Any) -> Any:
+        import json
+        if not isinstance(v, list):
+            return v
+        
+        import re
+        result = []
+        for item in v:
+            if isinstance(item, str):
+                item_str = item.strip()
+                if item_str.startswith("{") and item_str.endswith("}"):
+                    try:
+                        item = json.loads(item_str)
+                    except json.JSONDecodeError:
+                        # Fallback: try to regex extract "citation": "..."
+                        match = re.search(r'"citation"\s*:\s*"([^"]+)"', item_str)
+                        if match:
+                            result.append(match.group(1))
+                            continue
+                        
+            if isinstance(item, str):
+                result.append(item)
+            elif isinstance(item, dict):
+                # Try to extract the most meaningful string field
+                if "citation" in item:
+                    result.append(str(item["citation"]))
+                elif "text" in item:
+                    result.append(str(item["text"]))
+                elif "value" in item:
+                    result.append(str(item["value"]))
+                else:
+                    # Fallback to json dump
+                    result.append(json.dumps(item))
+            else:
+                result.append(str(item))
+        return result
 
 
 class Citation(BaseModel):

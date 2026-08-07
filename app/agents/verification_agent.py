@@ -23,8 +23,8 @@ import json
 import logging
 from typing import List, Literal, Optional, Tuple
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
+from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_groq import ChatGroq
 from pydantic import BaseModel
 
 from app.config import settings
@@ -109,10 +109,11 @@ def run_verification(
         return "ABSTAIN", None
 
     try:
-        llm = ChatOllama(
-            model=settings.CHAT_MODEL,
-            base_url=settings.OLLAMA_BASE_URL,
-            temperature=0.0,
+        llm = ChatGroq(
+            model=settings.GROQ_CHAT_MODEL,
+            api_key=settings.GROQ_API_KEY,
+            temperature=0,
+            model_kwargs={"response_format": {"type": "json_object"}},
         )
 
         verification_input = {

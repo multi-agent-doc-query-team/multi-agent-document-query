@@ -6,6 +6,14 @@ import asyncio
 from collections.abc import Sequence
 from uuid import UUID
 
+import logging
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(handler)
+
 from app.retrieval.authorization import AuthorizedContext
 from app.retrieval.citations import stable_evidence_id
 from app.retrieval.search import (
@@ -142,6 +150,9 @@ class PostgresRetrievalRepository:
         keyword_weight: float,
         vector_weight: float,
     ) -> tuple[RetrievalHit, ...]:
+        import logging
+        logger = logging.getLogger(__name__)
+        
         from app.config import settings
         from app.storage.hashing import build_profile_id
         chunking_profile_id = build_profile_id(
@@ -152,6 +163,8 @@ class PostgresRetrievalRepository:
                 "strategy": "typed-table-or-ordered-character-window",
             },
         )
+
+        logger.debug(f"[_hybrid_search] user_id={context.active_user_id}, session_id={context.active_session_id}, manifest_ids={list(context.authorized_manifest_user_file_ids)}, embedding_model_id={embedding_model_id}, chunking_profile_id={chunking_profile_id}")
 
         parameters = {
             "user_id": context.active_user_id,
@@ -177,7 +190,9 @@ class PostgresRetrievalRepository:
                 parameters,
             ).fetchall()
 
-        hits: list[RetrievalHit] = []
+        logger.debug(f"[_hybrid_search] SQL returned {len(rows)} rows")
+
+        hits = []
 
         for row in rows:
             document_id = row["document_id"]

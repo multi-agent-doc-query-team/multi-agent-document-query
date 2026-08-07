@@ -440,12 +440,14 @@ with tab2:
                                 session_id=str(st.session_state.session_id),
                                 authorized_manifest=manifest,
                                 question=query,
+                                chat_history=st.session_state.chat_history[-4:],
                             )
 
                             result = graph.invoke(initial_state)
                             final_answer = result.get("final_answer")
                             errors = result.get("errors", [])
                             trace = result.get("execution_trace", [])
+                            raw_calc_packets = result.get("calculation_packets", [])
 
                             if final_answer is None or final_answer.decision == "ABSTAIN":
                                 response_md = (
@@ -473,7 +475,6 @@ with tab2:
                                     )
 
                                 # ── Raw calculation detail (charter: operation, inputs, filters, result, units, source_rows)
-                                raw_calc_packets = result.get("calculation_packets", [])
 
                                 if final_answer.conflicting_sources:
                                     parts.append(

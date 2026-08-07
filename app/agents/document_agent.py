@@ -27,13 +27,18 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
+from langchain_core.messages import SystemMessage, HumanMessage
+from langchain_groq import ChatGroq
 
 from app.config import settings, MAX_REFORMULATIONS
 from app.contracts import EvidencePacket, PlannerOutput
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(handler)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configuration
@@ -72,6 +77,7 @@ def _call_retrieval(
     Wraps Intern 5's async RetrievalService.
     Instantiates minimal dependencies and bridges the sync/async gap.
     """
+    logger.debug(f"[_call_retrieval] ENTRY: query={query[:60]}, manifest={authorized_manifest}, candidates={candidate_document_ids}")
     try:
         import asyncio
         from uuid import uuid4, UUID
@@ -85,7 +91,9 @@ def _call_retrieval(
         from app.retrieval.authorization import AuthorizedContext, AuthorizationScope
         from app.retrieval.postgres_repository import PostgresRetrievalRepository
 
-        # Minimal stubs to satisfy Intern 5's protocols if real implementations are missing
+        logger.debug(f"[_call_retrieval] Imports OK, creating repo/service...")
+
+        # Real implementations using Ollama
         class StubEmbedder(QueryEmbedder):
             @property
             def model_id(self) -> UUID:
@@ -96,8 +104,11 @@ def _call_retrieval(
                     return ensure_embedding_model(conn)
 
             async def embed_query(self, text: str) -> list[float]:
+                import ollama
                 from app.config import settings
-                return [0.0] * settings.EMBEDDING_DIMENSION
+                client = ollama.Client(host=settings.OLLAMA_BASE_URL)
+                response = client.embed(model=settings.EMBEDDING_MODEL, input=[text])
+                return response.embeddings[0]
 
         class StubReformulator(QueryReformulator):
             async def reformulate(
@@ -107,7 +118,14 @@ def _call_retrieval(
                 previous_query: str,
                 attempt: int,
             ) -> str:
-                return previous_query
+                from langchain_core.messages import HumanMessage
+                from langchain_groq import ChatGroq
+                from app.config import settings
+                
+                llm = ChatGroq(model=settings.GROQ_CHAT_MODEL, api_key=settings.GROQ_API_KEY, temperature=0)
+                prompt = f"Reformulate this search query for better retrieval (attempt {attempt}):\nOriginal: {original}\nPrevious: {previous_query}\n\nNew query:"
+                response = llm.invoke([HumanMessage(content=prompt)])
+                return response.content.strip()
 
         repo = PostgresRetrievalRepository()
         service = RetrievalService(
@@ -116,6 +134,8 @@ def _call_retrieval(
             embedder=StubEmbedder(),
             reformulator=StubReformulator(),
         )
+
+        logger.debug(f"[_call_retrieval] Service created, building request...")
 
         request = RetrievalRequest(
             request_id=uuid4(),
@@ -135,7 +155,14 @@ def _call_retrieval(
             top_k=8,
         )
 
+        logger.debug(f"[_call_retrieval] Request built, calling service.retrieve...")
         results = asyncio.run(service.retrieve(request))
+
+        logger.debug(f"[_call_retrieval] Retrieved {len(results)} subquestion results")
+        for i, res in enumerate(results):
+            logger.debug(f"  Subquestion {i}: task_id={res.task_id}, status={res.status}, hits={len(res.hits)}")
+            for j, hit in enumerate(res.hits):
+                logger.debug(f"    Hit {j}: evidence_id={hit.evidence_id}, score={hit.hybrid_score:.3f}")
 
         # Convert Intern 5's SubquestionResult into Agent 2's EvidencePacket
         packets = []
@@ -153,14 +180,11 @@ def _call_retrieval(
                         citation=json.dumps(hit.citation_locator) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator),
                     )
                 )
+        logger.debug(f"[_call_retrieval] Returning {len(packets)} evidence packets")
         return packets
 
-    except (ImportError, AttributeError, NotImplementedError) as exc:
-        logger.info(
-            "Intern 5 retrieval failed or not available (%s); returning empty evidence for query: %r",
-            exc,
-            query[:80],
-        )
+    except Exception as exc:
+        logger.error(f"[_call_retrieval] Failed: {exc}", exc_info=True)
         return []
 
 
@@ -172,10 +196,10 @@ def _reformulate_query(original_query: str, task_description: str) -> str:
     Uses the local Ollama model to produce one improved search query.
     Returns the reformulated query string.
     """
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,
+    llm = ChatGroq(
+        model=settings.GROQ_CHAT_MODEL,
+        api_key=settings.GROQ_API_KEY,
+        temperature=0.0,
     )
 
     messages = [
@@ -268,6 +292,10 @@ def run_document_agent(
             authorized_manifest=authorized_manifest,
             candidate_document_ids=candidate_ids,
         )
+        
+        logger.debug(f"[document_agent] _call_retrieval returned {len(packets)} packets for task={task.task_id}")
+        for i, p in enumerate(packets):
+            logger.debug(f"  Packet {i}: evidence_id={p.evidence_id}, score={p.relevance_score:.3f}")
 
         # ── Reformulation loop (max MAX_REFORMULATIONS total across tasks) ──
         while (

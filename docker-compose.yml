@@ -40,7 +40,7 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - .env.example         # override with .env if present
+      - .env
     environment:
       PGPASSWORD: app_password
     volumes:
@@ -77,7 +77,7 @@ services:
       ollama:
         condition: service_healthy
     env_file:
-      - .env.example         # override with .env if present
+      - .env
     environment:
       POSTGRES_HOST: 192.168.2.81   # override localhost → service name inside compose
       POSTGRES_PORT: 5499

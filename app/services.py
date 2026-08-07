@@ -182,12 +182,19 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
     )
     
     # 4. Process the exact embedding rows claimed by the indexing result
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.info(f"[handle_upload] Starting embedding for user_file_id={indexing_result.user_file_id}, model={indexing_result.embedding_model_id}, chunks={len(indexing_result.claimed_embedding_chunk_ids)}")
+    
     try:
-        embed_claimed_chunk_ids(
+        result = embed_claimed_chunk_ids(
             embedding_model_id=indexing_result.embedding_model_id,
             canonical_chunk_ids=indexing_result.claimed_embedding_chunk_ids,
         )
+        logger.info(f"[handle_upload] Embedding complete: {result}")
     except Exception as e:
+        logger.error(f"[handle_upload] Embedding failed: {e}", exc_info=True)
         with database_transaction() as connection:
             connection.execute(
                 """

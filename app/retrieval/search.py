@@ -15,6 +15,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+import logging
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(handler)
+
 from app.retrieval.authorization import (
     AuthorizedContext,
     AuthorizationScope,
@@ -203,8 +211,8 @@ WITH authorized_chunks AS MATERIALIZED (
     AND ce.embedding IS NOT NULL
     AND (
         cardinality(%(candidate_document_ids)s::uuid[]) = 0
-        OR uf.canonical_document_id =
-            ANY(%(candidate_document_ids)s::uuid[])
+        OR uf.canonical_document_id = ANY(%(candidate_document_ids)s::uuid[])
+        OR uf.user_file_id = ANY(%(candidate_document_ids)s::uuid[])
     )
 ),
 scored AS (
@@ -369,11 +377,16 @@ class RetrievalService:
         request: RetrievalRequest,
         subquestion: Subquestion,
     ) -> SubquestionResult:
+        import logging
+        logger = logging.getLogger(__name__)
+        
         original_query = subquestion.text
         current_query = original_query
 
         latest_hits: tuple[RetrievalHit, ...] = ()
         attempts = 0
+
+        logger.debug(f"[_retrieve_subquestion] Starting for task={subquestion.task_id}, query={original_query[:60]}")
 
         for attempt_index in range(
             self._policy.max_reformulations + 1
@@ -385,6 +398,9 @@ class RetrievalService:
                     current_query
                 )
             )
+
+            embedder_model_id = self._embedder.model_id
+            logger.debug(f"[_retrieve_subquestion] Attempt {attempt_index+1}: embedder_model_id={embedder_model_id}, query={current_query[:60]}")
 
             latest_hits = (
                 await self._repository.hybrid_search(
@@ -399,7 +415,7 @@ class RetrievalService:
                     query=current_query,
                     query_embedding=query_embedding,
                     embedding_model_id=(
-                        self._embedder.model_id
+                        embedder_model_id
                     ),
                     top_k=request.top_k,
                     keyword_weight=(
@@ -410,6 +426,10 @@ class RetrievalService:
                     ),
                 )
             )
+
+            logger.debug(f"[_retrieve_subquestion] Attempt {attempt_index+1}: got {len(latest_hits)} hits")
+            for i, hit in enumerate(latest_hits):
+                logger.debug(f"  Hit {i}: evidence_id={hit.evidence_id}, hybrid_score={hit.hybrid_score:.3f}")
 
             strong_hits = tuple(
                 hit
