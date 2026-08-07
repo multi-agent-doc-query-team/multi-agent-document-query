@@ -446,6 +446,7 @@ with tab2:
                             final_answer = result.get("final_answer")
                             errors = result.get("errors", [])
                             trace = result.get("execution_trace", [])
+                            raw_calc_packets = result.get("calculation_packets", [])
 
                             if final_answer is None or final_answer.decision == "ABSTAIN":
                                 response_md = (
@@ -471,9 +472,6 @@ with tab2:
                                         "**🔢 Calculated Results:**\n"
                                         + "\n".join(f"- {f}" for f in final_answer.calculated_findings)
                                     )
-
-                                # ── Raw calculation detail (charter: operation, inputs, filters, result, units, source_rows)
-                                raw_calc_packets = result.get("calculation_packets", [])
 
                                 if final_answer.conflicting_sources:
                                     parts.append(

@@ -292,9 +292,12 @@ def node_join(state: GraphState) -> Dict[str, Any]:
     if not state["evidence_packets"] and not state["calculation_packets"]:
         errors.append("JOIN: no evidence or calculation packets received from either branch.")
 
+    authorized_evidence_ids = [p.evidence_id for p in state["evidence_packets"] if p.evidence_id]
+
     return {
         "errors": errors,
         "execution_trace": _trace(state, "join"),
+        "evidence_id_allowlist": authorized_evidence_ids,
     }
 
 

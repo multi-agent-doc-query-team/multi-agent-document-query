@@ -96,8 +96,14 @@ def _call_retrieval(
                     return ensure_embedding_model(conn)
 
             async def embed_query(self, text: str) -> list[float]:
+                import ollama
                 from app.config import settings
-                return [0.0] * settings.EMBEDDING_DIMENSION
+                client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
+                response = await client.embed(
+                    model=settings.EMBEDDING_MODEL,
+                    input=text
+                )
+                return response.embeddings[0]
 
         class StubReformulator(QueryReformulator):
             async def reformulate(
