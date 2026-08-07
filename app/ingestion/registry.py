@@ -1,5 +1,5 @@
 import os
-from typing import Protocol, Dict, Optional
+from typing import Protocol, Dict, Optional, Any
 import mimetypes
 
 # We import the ParsedDocument contract from Intern 2's contracts module
@@ -108,7 +108,31 @@ class ParserRegistry:
         
         try:
             # We enforce deterministic parsing without executing code/instructions
-            return adapter.parse(file_bytes, filename)
+            parsed_doc = adapter.parse(file_bytes, filename)
+            
+            def _sanitize_nulls(data: Any) -> Any:
+                if isinstance(data, str):
+                    return data.replace("\x00", "")
+                if isinstance(data, dict):
+                    return {k: _sanitize_nulls(v) for k, v in data.items()}
+                if isinstance(data, list):
+                    return [_sanitize_nulls(v) for v in data]
+                return data
+
+            if parsed_doc.complete_normalized_content:
+                parsed_doc.complete_normalized_content = _sanitize_nulls(parsed_doc.complete_normalized_content)
+            
+            parsed_doc.table_metadata = _sanitize_nulls(parsed_doc.table_metadata)
+            parsed_doc.warnings = _sanitize_nulls(parsed_doc.warnings)
+
+            for unit in parsed_doc.source_units:
+                if unit.content:
+                    unit.content = _sanitize_nulls(unit.content)
+                unit.metadata = _sanitize_nulls(unit.metadata)
+                if getattr(unit, "citation_locator", None):
+                    unit.citation_locator = _sanitize_nulls(unit.citation_locator)
+                    
+            return parsed_doc
         except Exception as e:
             # Standard error mapping
             raise ParserError(f"Failed to parse {filename} ({mime_type}): {str(e)}") from e

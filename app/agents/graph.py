@@ -61,6 +61,11 @@ __all__ = [
 import logging
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(handler)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Graph State
@@ -76,11 +81,12 @@ class GraphState(TypedDict):
     session_id: str                     # active session; sourced from server-side state
     authorized_manifest: List[str]      # list of user_file_id values for this session
     question: str                       # raw user question (untrusted text after this point)
+    chat_history: List[Dict[str, str]]  # Sliding window of past messages for context
 
     # ── Agent outputs ────────────────────────────────────────────────────────
     planner_output: Optional[PlannerOutput]
-    evidence_packets: List[EvidencePacket]
-    calculation_packets: List[CalculationPacket]
+    evidence_packets: Annotated[List[EvidencePacket], operator.add]
+    calculation_packets: Annotated[List[CalculationPacket], operator.add]
     final_answer: Optional[FinalAnswer]
 
     # ── Counter fields (enforce hard limits) ─────────────────────────────────
@@ -112,6 +118,7 @@ def make_initial_state(
     session_id: str,
     authorized_manifest: List[str],
     question: str,
+    chat_history: List[Dict[str, str]] = None,
 ) -> GraphState:
     """
     Returns a fully-initialised GraphState ready to be fed into the graph.
@@ -124,6 +131,7 @@ def make_initial_state(
         session_id=session_id,
         authorized_manifest=authorized_manifest,
         question=question,
+        chat_history=chat_history or [],
         # agent outputs
         planner_output=None,
         evidence_packets=[],
@@ -193,6 +201,7 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
         user_id=state["user_id"],
         session_id=state["session_id"],
         llm_call_count=new_call_count,
+        chat_history=state["chat_history"],
     )
 
     return {
@@ -200,6 +209,25 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
         "needs_calculation": bool(planner_output.calculation_requirements),
         "llm_call_count": 1,  # delta: planner always makes exactly 1 LLM call
         "execution_trace": _trace(state, "planner"),
+    }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Node 1B – Chit-Chat Bypass
+# ─────────────────────────────────────────────────────────────────────────────
+def node_chitchat(state: GraphState) -> Dict[str, Any]:
+    """
+    Bypasses retrieval when planner detects conversational input.
+    """
+    from app.contracts import FinalAnswer
+    planner_output = state["planner_output"]
+    return {
+        "final_answer": FinalAnswer(
+            decision="PASS",
+            answer_text=planner_output.chitchat_response or "Hello!",
+            citations=[]
+        ),
+        "execution_trace": _trace(state, "chitchat"),
     }
 
 
@@ -226,8 +254,12 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
         llm_call_count=new_call_count,
     )
 
+    logger.debug(f"[document_evidence] Returning {len(packets)} evidence packets")
+    for i, p in enumerate(packets):
+        logger.debug(f"  Packet {i}: evidence_id={p.evidence_id}, doc_id={p.document_id}, score={p.relevance_score:.3f}")
+
     return {
-        "evidence_packets": state["evidence_packets"] + packets,
+        "evidence_packets": packets,  # delta only - reducer will concatenate
         "reformulation_count": new_reformulation_count,
         # delta: 1 (initial retrieval call) + extra_llm_calls (each reformulation)
         "llm_call_count": 1 + extra_llm_calls,
@@ -269,8 +301,12 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
         authorized_manifest=state["authorized_manifest"],
     )
 
+    logger.debug(f"[tabular_analysis] Returning {len(packets)} calculation packets")
+    for i, p in enumerate(packets):
+        logger.debug(f"  Packet {i}: operation={p.operation}, status={p.status}, source_file={p.source_file}")
+
     return {
-        "calculation_packets": state["calculation_packets"] + packets,
+        "calculation_packets": packets,  # delta only - reducer will concatenate
         # delta: actual LLM calls consumed
         "llm_call_count": extra_llm_calls,
         "execution_trace": _trace(state, "tabular_analysis"),
@@ -287,14 +323,20 @@ def node_join(state: GraphState) -> Dict[str, Any]:
     Validates that Agent 2 and Agent 3 packets are present (when required)
     before forwarding to Agent 4 (Synthesis).
     """
+    logger.debug(f"[join] Received evidence_packets: {len(state.get('evidence_packets', []))}, calculation_packets: {len(state.get('calculation_packets', []))}")
+    
     errors = list(state["errors"])
 
     if not state["evidence_packets"] and not state["calculation_packets"]:
         errors.append("JOIN: no evidence or calculation packets received from either branch.")
 
+    allowlist = [p.evidence_id for p in state["evidence_packets"]]
+    logger.debug(f"[join] Allowlist: {allowlist}")
+
     return {
         "errors": errors,
         "execution_trace": _trace(state, "join"),
+        "evidence_id_allowlist": allowlist,
     }
 
 
@@ -308,6 +350,8 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
     Imported from app.agents.synthesis_agent; falls back to a safe stub
     if that module is not yet implemented.
     """
+    logger.debug(f"[synthesis] Received evidence_packets: {len(state.get('evidence_packets', []))}, calculation_packets: {len(state.get('calculation_packets', []))}, allowlist: {state.get('evidence_id_allowlist')}")
+    
     new_call_count = _guard_llm_calls(state, increment=1)
 
     try:
@@ -318,6 +362,8 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
             evidence_id_allowlist=state["evidence_id_allowlist"],
+            question=state["question"],
+            chat_history=state["chat_history"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – keeps graph runnable until Intern 7 delivers
@@ -441,6 +487,17 @@ def route_after_verification(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Routing after planner
+# ─────────────────────────────────────────────────────────────────────────────
+def route_after_planner(state: GraphState) -> List[str]:
+    planner_output = state.get("planner_output")
+    if planner_output and planner_output.query_type == "chitchat":
+        return ["chitchat"]
+    # Parallel fan-out
+    return ["document_evidence", "tabular_analysis"]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Graph builder
 # ─────────────────────────────────────────────────────────────────────────────
 def build_graph():
@@ -465,6 +522,7 @@ def build_graph():
 
     # Register nodes
     builder.add_node("planner", node_planner)
+    builder.add_node("chitchat", node_chitchat)
     builder.add_node("document_evidence", node_document_evidence)
     builder.add_node("tabular_analysis", node_tabular_analysis)
     builder.add_node("join", node_join)
@@ -475,11 +533,17 @@ def build_graph():
     # Entry point
     builder.set_entry_point("planner")
 
-    # ── Parallel fan-out from planner ────────────────────────────────────────
-    # Both branches start immediately after planner completes.
-    # tabular_analysis checks needs_calculation internally and skips if False.
-    builder.add_edge("planner", "document_evidence")
-    builder.add_edge("planner", "tabular_analysis")
+    # ── Routing from planner ─────────────────────────────────────────────────
+    # If chitchat, goes straight to end.
+    # Otherwise, parallel fan-out to document_evidence and tabular_analysis.
+    builder.add_conditional_edges(
+        "planner",
+        route_after_planner,
+        ["chitchat", "document_evidence", "tabular_analysis"]
+    )
+    
+    # Chit-chat skips the entire pipeline
+    builder.add_edge("chitchat", END)
 
     # ── Both parallel branches converge at join ───────────────────────────────
     # LangGraph waits for BOTH to finish before executing join.

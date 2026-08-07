@@ -40,7 +40,7 @@ services:
       postgres:
         condition: service_healthy
     env_file:
-      - .env.example         # override with .env if present
+      - .env
     environment:
       PGPASSWORD: app_password
     volumes:
@@ -77,7 +77,7 @@ services:
       ollama:
         condition: service_healthy
     env_file:
-      - .env.example         # override with .env if present
+      - .env
     environment:
       POSTGRES_HOST: postgres   # override localhost → service name inside compose
       OLLAMA_BASE_URL: http://ollama:11434
