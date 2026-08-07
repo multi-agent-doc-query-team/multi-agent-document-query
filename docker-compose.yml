@@ -79,7 +79,7 @@ services:
     env_file:
       - .env.example         # override with .env if present
     environment:
-      POSTGRES_HOST: 192.168.2.81
+      POSTGRES_HOST: 192.168.2.81   # override localhost → service name inside compose
       POSTGRES_PORT: 5499
       OLLAMA_BASE_URL: http://ollama:11434
       AUDIT_LOG_DIR: /app/evidence
