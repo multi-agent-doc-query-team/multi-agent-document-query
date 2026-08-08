@@ -95,7 +95,7 @@ class Settings(BaseSettings):
     # ==========================================================
 
     OLLAMA_BASE_URL: str = Field(default="http://localhost:11434", validation_alias="OLLAMA_BASE_URL")
-    CHAT_MODEL: str = Field(default="llama3.1:8b", validation_alias="CHAT_MODEL")
+    CHAT_MODEL: str = Field(default="llama3.2:3b", validation_alias="CHAT_MODEL")
     GROQ_API_KEY: str = Field(default="", validation_alias="GROQ_API_KEY")
     GROQ_CHAT_MODEL: str = Field(default="llama3-8b-8192", validation_alias="GROQ_CHAT_MODEL")
     EMBEDDING_MODEL: str = Field(default="nomic-embed-text:v1.5", validation_alias="EMBEDDING_MODEL")
@@ -157,6 +157,6 @@ for directory in (
 # ==========================================================
 
 MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
-MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
+MAX_REFORMULATIONS: int = 1     # document-evidence query reformulation attempts
 MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
 MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts

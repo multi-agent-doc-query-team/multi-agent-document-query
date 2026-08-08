@@ -26,7 +26,13 @@ import pytest
 
 from app.agents.synthesis_agent import _deterministic_synthesis, _filter_by_allowlist, run_synthesis
 from app.agents.verification_agent import _deterministic_verification, run_verification
-from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer, PlannerOutput
+from app.contracts import (
+    CalculationPacket,
+    EvidencePacket,
+    FinalAnswer,
+    PlannerOutput,
+)
+from app.agents.verification_agent import VerificationResult
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -287,11 +293,11 @@ class TestI7INT01GateIntegration:
 
         # Mock the LLM to return PASS
         mock_llm = MagicMock()
-        mock_response = MagicMock()
-        mock_response.content = '{"decision": "PASS", "retrieval_gap": null}'
-        mock_llm.invoke.return_value = mock_response
+        mock_structured = MagicMock()
+        mock_structured.invoke.return_value = VerificationResult(decision="PASS", retrieval_gap=None)
+        mock_llm.with_structured_output.return_value = mock_structured
 
-        with patch("app.agents.verification_agent.ChatGroq", return_value=mock_llm):
+        with patch("app.agents.verification_agent.get_llm", return_value=mock_llm):
             decision, gap = run_verification(
                 final_answer=fa,
                 evidence_packets=[_make_evidence()],

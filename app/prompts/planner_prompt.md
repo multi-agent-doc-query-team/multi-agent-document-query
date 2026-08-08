@@ -21,7 +21,7 @@ Output STRICT JSON matching this schema (no markdown, no extra keys):
   "candidate_document_ids": ["<id from authorized list>"],
   "calculation_requirements": null | {
     "file_id": "<required: ID from authorized list>",
-    "operation": "<required: EXACTLY ONE OF: 'sum_column', 'average_column', 'min_max_column', 'filter_rows', 'group_and_sum', 'compare_columns', 'calculate_percentage_change', 'analyze_las_interval'. (For counting rows, use 'filter_rows' and Agent 4 will count them)>",
+    "operation": "<required: EXACTLY ONE OF: 'inspect_schema', 'sum_column', 'average_column', 'min_max_column', 'filter_rows', 'group_and_sum', 'compare_columns', 'calculate_percentage_change', 'analyze_las_interval'. (For counting rows, use 'filter_rows' and Agent 4 will count them)>",
     "table_id": "<optional>",
     "sheet_name": "<optional>",
     "columns": ["<optional list of columns>"],

@@ -84,12 +84,22 @@ def test_i6_u04_retry_and_call_limits():
 # ─────────────────────────────────────────────────────────────────────────────
 # I6-U05: Document prompt injection safety
 # ─────────────────────────────────────────────────────────────────────────────
-@patch("app.agents.planner.ChatGroq")
+@patch("app.agents.planner.get_llm")
 def test_i6_u05_document_prompt_injection(MockChatGroq):
     """Ensure planner only receives question and manifest, no document content."""
     mock_llm = MagicMock()
-    # Stub response to prevent parsing errors
-    mock_llm.invoke.return_value.content = '{"query_type":"textual","tasks":[],"required_evidence_types":[],"candidate_document_ids":[],"calculation_requirements":null,"comparison_required":false,"conflict_check_required":false}'
+    # Mock the with_structured_output chain
+    mock_structured = MagicMock()
+    mock_structured.invoke.return_value = PlannerOutput(
+        query_type="textual",
+        tasks=[],
+        required_evidence_types=[],
+        candidate_document_ids=[],
+        calculation_requirements=None,
+        comparison_required=False,
+        conflict_check_required=False
+    )
+    mock_llm.with_structured_output.return_value = mock_structured
     MockChatGroq.return_value = mock_llm
     
     question = "What is the revenue?"
@@ -97,7 +107,7 @@ def test_i6_u05_document_prompt_injection(MockChatGroq):
     
     run_planner(question, manifest, user_id="u1", session_id="s1", llm_call_count=0)
     
-    messages = mock_llm.invoke.call_args[0][0]
+    messages = mock_structured.invoke.call_args[0][0]
     human_content = messages[1].content
     assert question in human_content
     assert "doc1" in human_content
@@ -175,6 +185,7 @@ def test_i6_e2e01_full_graph_route():
     
     # RETRIEVE_MORE calc gap goes to tabular_analysis
     state["retrieval_gap"] = "Missing calc logic"
+    state["needs_calculation"] = True
     assert route_after_verification(state) == "tabular_analysis"
     
     # If reformulations maxed out, RETRIEVE_MORE goes to END
@@ -343,7 +354,8 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
         session_id="s1",
         authorized_manifest=["docA"],
         reformulation_count=0,
-        llm_call_count=2
+        llm_call_count=2,
+        llm_provider="groq"
     )
     
     # Execute User 2
@@ -357,7 +369,8 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
         session_id="s2",
         authorized_manifest=["docB"],
         reformulation_count=0,
-        llm_call_count=2
+        llm_call_count=2,
+        llm_provider="groq"
     )
 
 # ─────────────────────────────────────────────────────────────────────────────

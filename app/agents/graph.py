@@ -82,6 +82,7 @@ class GraphState(TypedDict):
     authorized_manifest: List[str]      # list of user_file_id values for this session
     question: str                       # raw user question (untrusted text after this point)
     chat_history: List[Dict[str, str]]  # Sliding window of past messages for context
+    llm_provider: str                   # Which model to use ("groq" or "ollama")
 
     # ── Agent outputs ────────────────────────────────────────────────────────
     planner_output: Optional[PlannerOutput]
@@ -119,6 +120,7 @@ def make_initial_state(
     authorized_manifest: List[str],
     question: str,
     chat_history: List[Dict[str, str]] = None,
+    llm_provider: str = "groq",
 ) -> GraphState:
     """
     Returns a fully-initialised GraphState ready to be fed into the graph.
@@ -132,6 +134,7 @@ def make_initial_state(
         authorized_manifest=authorized_manifest,
         question=question,
         chat_history=chat_history or [],
+        llm_provider=llm_provider,
         # agent outputs
         planner_output=None,
         evidence_packets=[],
@@ -191,18 +194,21 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
     Returns updates for planner_output, needs_calculation, llm_call_count,
     execution_trace.
     """
-    from app.agents.planner import run_planner  # late import to avoid circular deps
-
     new_call_count = _guard_llm_calls(state, increment=1)
+    try:
+        from app.agents.planner import run_planner  # Intern 1
 
-    planner_output: PlannerOutput = run_planner(
-        question=state["question"],
-        authorized_manifest=state["authorized_manifest"],
-        user_id=state["user_id"],
-        session_id=state["session_id"],
-        llm_call_count=new_call_count,
-        chat_history=state["chat_history"],
-    )
+        planner_output = run_planner(
+            question=state["question"],
+            authorized_manifest=state["authorized_manifest"],
+            user_id=state["user_id"],
+            session_id=state["session_id"],
+            llm_call_count=new_call_count,
+            chat_history=state["chat_history"],
+            llm_provider=state["llm_provider"],
+        )
+    except Exception as e:
+        raise RuntimeError(f"Planner error: {e}")
 
     return {
         "planner_output": planner_output,
@@ -263,13 +269,19 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
 
     new_call_count = _guard_llm_calls(state, increment=1)
 
+    is_retry = state.get("route_decision") == "RETRIEVE_MORE"
+    effective_reformulation_count = state["reformulation_count"]
+    if is_retry:
+        effective_reformulation_count += 1
+
     packets, new_reformulation_count, extra_llm_calls = run_document_agent(
         planner_output=state["planner_output"],
         user_id=state["user_id"],
         session_id=state["session_id"],
         authorized_manifest=state["authorized_manifest"],
-        reformulation_count=state["reformulation_count"],
+        reformulation_count=effective_reformulation_count,
         llm_call_count=new_call_count,
+        llm_provider=state["llm_provider"],
     )
 
     logger.debug(f"[document_evidence] Returning {len(packets)} evidence packets")
@@ -382,8 +394,10 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             evidence_id_allowlist=state["evidence_id_allowlist"],
             question=state["question"],
             chat_history=state["chat_history"],
+            llm_provider=state["llm_provider"],
         )
-    except (ImportError, NotImplementedError):
+    except (ImportError, NotImplementedError, Exception) as e:
+        logger.error(f"Synthesis module crashed: {e}", exc_info=True)
         # Safe stub – keeps graph runnable until Intern 7 delivers
         final_answer = FinalAnswer(
             decision="ABSTAIN",
@@ -454,6 +468,7 @@ def node_verification(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             errors=state["errors"],
             llm_call_count=new_call_count,
+            llm_provider=state["llm_provider"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – PASS everything until Intern 7 delivers
@@ -495,7 +510,10 @@ def route_after_verification(
         if state["reformulation_count"] < MAX_REFORMULATIONS:
             # Re-run the appropriate branch
             if state.get("retrieval_gap") and "calc" in (state["retrieval_gap"] or "").lower():
-                return "tabular_analysis"
+                if state.get("needs_calculation"):
+                    return "tabular_analysis"
+                # Prevent infinite loop if tabular_analysis would just skip
+                return "document_evidence"
             return "document_evidence"
         # Reformulation limit reached – force abstention
         return END

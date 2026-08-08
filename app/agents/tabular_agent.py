@@ -38,6 +38,7 @@ ALLOWED_OPERATIONS = frozenset([
     "filter_rows",
     "sum_column",
     "average_column",
+    "min_max_column",
     "group_and_sum",
     "calculate_percentage_change",
     "compare_columns",

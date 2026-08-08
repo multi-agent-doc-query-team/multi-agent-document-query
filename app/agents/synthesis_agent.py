@@ -18,15 +18,20 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import List, Optional, Set, Any
+from typing import List, Optional, Set, Dict, Any
 from pathlib import Path
 
 from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_groq import ChatGroq
 from pydantic import ValidationError
 
 from app.config import settings
-from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer, PlannerOutput
+from app.contracts import (
+    CalculationPacket,
+    EvidencePacket,
+    FinalAnswer,
+    PlannerOutput,
+)
+from app.llm_factory import get_llm
 
 logger = logging.getLogger(__name__)
 
@@ -166,10 +171,10 @@ def run_synthesis(
     calculation_packets: Optional[List[CalculationPacket]] = None,
     planner_output: Optional[PlannerOutput] = None,
     llm_call_count: int = 0,
-    evidence_id_allowlist: Optional[Any] = None,
+    evidence_id_allowlist: Optional[Set[str]] = None,
     question: str = "",
     chat_history: Optional[List[Dict[str, str]]] = None,
-    filtered_evidence: Optional[List[EvidencePacket]] = None,
+    llm_provider: str = "groq",
 ) -> FinalAnswer:
     """
     Main entry point for Agent 4 (Evidence Synthesis).
@@ -182,7 +187,7 @@ def run_synthesis(
             missing_evidence=["Validation error: evidence allowlist missing."],
         )
 
-    evidence_list = evidence_packets if evidence_packets is not None else (filtered_evidence or [])
+    evidence_list = evidence_packets if evidence_packets is not None else []
     if isinstance(evidence_id_allowlist, (set, list)):
         evidence_list = _filter_by_allowlist(evidence_list, set(evidence_id_allowlist))
 
@@ -202,13 +207,7 @@ def run_synthesis(
         return _deterministic_synthesis(evidence_list, calc_list, planner_output)
 
     try:
-        llm = ChatGroq(
-            model=settings.GROQ_CHAT_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            temperature=getattr(settings, "SYNTHESIS_TEMPERATURE", 0.0),
-            max_tokens=1024,
-            model_kwargs={"response_format": {"type": "json_object"}},
-        )
+        llm = get_llm(llm_provider, json_mode=False, temperature=getattr(settings, "SYNTHESIS_TEMPERATURE", 0.0))
 
         def _clean_content(content_str: str) -> str:
             if content_str.strip().startswith("{") and "rows" in content_str:
@@ -271,24 +270,14 @@ def run_synthesis(
             HumanMessage(content=prompt_input),
         ]
 
-        response = llm.invoke(messages)
-        raw_text = response.content.strip()
-
-        if raw_text.startswith("```"):
-            lines = raw_text.splitlines()
-            if lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
-                lines = lines[:-1]
-            raw_text = "\n".join(lines).strip()
-
-        parsed_json = json.loads(raw_text)
+        llm_with_structure = llm.with_structured_output(FinalAnswer)
+        final_answer = llm_with_structure.invoke(messages)
         
         # Always inject the correct completed tasks deterministically. 
         # The LLM doesn't know the planner task IDs, so we must not trust any hallucinated values it might output.
-        parsed_json["completed_task_ids"] = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
+        final_answer.completed_task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
             
-        return FinalAnswer(**parsed_json)
+        return final_answer
 
     except (ValidationError, json.JSONDecodeError, Exception) as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")

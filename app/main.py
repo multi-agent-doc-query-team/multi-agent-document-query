@@ -390,6 +390,15 @@ with tab1:
 with tab2:
     st.subheader("Ask a Question")
 
+    # Model Selector
+    llm_choice = st.selectbox(
+        "Select LLM Model",
+        options=["Groq API", "Ollama Local"],
+        index=0,
+        help="Select which AI model to use for query planning and synthesis."
+    )
+    st.session_state.llm_provider = "groq" if llm_choice == "Groq API" else "ollama"
+
     if not _is_logged_in():
         st.warning("🔒 Please enter your name and start a session (sidebar) before asking questions.")
     else:
@@ -441,6 +450,7 @@ with tab2:
                                 authorized_manifest=manifest,
                                 question=query,
                                 chat_history=st.session_state.chat_history[-4:],
+                                llm_provider=st.session_state.llm_provider,
                             )
 
                             result = graph.invoke(initial_state)

@@ -23,11 +23,11 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_groq import ChatGroq
 from pydantic import ValidationError
 
 from app.config import settings
-from app.contracts import PlannerOutput
+from app.contracts import PlannerOutput, Task
+from app.llm_factory import get_llm
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,8 @@ def run_planner(
     user_id: str,
     session_id: str,
     llm_call_count: int,
-    chat_history: List[Dict[str, str]] = None,
+    chat_history: Optional[List[Dict[str, str]]] = None,
+    llm_provider: str = "groq",
 ) -> PlannerOutput:
     """
     Invokes the LLM to generate a plan.
@@ -78,14 +79,10 @@ def run_planner(
     if not authorized_manifest:
         raise ValueError("authorized_manifest is empty; nothing to plan against.")
 
-    schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
+    # Temperature 0.0 for deterministic schema matching
+    llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
 
-    llm = ChatGroq(
-        model=settings.GROQ_CHAT_MODEL,
-        api_key=settings.GROQ_API_KEY,
-        temperature=0,       # deterministic planning
-        model_kwargs={"response_format": {"type": "json_object"}},
-    )
+    schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
 
     history_text = ""
     if chat_history:
@@ -109,19 +106,16 @@ def run_planner(
 
     logger.debug("Planner LLM call #%d | question=%r", llm_call_count, question[:80])
 
-    raw_response = llm.invoke(messages)
-    raw_text: str = raw_response.content.strip()
-
-    logger.debug("Planner raw response: %s", raw_text[:300])
-
-    # ── Parse and validate ───────────────────────────────────────────────────
-    plan_dict: Dict[str, Any] = _parse_json_safely(raw_text)
-    plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
-
     try:
+        llm_with_structure = llm.with_structured_output(PlannerOutput)
+        plan = llm_with_structure.invoke(messages)
+        
+        # We need to sanitise the plan (e.g. invalid document IDs)
+        plan_dict = plan.model_dump()
+        plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
         plan = PlannerOutput(**plan_dict)
-    except ValidationError as exc:
-        logger.warning("Planner output failed validation; falling back to safe plan. Error: %s", exc)
+    except Exception as exc:
+        logger.warning("Planner structured output failed; falling back to safe plan. Error: %s", exc)
         plan = _fallback_plan(authorized_manifest, question)
 
     logger.info(
@@ -136,29 +130,6 @@ def run_planner(
 # ─────────────────────────────────────────────────────────────────────────────
 # Internal helpers
 # ─────────────────────────────────────────────────────────────────────────────
-def _parse_json_safely(raw_text: str) -> Dict[str, Any]:
-    """
-    Attempts to parse the LLM's raw output as JSON.
-    Strips optional markdown fences defensively.
-    Returns an empty dict on failure (caller will trigger fallback plan).
-    """
-    # Strip markdown fences if the model added them despite being told not to
-    text = raw_text.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        text = "\n".join(lines[1:-1]) if len(lines) > 2 else text
-
-    try:
-        result = json.loads(text)
-        if isinstance(result, dict):
-            return result
-        logger.warning("Planner returned non-dict JSON: %s", type(result))
-        return {}
-    except json.JSONDecodeError as exc:
-        logger.warning("Planner returned invalid JSON: %s | error: %s", text[:200], exc)
-        return {}
-
-
 def _sanitise_plan(plan_dict: Dict[str, Any], authorized_manifest: List[str]) -> Dict[str, Any]:
     """
     Enforces manifest restriction:

@@ -291,13 +291,9 @@ def run_validation(
                 import logging
                 logger = logging.getLogger(__name__)
                 logger.error("Failed to reauthorize evidence due to database error.", exc_info=e)
-                return ValidationResult(
-                    is_valid=False,
-                    missing_evidence=["Database error during reauthorization. Please try again."],
-                    failed_calculations=[],
-                    citations=[],
-                    decision="revise"
-                )
+                return [
+                    "Database error during reauthorization. Please try again."
+                ]
     
     for ep in evidence_packets:
         citations.append(

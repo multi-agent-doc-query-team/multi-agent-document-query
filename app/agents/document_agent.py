@@ -55,7 +55,8 @@ def _call_retrieval(
     session_id: str,
     authorized_manifest: List[str],
     candidate_document_ids: List[str],
-) -> List[EvidencePacket]:
+    llm_provider: str,
+) -> Tuple[List[EvidencePacket], int]:
     """
     Wraps Intern 5's async RetrievalService.
     Instantiates minimal dependencies and bridges the sync/async gap.
@@ -102,14 +103,14 @@ def _call_retrieval(
                 attempt: int,
             ) -> str:
                 from langchain_core.messages import HumanMessage
-                from langchain_groq import ChatGroq
                 from app.config import settings
+                from app.llm_factory import get_llm
                 
                 from pathlib import Path
                 _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
                 _PROMPT_TEMPLATE = (_PROMPTS_DIR / "document_reformulation_prompt.md").read_text(encoding="utf-8")
                 
-                llm = ChatGroq(model=settings.GROQ_CHAT_MODEL, api_key=settings.GROQ_API_KEY, temperature=0)
+                llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
                 prompt = _PROMPT_TEMPLATE.format(attempt=attempt, original=original, previous_query=previous_query)
                 response = llm.invoke([HumanMessage(content=prompt)])
                 return response.content.strip()
@@ -169,11 +170,12 @@ def _call_retrieval(
                     )
                 )
         logger.debug(f"[_call_retrieval] Returning {len(packets)} evidence packets")
-        return packets
+        extra_calls = sum(max(0, res.retrieval_attempts - 1) for res in results)
+        return packets, extra_calls
 
     except Exception as exc:
         logger.error(f"[_call_retrieval] Failed: {exc}", exc_info=True)
-        return []
+        return [], 0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -186,6 +188,7 @@ def run_document_agent(
     authorized_manifest: List[str],
     reformulation_count: int,
     llm_call_count: int,
+    llm_provider: str = "groq",
 ) -> Tuple[List[EvidencePacket], int, int]:
     """
     Retrieves evidence for each textual/hybrid task in the planner output.
@@ -222,13 +225,15 @@ def run_document_agent(
         query = task.description
 
         logger.info("Document agent: searching for task=%r", task.description[:60])
-
-        packets = _call_retrieval(
-            query=query,
+        
+        # Execute retrieval via Intern 5 wrapper
+        packets, attempts = _call_retrieval(
+            query=task.description,
             user_id=user_id,
             session_id=session_id,
             authorized_manifest=authorized_manifest,
             candidate_document_ids=candidate_ids,
+            llm_provider=llm_provider,
         )
         
         logger.debug(f"[document_agent] _call_retrieval returned {len(packets)} packets for task={task.task_id}")
@@ -237,7 +242,9 @@ def run_document_agent(
 
         # The retrieval service (_retrieve_subquestion) internally handles 
         # reformulations via the provided QueryReformulator (StubReformulator).
-        # We do not need a redundant outer loop here.
+        # We add the extra LLM calls to our budget counters.
+        extra_llm_calls += attempts
+        current_reformulation_count += attempts
         all_packets.extend(packets)
 
     logger.info(
