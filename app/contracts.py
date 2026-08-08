@@ -190,8 +190,9 @@ class Task(BaseModel):
 
 
 class PlannerOutput(BaseModel):
-    query_type: Literal["textual", "calculation", "hybrid", "chitchat"]
+    query_type: Literal["textual", "calculation", "hybrid", "chitchat", "blocked"]
     chitchat_response: Optional[str] = Field(default=None)
+    blocked_response: Optional[str] = Field(default=None)
     tasks: List[Task] = Field(default_factory=list)
     required_evidence_types: List[str] = Field(default_factory=list)
     candidate_document_ids: List[str] = Field(default_factory=list)
@@ -226,6 +227,11 @@ class PlannerOutput(BaseModel):
         if qtype == "chitchat":
             if not data.get("chitchat_response"):
                 raise ValueError("Query type 'chitchat' requires a 'chitchat_response'.")
+            return data
+            
+        if qtype == "blocked":
+            if not data.get("blocked_response"):
+                raise ValueError("Query type 'blocked' requires a 'blocked_response'.")
             return data
 
         if qtype in {"calculation", "hybrid"}:

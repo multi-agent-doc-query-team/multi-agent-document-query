@@ -35,60 +35,10 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 # System prompt
 # ─────────────────────────────────────────────────────────────────────────────
-_SYSTEM_PROMPT = """You are Agent 1 – Query Planner for a multi-agent document query system.
+from pathlib import Path
 
-Your ONLY job is to analyse the user question and produce a structured plan.
-You have NO access to document content. You work only with:
-  1. The user question.
-  2. A list of authorized document IDs available in the current session.
-
-Output STRICT JSON matching this schema (no markdown, no extra keys):
-{
-  "query_type": "<textual|calculation|hybrid|chitchat>",
-  "chitchat_response": "<Only if query_type is chitchat: respond conversationally here>",
-  "tasks": [
-    {
-      "task_id": "<unique task ID, e.g., T1>",
-      "description": "<concise English sub-task description>",
-      "is_required": true
-    }
-  ],
-  "required_evidence_types": ["<text|table|las|...>"],
-  "candidate_document_ids": ["<id from authorized list>"],
-  "calculation_requirements": null | {
-    "file_id": "<required: ID from authorized list>",
-    "operation": "<required: operation name>",
-    "table_id": "<optional>",
-    "sheet_name": "<optional>",
-    "columns": ["<optional list of columns>"],
-    "column": "<optional single column>",
-    "filters": {"<optional column>": "<value>"},
-    "group_column": "<optional>",
-    "sum_column": "<optional>",
-    "start_row_id": "<optional>",
-    "start_column": "<optional>",
-    "end_row_id": "<optional>",
-    "end_column": "<optional>",
-    "depth_start": "<optional>",
-    "depth_end": "<optional>",
-    "curve": "<optional>"
-  },
-  "comparison_required": true | false,
-  "conflict_check_required": true | false
-}
-
-Rules:
-- query_type is "textual" if the question needs text evidence only.
-- query_type is "calculation" if it needs numeric operations only.
-- query_type is "hybrid" if it needs both.
-- candidate_document_ids MUST only contain IDs from the authorized list.
-  If you are unsure which documents are relevant, return ALL authorized IDs.
-- query_type is "chitchat" if the user is just saying hello, giving thanks, or acknowledging a past answer without asking a new question.
-- IF query_type is "chitchat", you MUST provide a conversational response in "chitchat_response" and set "tasks" to an empty list [].
-- tasks must be a non-empty list of task objects (unless chitchat), each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
-- calculation_requirements must be null unless query_type is "calculation" or "hybrid".
-- Respond ONLY with valid JSON. No explanation, no markdown fences.
-"""
+_PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+_SYSTEM_PROMPT = (_PROMPTS_DIR / "planner_prompt.md").read_text(encoding="utf-8")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -142,7 +92,7 @@ def run_planner(
         history_text = "Recent Conversation History (for context):\n"
         for msg in chat_history:
             role = "User" if msg["role"] == "user" else "System"
-            history_text += f"{role}: {msg['content'][:200]}...\n"
+            history_text += f"{role}: {msg['content'][:settings.CHAT_HISTORY_TRUNCATION_LIMIT]}...\n"
         history_text += "\n"
 
     user_message = (

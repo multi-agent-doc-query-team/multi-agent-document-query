@@ -463,35 +463,40 @@ with tab2:
                                 parts = [f"### Answer\n\n{final_answer.answer_text}"]
 
                                 if final_answer.confirmed_findings:
+                                    unique_confirmed = list(dict.fromkeys(final_answer.confirmed_findings))
                                     parts.append(
                                         "**📌 Confirmed Findings:**\n"
-                                        + "\n".join(f"- {f}" for f in final_answer.confirmed_findings)
+                                        + "\n".join(f"- {f}" for f in unique_confirmed)
                                     )
 
                                 if final_answer.calculated_findings:
+                                    unique_calc = list(dict.fromkeys(final_answer.calculated_findings))
                                     parts.append(
                                         "**🔢 Calculated Results:**\n"
-                                        + "\n".join(f"- {f}" for f in final_answer.calculated_findings)
+                                        + "\n".join(f"- {f}" for f in unique_calc)
                                     )
 
                                 # ── Raw calculation detail (charter: operation, inputs, filters, result, units, source_rows)
 
                                 if final_answer.conflicting_sources:
+                                    unique_conflict = list(dict.fromkeys(final_answer.conflicting_sources))
                                     parts.append(
                                         "**⚠️ Conflicting Sources:**\n"
-                                        + "\n".join(f"- {c}" for c in final_answer.conflicting_sources)
+                                        + "\n".join(f"- {c}" for c in unique_conflict)
                                     )
 
                                 if final_answer.partial_answers:
+                                    unique_partial = list(dict.fromkeys(final_answer.partial_answers))
                                     parts.append(
                                         "**🔍 Partial Answers:**\n"
-                                        + "\n".join(f"- {p}" for p in final_answer.partial_answers)
+                                        + "\n".join(f"- {p}" for p in unique_partial)
                                     )
 
                                 if final_answer.citations:
+                                    unique_citations = list(dict.fromkeys(final_answer.citations))
                                     parts.append(
                                         "**📚 Citations:**\n"
-                                        + "\n".join(f"- {c}" for c in final_answer.citations)
+                                        + "\n".join(f"- {c}" for c in unique_citations)
                                     )
 
                                 if errors:
@@ -539,11 +544,19 @@ with tab2:
                                     st.code(" → ".join(trace), language=None)
 
                     except Exception as e:
-                        error_msg = (
-                            f"❌ **An error occurred while processing your question.**\n\n"
-                            f"Details: `{e}`\n\n"
-                            "Please check the error details. If it's a connection issue, ensure the AI service (Ollama) is running."
-                        )
+                        err_str = str(e).lower()
+                        if "429" in err_str or "rate_limit_exceeded" in err_str or "rate limit" in err_str:
+                            error_msg = (
+                                "🐢 **Whoops! We're moving too fast!**\n\n"
+                                "The AI provider is enforcing a rate limit because we've processed a large number of tokens. "
+                                "Please wait a couple of minutes before asking your next question."
+                            )
+                        else:
+                            error_msg = (
+                                f"❌ **An error occurred while processing your question.**\n\n"
+                                f"Details: `{e}`\n\n"
+                                "Please check the error details. If it's a connection issue, ensure the AI service (Groq/Ollama) is running."
+                            )
                         st.error(error_msg)
                         st.session_state.chat_history.append(
                             {"role": "assistant", "content": error_msg}

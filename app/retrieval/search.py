@@ -99,6 +99,7 @@ class RetrievalHit(FrozenModel):
 
     content: str
     citation_locator: dict
+    original_filename: str = ""
 
     keyword_score: float = Field(ge=0.0)
     vector_score: float = Field(ge=0.0)
@@ -172,6 +173,7 @@ HYBRID_SEARCH_SQL = """
 WITH authorized_chunks AS MATERIALIZED (
     SELECT
         uf.user_file_id,
+        uf.original_filename,
         uf.canonical_document_id AS document_id,
         su.source_unit_id,
         du.locator AS citation_locator,

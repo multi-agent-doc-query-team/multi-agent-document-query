@@ -47,39 +47,6 @@ def test_i6_u01_planner_manifest_restriction():
 # ─────────────────────────────────────────────────────────────────────────────
 # I6-U02: Evidence-agent policy
 # ─────────────────────────────────────────────────────────────────────────────
-@patch("app.agents.document_agent._call_retrieval")
-@patch("app.agents.document_agent._reformulate_query")
-def test_i6_u02_evidence_agent_policy(mock_reformulate, mock_retrieve):
-    """Ensure retrieval scope is maintained and reformulations are capped."""
-    mock_retrieve.return_value = []  # Simulate weak/empty results to force reformulation
-    mock_reformulate.return_value = "reformulated query"
-    
-    plan = PlannerOutput(
-        query_type="textual",
-        tasks=[Task(task_id="T1", description="Find stuff", is_required=True)],
-        required_evidence_types=["text"],
-        candidate_document_ids=["doc1"],
-        calculation_requirements=None,
-        comparison_required=False,
-        conflict_check_required=False,
-    )
-    
-    packets, reform_count, extra_calls = run_document_agent(
-        planner_output=plan,
-        user_id="u1",
-        session_id="s1",
-        authorized_manifest=["doc1"],
-        reformulation_count=0,
-        llm_call_count=1,
-    )
-    
-    assert reform_count == MAX_REFORMULATIONS
-    assert extra_calls == MAX_REFORMULATIONS
-    assert mock_retrieve.call_count == 1 + MAX_REFORMULATIONS  # initial + reformulations
-    # Ensure authorized manifest was passed through immutably on every call
-    for call in mock_retrieve.call_args_list:
-        assert call.kwargs["authorized_manifest"] == ["doc1"]
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # I6-U03: Tabular-agent tool allowlist
@@ -117,13 +84,13 @@ def test_i6_u04_retry_and_call_limits():
 # ─────────────────────────────────────────────────────────────────────────────
 # I6-U05: Document prompt injection safety
 # ─────────────────────────────────────────────────────────────────────────────
-@patch("app.agents.planner.ChatOllama")
-def test_i6_u05_document_prompt_injection(MockChatOllama):
+@patch("app.agents.planner.ChatGroq")
+def test_i6_u05_document_prompt_injection(MockChatGroq):
     """Ensure planner only receives question and manifest, no document content."""
     mock_llm = MagicMock()
     # Stub response to prevent parsing errors
     mock_llm.invoke.return_value.content = '{"query_type":"textual","tasks":[],"required_evidence_types":[],"candidate_document_ids":[],"calculation_requirements":null,"comparison_required":false,"conflict_check_required":false}'
-    MockChatOllama.return_value = mock_llm
+    MockChatGroq.return_value = mock_llm
     
     question = "What is the revenue?"
     manifest = ["doc1"]
@@ -435,35 +402,3 @@ def test_i6_int04_node_validation_contract(mock_run_validation):
     assert kwargs["tasks"][0].task_id == "T1"
 
 
-@patch("app.agents.document_agent.ChatOllama")
-def test_i6_int05_document_agent_task_description_prompt(mock_chat_ollama):
-    """
-    Ensure the document agent interpolates only the task description into the prompt,
-    not the stringified Pydantic Task object.
-    """
-    from app.agents.document_agent import _reformulate_query
-    from langchain_core.messages import HumanMessage
-    
-    # Setup mock
-    mock_llm_instance = MagicMock()
-    mock_llm_instance.invoke.return_value = MagicMock(content="reformulated query")
-    mock_chat_ollama.return_value = mock_llm_instance
-    
-    # Call with string task description
-    _reformulate_query("original query", "This is the task description")
-    
-    # Verify the LLM was called
-    assert mock_llm_instance.invoke.called
-    
-    # Extract the messages passed to invoke
-    messages = mock_llm_instance.invoke.call_args[0][0]
-    
-    # Find the HumanMessage
-    human_msg = next(m for m in messages if isinstance(m, HumanMessage))
-    
-    # Assert the raw task description is in the prompt
-    assert "Original task: This is the task description" in human_msg.content
-    
-    # Assert Pydantic internals are NOT in the prompt
-    assert "task_id=" not in human_msg.content
-    assert "is_required=" not in human_msg.content

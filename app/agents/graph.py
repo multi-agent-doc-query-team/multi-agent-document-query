@@ -230,6 +230,24 @@ def node_chitchat(state: GraphState) -> Dict[str, Any]:
         "execution_trace": _trace(state, "chitchat"),
     }
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Node 1C – Blocked Bypass
+# ─────────────────────────────────────────────────────────────────────────────
+def node_blocked(state: GraphState) -> Dict[str, Any]:
+    """
+    Bypasses retrieval when planner detects out-of-domain input.
+    """
+    from app.contracts import FinalAnswer
+    planner_output = state["planner_output"]
+    return {
+        "final_answer": FinalAnswer(
+            decision="PASS",
+            answer_text=planner_output.blocked_response or "I cannot answer that question.",
+            citations=[]
+        ),
+        "execution_trace": _trace(state, "blocked"),
+    }
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Node 2 – Document Evidence  (Agent 2, owned by Intern 6 → document_agent.py)
@@ -491,8 +509,11 @@ def route_after_verification(
 # ─────────────────────────────────────────────────────────────────────────────
 def route_after_planner(state: GraphState) -> List[str]:
     planner_output = state.get("planner_output")
-    if planner_output and planner_output.query_type == "chitchat":
-        return ["chitchat"]
+    if planner_output:
+        if planner_output.query_type == "chitchat":
+            return ["chitchat"]
+        if planner_output.query_type == "blocked":
+            return ["blocked"]
     # Parallel fan-out
     return ["document_evidence", "tabular_analysis"]
 
@@ -523,6 +544,7 @@ def build_graph():
     # Register nodes
     builder.add_node("planner", node_planner)
     builder.add_node("chitchat", node_chitchat)
+    builder.add_node("blocked", node_blocked)
     builder.add_node("document_evidence", node_document_evidence)
     builder.add_node("tabular_analysis", node_tabular_analysis)
     builder.add_node("join", node_join)
@@ -539,11 +561,12 @@ def build_graph():
     builder.add_conditional_edges(
         "planner",
         route_after_planner,
-        ["chitchat", "document_evidence", "tabular_analysis"]
+        ["chitchat", "blocked", "document_evidence", "tabular_analysis"]
     )
     
-    # Chit-chat skips the entire pipeline
+    # Chit-chat and blocked skip the entire pipeline
     builder.add_edge("chitchat", END)
+    builder.add_edge("blocked", END)
 
     # ── Both parallel branches converge at join ───────────────────────────────
     # LangGraph waits for BOTH to finish before executing join.

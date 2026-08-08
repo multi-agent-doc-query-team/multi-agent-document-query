@@ -249,7 +249,7 @@ class DOCXParser:
                 nonlocal current_section_content
                 content_str = "\n".join([str(c) for c in current_section_content]).strip()
                 if content_str:
-                    unit_id = self._generate_deterministic_id("unit_docx_sec", f"{current_section_title}_{content_str}")
+                    unit_id = self._generate_deterministic_id("unit_docx_sec", f"{len(source_units)}_{current_section_title}_{content_str}")
                     citation = f"Section - {current_section_title}"
                     unit = SourceUnit(
                         unit_id=unit_id,
@@ -290,7 +290,7 @@ class DOCXParser:
                     table_content = f"--- Table {table_idx+1} in Section - {current_section_title} ---\n{csv_repr}"
                     
                     # Create SourceUnit for Table
-                    table_unit_id = self._generate_deterministic_id("unit_docx_tab", table_content)
+                    table_unit_id = self._generate_deterministic_id("unit_docx_tab", f"{len(source_units)}_{table_content}")
                     table_citation = f"Table {table_idx+1} in Section - {current_section_title}"
                     
                     num_cols = len(item.rows[0].cells) if item.rows else 0

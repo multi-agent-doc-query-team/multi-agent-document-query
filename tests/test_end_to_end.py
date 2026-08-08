@@ -12,9 +12,9 @@ from unittest.mock import patch, MagicMock
 from app.agents.graph import graph, make_initial_state
 from app.contracts import EvidencePacket, FinalAnswer, Citation, Task
 
-@patch("app.agents.planner.ChatOllama")
+@patch("app.agents.planner.ChatGroq")
 @patch("app.agents.document_agent._call_retrieval")
-@patch("app.agents.document_agent.ChatOllama")
+@patch("app.agents.document_agent.ChatGroq")
 @patch("app.agents.synthesis_agent.run_synthesis")
 @patch("app.agents.verification_agent.run_verification")
 def test_e2e_full_workflow(mock_verify, mock_synth, mock_doc_ollama, mock_retrieve, mock_plan_ollama):

@@ -102,11 +102,18 @@ class Settings(BaseSettings):
     EMBEDDING_DIMENSION: int = Field(default=768, ge=1)
 
     # ==========================================================
-    # Chunking
+    # Chunking & Retrieval
     # ==========================================================
 
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
+    RETRIEVAL_MINIMUM_SCORE: float = Field(default=0.55, ge=0.0, le=1.0)
+    
+    # ==========================================================
+    # Agent Guardrails
+    # ==========================================================
+    
+    CHAT_HISTORY_TRUNCATION_LIMIT: int = Field(default=1000, ge=0)
 
     # ==========================================================
     # Parsing

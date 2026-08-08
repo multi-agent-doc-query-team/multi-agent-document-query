@@ -291,7 +291,7 @@ class TestI7INT01GateIntegration:
         mock_response.content = '{"decision": "PASS", "retrieval_gap": null}'
         mock_llm.invoke.return_value = mock_response
 
-        with patch("app.agents.verification_agent.ChatOllama", return_value=mock_llm):
+        with patch("app.agents.verification_agent.ChatGroq", return_value=mock_llm):
             decision, gap = run_verification(
                 final_answer=fa,
                 evidence_packets=[_make_evidence()],
