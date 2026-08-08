@@ -47,23 +47,6 @@ RELEVANCE_THRESHOLD: float = 0.3  # below this score a result is considered "wea
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# System prompt for query reformulation
-# ─────────────────────────────────────────────────────────────────────────────
-_REFORMULATION_PROMPT = """You are a query reformulation assistant.
-
-The original search query did not return strong results.
-Your task is to produce ONE improved search query that is more likely
-to find relevant passages in the authorized documents.
-
-Rules:
-- Respond with ONLY the new query string. No explanation, no markdown.
-- Keep the meaning identical to the original question.
-- Use different keywords or phrasing to improve retrieval.
-- Do NOT invent facts or add information not implied by the original query.
-"""
-
-
-# ─────────────────────────────────────────────────────────────────────────────
 # Internal: call Intern 5's retrieval
 # ─────────────────────────────────────────────────────────────────────────────
 def _call_retrieval(
@@ -72,7 +55,8 @@ def _call_retrieval(
     session_id: str,
     authorized_manifest: List[str],
     candidate_document_ids: List[str],
-) -> List[EvidencePacket]:
+    llm_provider: str,
+) -> Tuple[List[EvidencePacket], int]:
     """
     Wraps Intern 5's async RetrievalService.
     Instantiates minimal dependencies and bridges the sync/async gap.
@@ -119,11 +103,15 @@ def _call_retrieval(
                 attempt: int,
             ) -> str:
                 from langchain_core.messages import HumanMessage
-                from langchain_ollama import ChatOllama
                 from app.config import settings
+                from app.llm_factory import get_llm
                 
-                llm = ChatOllama(model=settings.CHAT_MODEL, base_url=settings.OLLAMA_BASE_URL, temperature=0)
-                prompt = f"Reformulate this search query for better retrieval (attempt {attempt}):\nOriginal: {original}\nPrevious: {previous_query}\n\nNew query:"
+                from pathlib import Path
+                _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+                _PROMPT_TEMPLATE = (_PROMPTS_DIR / "document_reformulation_prompt.md").read_text(encoding="utf-8")
+                
+                llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
+                prompt = _PROMPT_TEMPLATE.format(attempt=attempt, original=original, previous_query=previous_query)
                 response = llm.invoke([HumanMessage(content=prompt)])
                 return response.content.strip()
 
@@ -153,7 +141,7 @@ def _call_retrieval(
                 ),
             ),
             top_k=8,
-            minimum_score=0.55,
+            minimum_score=settings.RETRIEVAL_MINIMUM_SCORE,
         )
 
         logger.debug(f"[_call_retrieval] Request built, calling service.retrieve...")
@@ -178,65 +166,16 @@ def _call_retrieval(
                         chunk_id=str(hit.chunk_id),
                         content=hit.content,
                         relevance_score=hit.hybrid_score,
-                        citation=json.dumps(hit.citation_locator) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator),
+                        citation=f"[{hit.original_filename}] {hit.citation_locator.get('citation', str(hit.citation_locator)) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator)}",
                     )
                 )
         logger.debug(f"[_call_retrieval] Returning {len(packets)} evidence packets")
-        return packets
+        extra_calls = sum(max(0, res.retrieval_attempts - 1) for res in results)
+        return packets, extra_calls
 
     except Exception as exc:
         logger.error(f"[_call_retrieval] Failed: {exc}", exc_info=True)
-        return []
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Internal: LLM-based query reformulation
-# ─────────────────────────────────────────────────────────────────────────────
-def _reformulate_query(original_query: str, task_description: str) -> str:
-    """
-    Uses the local Ollama model to produce one improved search query.
-    Returns the reformulated query string.
-    """
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,
-    )
-
-    messages = [
-        SystemMessage(content=_REFORMULATION_PROMPT),
-        HumanMessage(
-            content=(
-                f"Original task: {task_description}\n"
-                f"Original search query: {original_query}\n\n"
-                f"Provide ONE improved search query:"
-            )
-        ),
-    ]
-
-    response = llm.invoke(messages)
-    reformulated = response.content.strip()
-
-    # Safety: if the model returns something absurdly long or empty, use original
-    if not reformulated or len(reformulated) > 500:
-        logger.warning("Reformulation returned unusable result; keeping original query.")
-        return original_query
-
-    logger.debug("Reformulated query: %r → %r", original_query[:60], reformulated[:60])
-    return reformulated
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Internal: check whether retrieval results are strong enough
-# ─────────────────────────────────────────────────────────────────────────────
-def _results_are_strong(packets: List[EvidencePacket]) -> bool:
-    """
-    Returns True if at least one packet has a relevance_score above the
-    threshold.  An empty list is always considered weak.
-    """
-    if not packets:
-        return False
-    return any(p.relevance_score >= RELEVANCE_THRESHOLD for p in packets)
+        return [], 0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -249,6 +188,7 @@ def run_document_agent(
     authorized_manifest: List[str],
     reformulation_count: int,
     llm_call_count: int,
+    llm_provider: str = "groq",
 ) -> Tuple[List[EvidencePacket], int, int]:
     """
     Retrieves evidence for each textual/hybrid task in the planner output.
@@ -285,43 +225,26 @@ def run_document_agent(
         query = task.description
 
         logger.info("Document agent: searching for task=%r", task.description[:60])
-
-        packets = _call_retrieval(
-            query=query,
+        
+        # Execute retrieval via Intern 5 wrapper
+        packets, attempts = _call_retrieval(
+            query=task.description,
             user_id=user_id,
             session_id=session_id,
             authorized_manifest=authorized_manifest,
             candidate_document_ids=candidate_ids,
+            llm_provider=llm_provider,
         )
         
         logger.debug(f"[document_agent] _call_retrieval returned {len(packets)} packets for task={task.task_id}")
         for i, p in enumerate(packets):
             logger.debug(f"  Packet {i}: evidence_id={p.evidence_id}, score={p.relevance_score:.3f}")
 
-        # ── Reformulation loop (max MAX_REFORMULATIONS total across tasks) ──
-        while (
-            not _results_are_strong(packets)
-            and current_reformulation_count < MAX_REFORMULATIONS
-        ):
-            current_reformulation_count += 1
-            extra_llm_calls += 1  # each reformulation is one LLM call
-            logger.info(
-                "Weak results for task=%r; reformulating (attempt %d/%d)",
-                task.description[:40],
-                current_reformulation_count,
-                MAX_REFORMULATIONS,
-            )
-
-            query = _reformulate_query(original_query=query, task_description=task.description)
-
-            packets = _call_retrieval(
-                query=query,
-                user_id=user_id,
-                session_id=session_id,
-                authorized_manifest=authorized_manifest,
-                candidate_document_ids=candidate_ids,
-            )
-
+        # The retrieval service (_retrieve_subquestion) internally handles 
+        # reformulations via the provided QueryReformulator (StubReformulator).
+        # We add the extra LLM calls to our budget counters.
+        extra_llm_calls += attempts
+        current_reformulation_count += attempts
         all_packets.extend(packets)
 
     logger.info(

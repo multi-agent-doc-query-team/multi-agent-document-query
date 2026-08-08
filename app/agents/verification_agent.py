@@ -24,31 +24,18 @@ import logging
 from typing import List, Literal, Optional, Tuple
 
 from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_groq import ChatGroq
 from pydantic import BaseModel
 
 from app.config import settings
 from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer
+from app.llm_factory import get_llm
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = """You are Agent 5 – Grounding and Verification Agent for an enterprise multi-agent document query system.
+from pathlib import Path
 
-Your job is to verify whether the FinalAnswer is fully supported by evidence packets and calculation results, and check for any hallucinations, unauthorized citations, or data gaps.
-
-Output STRICT JSON matching this schema:
-{
-  "decision": "PASS" | "REVISE" | "RETRIEVE_MORE" | "ABSTAIN",
-  "retrieval_gap": null | "<Description of missing evidence for RETRIEVE_MORE>"
-}
-
-Rules:
-- If the answer text is accurate, well-grounded, and supported by citations, output "PASS".
-- If the answer text contains minor formatting issues or needs re-synthesis, output "REVISE".
-- If key evidence is missing to answer the user query, output "RETRIEVE_MORE" and specify retrieval_gap.
-- If the query cannot be answered or evidence is completely absent, output "ABSTAIN".
-- IMPORTANT: If validation_errors are present in the input, you must NOT output "PASS". Output "REVISE" instead.
-"""
+_PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+_SYSTEM_PROMPT = (_PROMPTS_DIR / "verification_prompt.md").read_text(encoding="utf-8")
 
 
 class VerificationResult(BaseModel):
@@ -89,6 +76,7 @@ def run_verification(
     calculation_packets: List[CalculationPacket],
     errors: List[str],
     llm_call_count: int,
+    llm_provider: str = "groq",
 ) -> Tuple[Literal["PASS", "REVISE", "RETRIEVE_MORE", "ABSTAIN"], Optional[str]]:
     """
     Main entry point for Agent 5 (Grounding and Verification).
@@ -109,12 +97,8 @@ def run_verification(
         return "ABSTAIN", None
 
     try:
-        llm = ChatGroq(
-            model=settings.GROQ_CHAT_MODEL,
-            api_key=settings.GROQ_API_KEY,
-            temperature=0,
-            model_kwargs={"response_format": {"type": "json_object"}},
-        )
+        # We need strict compliance, use temperature 0.0
+        llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
 
         verification_input = {
             "answer_text": final_answer.answer_text,
@@ -131,18 +115,8 @@ def run_verification(
             HumanMessage(content=json.dumps(verification_input, indent=2)),
         ]
 
-        response = llm.invoke(messages)
-        raw_text = response.content.strip()
-
-        if raw_text.startswith("```"):
-            lines = raw_text.splitlines()
-            if lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
-                lines = lines[:-1]
-            raw_text = "\n".join(lines).strip()
-
-        parsed = VerificationResult.model_validate_json(raw_text)
+        llm_with_structure = llm.with_structured_output(VerificationResult)
+        parsed = llm_with_structure.invoke(messages)
         decision = parsed.decision
         retrieval_gap = parsed.retrieval_gap
 

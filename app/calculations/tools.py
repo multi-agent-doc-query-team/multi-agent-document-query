@@ -88,7 +88,14 @@ def _apply_filters(df: pd.DataFrame, filters: Optional[Dict[str, Any]]) -> Tuple
             elif isinstance(cond, (list, tuple)):
                 filtered_df = filtered_df[filtered_df[col].isin(cond)]
             else:
-                filtered_df = filtered_df[filtered_df[col] == cond]
+                if isinstance(cond, str):
+                    exact_match = (filtered_df[col] == cond)
+                    if not exact_match.any():
+                        filtered_df = filtered_df[filtered_df[col].astype(str).str.contains(cond, case=False, na=False)]
+                    else:
+                        filtered_df = filtered_df[exact_match]
+                else:
+                    filtered_df = filtered_df[filtered_df[col] == cond]
         except (TypeError, ValueError) as exc:
             if isinstance(exc, ValueError) and (
                 "Unsupported filter" in str(exc)

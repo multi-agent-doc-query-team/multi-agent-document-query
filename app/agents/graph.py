@@ -81,6 +81,8 @@ class GraphState(TypedDict):
     session_id: str                     # active session; sourced from server-side state
     authorized_manifest: List[str]      # list of user_file_id values for this session
     question: str                       # raw user question (untrusted text after this point)
+    chat_history: List[Dict[str, str]]  # Sliding window of past messages for context
+    llm_provider: str                   # Which model to use ("groq" or "ollama")
 
     # ── Agent outputs ────────────────────────────────────────────────────────
     planner_output: Optional[PlannerOutput]
@@ -117,6 +119,8 @@ def make_initial_state(
     session_id: str,
     authorized_manifest: List[str],
     question: str,
+    chat_history: List[Dict[str, str]] = None,
+    llm_provider: str = "groq",
 ) -> GraphState:
     """
     Returns a fully-initialised GraphState ready to be fed into the graph.
@@ -129,6 +133,8 @@ def make_initial_state(
         session_id=session_id,
         authorized_manifest=authorized_manifest,
         question=question,
+        chat_history=chat_history or [],
+        llm_provider=llm_provider,
         # agent outputs
         planner_output=None,
         evidence_packets=[],
@@ -188,17 +194,21 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
     Returns updates for planner_output, needs_calculation, llm_call_count,
     execution_trace.
     """
-    from app.agents.planner import run_planner  # late import to avoid circular deps
-
     new_call_count = _guard_llm_calls(state, increment=1)
+    try:
+        from app.agents.planner import run_planner  # Intern 1
 
-    planner_output: PlannerOutput = run_planner(
-        question=state["question"],
-        authorized_manifest=state["authorized_manifest"],
-        user_id=state["user_id"],
-        session_id=state["session_id"],
-        llm_call_count=new_call_count,
-    )
+        planner_output = run_planner(
+            question=state["question"],
+            authorized_manifest=state["authorized_manifest"],
+            user_id=state["user_id"],
+            session_id=state["session_id"],
+            llm_call_count=new_call_count,
+            chat_history=state["chat_history"],
+            llm_provider=state["llm_provider"],
+        )
+    except Exception as e:
+        raise RuntimeError(f"Planner error: {e}")
 
     return {
         "planner_output": planner_output,
@@ -209,18 +219,36 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Node 1B – Input Guardrail Bypass (Blocked)
+# Node 1B – Chit-Chat Bypass
 # ─────────────────────────────────────────────────────────────────────────────
 def node_blocked(state: GraphState) -> Dict[str, Any]:
     """
-    Bypasses retrieval when planner detects out-of-domain or malicious input.
+    Bypasses retrieval when planner detects conversational input.
     """
     from app.contracts import FinalAnswer
     planner_output = state["planner_output"]
     return {
         "final_answer": FinalAnswer(
             decision="PASS",
-            answer_text=planner_output.blocked_response or "I cannot answer this query.",
+            answer_text=planner_output.chitchat_response or "Hello!",
+            citations=[]
+        ),
+        "execution_trace": _trace(state, "blocked"),
+    }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Node 1C – Blocked Bypass
+# ─────────────────────────────────────────────────────────────────────────────
+def node_blocked(state: GraphState) -> Dict[str, Any]:
+    """
+    Bypasses retrieval when planner detects out-of-domain input.
+    """
+    from app.contracts import FinalAnswer
+    planner_output = state["planner_output"]
+    return {
+        "final_answer": FinalAnswer(
+            decision="PASS",
+            answer_text=planner_output.blocked_response or "I cannot answer that question.",
             citations=[]
         ),
         "execution_trace": _trace(state, "blocked"),
@@ -241,13 +269,19 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
 
     new_call_count = _guard_llm_calls(state, increment=1)
 
+    is_retry = state.get("route_decision") == "RETRIEVE_MORE"
+    effective_reformulation_count = state["reformulation_count"]
+    if is_retry:
+        effective_reformulation_count += 1
+
     packets, new_reformulation_count, extra_llm_calls = run_document_agent(
         planner_output=state["planner_output"],
         user_id=state["user_id"],
         session_id=state["session_id"],
         authorized_manifest=state["authorized_manifest"],
-        reformulation_count=state["reformulation_count"],
+        reformulation_count=effective_reformulation_count,
         llm_call_count=new_call_count,
+        llm_provider=state["llm_provider"],
     )
 
     logger.debug(f"[document_evidence] Returning {len(packets)} evidence packets")
@@ -358,8 +392,12 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
             evidence_id_allowlist=state["evidence_id_allowlist"],
+            question=state["question"],
+            chat_history=state["chat_history"],
+            llm_provider=state["llm_provider"],
         )
-    except (ImportError, NotImplementedError):
+    except (ImportError, NotImplementedError, Exception) as e:
+        logger.error(f"Synthesis module crashed: {e}", exc_info=True)
         # Safe stub – keeps graph runnable until Intern 7 delivers
         final_answer = FinalAnswer(
             decision="ABSTAIN",
@@ -430,6 +468,7 @@ def node_verification(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             errors=state["errors"],
             llm_call_count=new_call_count,
+            llm_provider=state["llm_provider"],
         )
     except (ImportError, NotImplementedError):
         # Safe stub – PASS everything until Intern 7 delivers
@@ -471,7 +510,10 @@ def route_after_verification(
         if state["reformulation_count"] < MAX_REFORMULATIONS:
             # Re-run the appropriate branch
             if state.get("retrieval_gap") and "calc" in (state["retrieval_gap"] or "").lower():
-                return "tabular_analysis"
+                if state.get("needs_calculation"):
+                    return "tabular_analysis"
+                # Prevent infinite loop if tabular_analysis would just skip
+                return "document_evidence"
             return "document_evidence"
         # Reformulation limit reached – force abstention
         return END
@@ -485,8 +527,11 @@ def route_after_verification(
 # ─────────────────────────────────────────────────────────────────────────────
 def route_after_planner(state: GraphState) -> List[str]:
     planner_output = state.get("planner_output")
-    if planner_output and planner_output.query_type == "blocked":
-        return ["blocked"]
+    if planner_output:
+        if planner_output.query_type == "chitchat":
+            return ["chitchat"]
+        if planner_output.query_type == "blocked":
+            return ["blocked"]
     # Parallel fan-out
     return ["document_evidence", "tabular_analysis"]
 
@@ -516,6 +561,7 @@ def build_graph():
 
     # Register nodes
     builder.add_node("planner", node_planner)
+    builder.add_node("chitchat", node_chitchat)
     builder.add_node("blocked", node_blocked)
     builder.add_node("document_evidence", node_document_evidence)
     builder.add_node("tabular_analysis", node_tabular_analysis)
@@ -533,10 +579,11 @@ def build_graph():
     builder.add_conditional_edges(
         "planner",
         route_after_planner,
-        ["blocked", "document_evidence", "tabular_analysis"]
+        ["chitchat", "blocked", "document_evidence", "tabular_analysis"]
     )
     
-    # Blocked skips the entire pipeline
+    # Chit-chat and blocked skip the entire pipeline
+    builder.add_edge("chitchat", END)
     builder.add_edge("blocked", END)
 
     # ── Both parallel branches converge at join ───────────────────────────────

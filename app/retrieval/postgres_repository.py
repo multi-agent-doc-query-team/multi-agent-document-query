@@ -220,6 +220,7 @@ class PostgresRetrievalRepository:
                     task_id=task_id,
                     subquestion_id=subquestion_id,
                     user_file_id=row["user_file_id"],
+                    original_filename=row.get("original_filename", ""),
                     document_id=document_id,
                     source_unit_id=source_unit_id,
                     chunk_id=chunk_id,
