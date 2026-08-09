@@ -94,24 +94,26 @@ class Settings(BaseSettings):
     # Ollama
     # ==========================================================
 
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
-
-    CHAT_MODEL: str = "llama3.1:8b"
-    EMBEDDING_MODEL: str = "nomic-embed-text:v1.5"
+    OLLAMA_BASE_URL: str = Field(default="http://localhost:11434", validation_alias="OLLAMA_BASE_URL")
+    CHAT_MODEL: str = Field(default="llama3.2:3b", validation_alias="CHAT_MODEL")
+    GROQ_API_KEY: str = Field(default="", validation_alias="GROQ_API_KEY")
+    GROQ_CHAT_MODEL: str = Field(default="llama3-8b-8192", validation_alias="GROQ_CHAT_MODEL")
+    EMBEDDING_MODEL: str = Field(default="nomic-embed-text:v1.5", validation_alias="EMBEDDING_MODEL")
     EMBEDDING_DIMENSION: int = Field(default=768, ge=1)
 
     # ==========================================================
-    # Groq API
-    # ==========================================================
-
-    GROQ_API_KEY: str = ""
-
-    # ==========================================================
-    # Chunking
+    # Chunking & Retrieval
     # ==========================================================
 
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
+    RETRIEVAL_MINIMUM_SCORE: float = Field(default=0.55, ge=0.0, le=1.0)
+    
+    # ==========================================================
+    # Agent Guardrails
+    # ==========================================================
+    
+    CHAT_HISTORY_TRUNCATION_LIMIT: int = Field(default=1000, ge=0)
 
     # ==========================================================
     # Parsing
@@ -155,6 +157,6 @@ for directory in (
 # ==========================================================
 
 MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
-MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
+MAX_REFORMULATIONS: int = 1     # document-evidence query reformulation attempts
 MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
 MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts

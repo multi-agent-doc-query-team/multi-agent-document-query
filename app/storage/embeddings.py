@@ -153,9 +153,15 @@ def claim_missing_embedding_tasks(
     canonical_chunk_ids: Sequence[UUID],
     embedding_model_id: UUID,
 ) -> tuple[EmbeddingTask, ...]:
-    """Create pending rows and return only chunks claimed by this call."""
+    """Create pending rows and return only chunks claimed by this call.
 
+    Also claims chunks with failed embeddings so they can be retried.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
     ordered_ids = tuple(dict.fromkeys(canonical_chunk_ids))
+    logger.debug(f"[claim_missing] Requested {len(ordered_ids)} chunk_ids for model {embedding_model_id}")
 
     if not ordered_ids:
         return ()
@@ -176,16 +182,26 @@ def claim_missing_embedding_tasks(
         FROM unnest(%s::uuid[]) AS requested(canonical_chunk_id)
         JOIN canonical_chunks AS chunk
           ON chunk.canonical_chunk_id = requested.canonical_chunk_id
+        LEFT JOIN chunk_embeddings AS existing
+          ON existing.canonical_chunk_id = requested.canonical_chunk_id
+         AND existing.embedding_model_id = %s
+        WHERE existing.canonical_chunk_id IS NULL
+           OR existing.status = 'failed'
         ON CONFLICT (
             canonical_chunk_id,
             embedding_model_id
         )
-        DO NOTHING
+        DO UPDATE SET
+            status = 'pending',
+            claimed_at = CURRENT_TIMESTAMP,
+            error_code = NULL
+        WHERE chunk_embeddings.status = 'failed'
         RETURNING canonical_chunk_id
         """,
         (
             embedding_model_id,
             list(ordered_ids),
+            embedding_model_id,
         ),
     ).fetchall()
 
@@ -193,6 +209,8 @@ def claim_missing_embedding_tasks(
         row["canonical_chunk_id"]
         for row in claimed_rows
     )
+    
+    logger.debug(f"[claim_missing] Actually claimed {len(claimed_ids)} chunks: {claimed_ids}")
 
     if not claimed_ids:
         return ()
@@ -258,8 +276,11 @@ def load_pending_embedding_tasks(
     embedding_model_id: UUID,
 ) -> tuple[EmbeddingTask, ...]:
     """Load specific pending rows already claimed by the caller."""
-
+    import logging
+    logger = logging.getLogger(__name__)
+    
     ordered_ids = tuple(dict.fromkeys(canonical_chunk_ids))
+    logger.debug(f"[load_pending] Looking for {len(ordered_ids)} pending tasks for model {embedding_model_id}")
 
     if not ordered_ids:
         return ()
@@ -342,8 +363,11 @@ def embed_claimed_tasks(
     embed_function: EmbeddingFunction | None = None,
 ) -> EmbeddingBatchResult:
     """Embed already claimed tasks and persist ready/failed states."""
-
+    import logging
+    logger = logging.getLogger(__name__)
+    
     ordered_tasks = tuple(tasks)
+    logger.debug(f"[embed_claimed_tasks] Received {len(ordered_tasks)} tasks for model {embedding_model_id}")
 
     if not ordered_tasks:
         return EmbeddingBatchResult(
@@ -358,6 +382,8 @@ def embed_claimed_tasks(
         task.canonical_chunk_id
         for task in ordered_tasks
     )
+
+    logger.debug(f"[embed_claimed_tasks] Processing chunks: {claimed_ids}")
 
     try:
         vectors = embedding_callable(
@@ -413,6 +439,7 @@ def embed_claimed_tasks(
         )
 
     except Exception as error:
+        logger.error(f"[embed_claimed_tasks] Failed: {error}", exc_info=True)
         _mark_embedding_tasks_failed(
             embedding_model_id=embedding_model_id,
             canonical_chunk_ids=claimed_ids,
@@ -518,8 +545,13 @@ def _mark_embedding_tasks_failed(
     canonical_chunk_ids: Sequence[UUID],
     error: Exception,
 ) -> None:
+    import logging
+    logger = logging.getLogger(__name__)
+    
     if not canonical_chunk_ids:
         return
+
+    logger.warning(f"[_mark_failed] Marking {len(canonical_chunk_ids)} chunks as failed: {canonical_chunk_ids}, error: {error}")
 
     error_code = (
         f"{type(error).__name__}: {error}"

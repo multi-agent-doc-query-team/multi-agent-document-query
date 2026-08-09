@@ -190,10 +190,12 @@ class Task(BaseModel):
 
 
 class PlannerOutput(BaseModel):
-    query_type: Literal["textual", "calculation", "hybrid", "chitchat", "out_of_scope"]
-    tasks: List[Task]
-    required_evidence_types: List[str]
-    candidate_document_ids: List[str]
+    query_type: Literal["textual", "calculation", "hybrid", "chitchat", "blocked"]
+    chitchat_response: Optional[str] = Field(default=None)
+    blocked_response: Optional[str] = Field(default=None)
+    tasks: List[Task] = Field(default_factory=list)
+    required_evidence_types: List[str] = Field(default_factory=list)
+    candidate_document_ids: List[str] = Field(default_factory=list)
     calculation_requirements: Optional[CalculationRequest] = None
     comparison_required: bool = False
     conflict_check_required: bool = False
@@ -222,6 +224,16 @@ class PlannerOutput(BaseModel):
         qtype = data.get("query_type")
         calc_req = data.get("calculation_requirements")
         
+        if qtype == "chitchat":
+            if not data.get("chitchat_response"):
+                raise ValueError("Query type 'chitchat' requires a 'chitchat_response'.")
+            return data
+            
+        if qtype == "blocked":
+            if not data.get("blocked_response"):
+                raise ValueError("Query type 'blocked' requires a 'blocked_response'.")
+            return data
+
         if qtype in {"calculation", "hybrid"}:
             if calc_req is None:
                 raise ValueError(f"Query type '{qtype}' requires 'calculation_requirements'.")
@@ -245,9 +257,9 @@ class PlannerOutput(BaseModel):
                             calc_req["file_id"] = cand_ids[0]
                         else:
                             calc_req["file_id"] = "doc-001"
-        elif qtype in {"textual", "chitchat", "out_of_scope"}:
+        elif qtype == "textual":
             if calc_req is not None:
-                raise ValueError(f"Calculation requirements must be null for {qtype} queries.")
+                raise ValueError("Calculation requirements must be null for textual queries.")
             
         return data
 

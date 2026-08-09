@@ -4,7 +4,7 @@ venv/
 env/
 multi_agent_document_query.egg-info/
 brain/
-
+.agents/
 __pycache__/
 *.pyc
 .env

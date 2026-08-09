@@ -12,12 +12,11 @@ from unittest.mock import patch, MagicMock
 from app.agents.graph import graph, make_initial_state
 from app.contracts import EvidencePacket, FinalAnswer, Citation, Task
 
-@patch("app.agents.planner.ChatOllama")
 @patch("app.agents.document_agent._call_retrieval")
-@patch("app.agents.document_agent.ChatOllama")
+@patch("app.agents.planner.get_llm")
 @patch("app.agents.synthesis_agent.run_synthesis")
 @patch("app.agents.verification_agent.run_verification")
-def test_e2e_full_workflow(mock_verify, mock_synth, mock_doc_ollama, mock_retrieve, mock_plan_ollama):
+def test_e2e_full_workflow(mock_verify, mock_synth, mock_get_llm, mock_retrieve):
     """
     Test a full LangGraph end-to-end execution.
     We mock ChatOllama and retrieval to ensure fast, deterministic CI execution
@@ -37,24 +36,25 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_doc_ollama, mock_retrie
       "conflict_check_required": false
     }
     '''
-    mock_plan_ollama.return_value = mock_plan_llm
+    # 3. Mock the get_llm function to return our mock_plan_llm
+    mock_get_llm.return_value = mock_plan_llm
+    mock_retrieve.return_value = (
+        [
+            EvidencePacket(
+                evidence_id="33333333-3333-3333-3333-333333333333",
+                document_id="44444444-4444-4444-4444-444444444444",
+                user_file_id="55555555-5555-5555-5555-555555555555",
+                unit_id="unit-1",
+                chunk_id="chunk-1",
+                content="The total revenue was 54,000 USD.",
+                relevance_score=0.9,
+                citation="doc-1, page 1"
+            )
+        ],
+        0
+    )
     
-    # 2. Mock Document Agent Retrieval to return a valid EvidencePacket
-    mock_retrieve.return_value = [
-        EvidencePacket(
-            evidence_id="33333333-3333-3333-3333-333333333333",
-            document_id="44444444-4444-4444-4444-444444444444",
-            user_file_id="55555555-5555-5555-5555-555555555555",
-            unit_id="unit-1",
-            chunk_id="chunk-1",
-            content="The total revenue was 54,000 USD.",
-            relevance_score=0.9,
-            citation="doc-1, page 1"
-        )
-    ]
-    
-    # 3. Mock other LLMs so they don't crash if called
-    mock_doc_ollama.return_value = MagicMock()
+    # 3. (Document Agent uses the same get_llm, so it gets mock_plan_llm too, which is fine)
     
     # 4. Mock Synthesis to return a valid FinalAnswer draft
     # Synthesis needs to return an answer that passes the deterministic gate

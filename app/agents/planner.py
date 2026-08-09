@@ -23,11 +23,11 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
 from app.config import settings
-from app.contracts import PlannerOutput
+from app.contracts import PlannerOutput, Task
+from app.llm_factory import get_llm
 
 logger = logging.getLogger(__name__)
 
@@ -35,60 +35,10 @@ logger = logging.getLogger(__name__)
 # ─────────────────────────────────────────────────────────────────────────────
 # System prompt
 # ─────────────────────────────────────────────────────────────────────────────
-_SYSTEM_PROMPT = """You are Agent 1 – Query Planner for a multi-agent document query system.
+from pathlib import Path
 
-Your ONLY job is to analyse the user question and produce a structured plan.
-You have NO access to document content. You work only with:
-  1. The user question.
-  2. A list of authorized document IDs available in the current session.
-
-Output STRICT JSON matching this schema (no markdown, no extra keys):
-{
-  "query_type": "<textual|calculation|hybrid|chitchat|out_of_scope>",
-  "tasks": [
-    {
-      "task_id": "<unique task ID, e.g., T1>",
-      "description": "<concise English sub-task description>",
-      "is_required": true
-    }
-  ],
-  "required_evidence_types": ["<text|table|las|...>"],
-  "candidate_document_ids": ["<id from authorized list>"],
-  "calculation_requirements": null | {
-    "file_id": "<required: ID from authorized list>",
-    "operation": "<required: operation name>",
-    "table_id": "<optional>",
-    "sheet_name": "<optional>",
-    "columns": ["<optional list of columns>"],
-    "column": "<optional single column>",
-    "filters": {"<optional column>": "<value>"},
-    "group_column": "<optional>",
-    "sum_column": "<optional>",
-    "start_row_id": "<optional>",
-    "start_column": "<optional>",
-    "end_row_id": "<optional>",
-    "end_column": "<optional>",
-    "depth_start": "<optional>",
-    "depth_end": "<optional>",
-    "curve": "<optional>"
-  },
-  "comparison_required": true | false,
-  "conflict_check_required": true | false
-}
-
-Rules:
-- query_type: Must be "textual", "calculation", "hybrid", "chitchat", or "out_of_scope".
-  * Use "chitchat" for basic conversational inputs (e.g., "hi", "hello", "bye", "how are you").
-  * Use "out_of_scope" for questions that are completely unrelated to the documents or strictly require external knowledge not likely present in the given context.
-  * Use "textual" for standard fact retrieval.
-  * Use "calculation" when mathematical derivation is needed.
-  * Use "hybrid" when both are required.
-- candidate_document_ids MUST only contain IDs from the authorized list.
-  If you are unsure which documents are relevant, return ALL authorized IDs.
-- tasks must be a non-empty list of task objects, each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
-- calculation_requirements must be null unless query_type is "calculation" or "hybrid".
-- Respond ONLY with valid JSON. No explanation, no markdown fences.
-"""
+_PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+_SYSTEM_PROMPT = (_PROMPTS_DIR / "planner_prompt.md").read_text(encoding="utf-8")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -100,7 +50,8 @@ def run_planner(
     user_id: str,
     session_id: str,
     llm_call_count: int,
-    chat_history: List[Dict[str, str]] = None,
+    chat_history: Optional[List[Dict[str, str]]] = None,
+    llm_provider: str = "groq",
 ) -> PlannerOutput:
     """
     Calls the local Ollama model and returns a validated PlannerOutput.
@@ -116,9 +67,7 @@ def run_planner(
     session_id : str
         The current session ID.
     llm_call_count : int
-        Current total LLM call count (for logging/awareness).
-    chat_history : List[Dict[str, str]]
-        List of previous messages in the current session.
+        Current LLM call count (already incremented by graph.py).
 
     Returns
     -------
@@ -128,24 +77,18 @@ def run_planner(
     if not authorized_manifest:
         raise ValueError("authorized_manifest is empty; nothing to plan against.")
 
-    chat_context = ""
-    if chat_history:
-        chat_context = "\nRecent Conversation Context:\n"
-        # Take the last 4 turns for context to avoid huge context window usage
-        for msg in chat_history[-4:]:
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
-            chat_context += f"[{role.upper()}]: {content}\n"
-        chat_context += "\n"
+    # Temperature 0.0 for deterministic schema matching
+    llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
 
     schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
 
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,
-        format="json",
-    )
+    history_text = ""
+    if chat_history:
+        history_text = "Recent Conversation History (for context):\n"
+        for msg in chat_history:
+            role = "User" if msg["role"] == "user" else "System"
+            history_text += f"{role}: {msg['content'][:settings.CHAT_HISTORY_TRUNCATION_LIMIT]}...\n"
+        history_text += "\n"
 
     user_message = (
         f"Authorized document IDs: {json.dumps(authorized_manifest)}\n\n"
@@ -154,23 +97,22 @@ def run_planner(
     )
 
     messages = [
-        SystemMessage(content=_SYSTEM_PROMPT + chat_context),
+        SystemMessage(content=_SYSTEM_PROMPT),
         HumanMessage(content=user_message),
     ]
 
     logger.debug("Planner LLM call #%d | question=%r", llm_call_count, question[:80])
 
-    raw_response = llm.invoke(messages)
-    raw_text: str = raw_response.content.strip()
-
-    # ── Parse and validate ───────────────────────────────────────────────────
-    plan_dict: Dict[str, Any] = _parse_json_safely(raw_text)
-    plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
-
     try:
+        llm_with_structure = llm.with_structured_output(PlannerOutput)
+        plan = llm_with_structure.invoke(messages)
+        
+        # We need to sanitise the plan (e.g. invalid document IDs)
+        plan_dict = plan.model_dump()
+        plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
         plan = PlannerOutput(**plan_dict)
-    except ValidationError as exc:
-        logger.warning("Planner output failed validation; falling back to safe plan. Error: %s", exc)
+    except Exception as exc:
+        logger.warning("Planner structured output failed; falling back to safe plan. Error: %s", exc)
         plan = _fallback_plan(authorized_manifest, question)
 
     logger.info(
@@ -185,29 +127,6 @@ def run_planner(
 # ─────────────────────────────────────────────────────────────────────────────
 # Internal helpers
 # ─────────────────────────────────────────────────────────────────────────────
-def _parse_json_safely(raw_text: str) -> Dict[str, Any]:
-    """
-    Attempts to parse the LLM's raw output as JSON.
-    Strips optional markdown fences defensively.
-    Returns an empty dict on failure (caller will trigger fallback plan).
-    """
-    # Strip markdown fences if the model added them despite being told not to
-    text = raw_text.strip()
-    if text.startswith("```"):
-        lines = text.splitlines()
-        text = "\n".join(lines[1:-1]) if len(lines) > 2 else text
-
-    try:
-        result = json.loads(text)
-        if isinstance(result, dict):
-            return result
-        logger.warning("Planner returned non-dict JSON: %s", type(result))
-        return {}
-    except json.JSONDecodeError as exc:
-        logger.warning("Planner returned invalid JSON: %s | error: %s", text[:200], exc)
-        return {}
-
-
 def _sanitise_plan(plan_dict: Dict[str, Any], authorized_manifest: List[str]) -> Dict[str, Any]:
     """
     Enforces manifest restriction:

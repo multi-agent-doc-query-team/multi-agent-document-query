@@ -25,9 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from typing import Any, Dict, List, Optional, Tuple, Sequence
-
-from flashrank import Ranker, RerankRequest
+from typing import Any, Dict, List, Optional, Tuple
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -36,28 +34,16 @@ from app.config import settings, MAX_REFORMULATIONS
 from app.contracts import EvidencePacket, PlannerOutput
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
+if not logger.handlers:
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(handler)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Configuration
 # ─────────────────────────────────────────────────────────────────────────────
 RELEVANCE_THRESHOLD: float = 0.3  # below this score a result is considered "weak"
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# System prompt for query reformulation
-# ─────────────────────────────────────────────────────────────────────────────
-_REFORMULATION_PROMPT = """You are a query reformulation assistant.
-
-The original search query did not return strong results.
-Your task is to produce ONE improved search query that is more likely
-to find relevant passages in the authorized documents.
-
-Rules:
-- Respond with ONLY the new query string. No explanation, no markdown.
-- Keep the meaning identical to the original question.
-- Use different keywords or phrasing to improve retrieval.
-- Do NOT invent facts or add information not implied by the original query.
-"""
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -69,11 +55,13 @@ def _call_retrieval(
     session_id: str,
     authorized_manifest: List[str],
     candidate_document_ids: List[str],
-) -> List[EvidencePacket]:
+    llm_provider: str,
+) -> Tuple[List[EvidencePacket], int]:
     """
     Wraps Intern 5's async RetrievalService.
     Instantiates minimal dependencies and bridges the sync/async gap.
     """
+    logger.debug(f"[_call_retrieval] ENTRY: query={query[:60]}, manifest={authorized_manifest}, candidates={candidate_document_ids}")
     try:
         import asyncio
         from uuid import uuid4, UUID
@@ -83,12 +71,13 @@ def _call_retrieval(
             Subquestion,
             QueryEmbedder,
             QueryReformulator,
-            RetrievalHit,
         )
         from app.retrieval.authorization import AuthorizedContext, AuthorizationScope
         from app.retrieval.postgres_repository import PostgresRetrievalRepository
 
-        # Minimal stubs to satisfy Intern 5's protocols if real implementations are missing
+        logger.debug(f"[_call_retrieval] Imports OK, creating repo/service...")
+
+        # Real implementations using Ollama
         class StubEmbedder(QueryEmbedder):
             @property
             def model_id(self) -> UUID:
@@ -101,11 +90,8 @@ def _call_retrieval(
             async def embed_query(self, text: str) -> list[float]:
                 import ollama
                 from app.config import settings
-                client = ollama.AsyncClient(host=settings.OLLAMA_BASE_URL)
-                response = await client.embed(
-                    model=settings.EMBEDDING_MODEL,
-                    input=text
-                )
+                client = ollama.Client(host=settings.OLLAMA_BASE_URL)
+                response = client.embed(model=settings.EMBEDDING_MODEL, input=[text])
                 return response.embeddings[0]
 
         class StubReformulator(QueryReformulator):
@@ -116,34 +102,18 @@ def _call_retrieval(
                 previous_query: str,
                 attempt: int,
             ) -> str:
-                return previous_query
-
-        # Global cache for the ranker to avoid loading it on every request
-        global _FLASHRANK_INSTANCE
-        if '_FLASHRANK_INSTANCE' not in globals():
-            _FLASHRANK_INSTANCE = Ranker(model_name="ms-marco-TinyBERT-L-2-v2")
-
-        class FlashrankReranker:
-            def __init__(self):
-                self._ranker = _FLASHRANK_INSTANCE
-
-            async def rerank(self, query: str, hits: Sequence[RetrievalHit]) -> Sequence[RetrievalHit]:
-                if not hits:
-                    return hits
-                passages = [
-                    {"id": i, "text": hit.content}
-                    for i, hit in enumerate(hits)
-                ]
-                rerank_req = RerankRequest(query=query, passages=passages)
-                results = self._ranker.rerank(rerank_req)
+                from langchain_core.messages import HumanMessage
+                from app.config import settings
+                from app.llm_factory import get_llm
                 
-                new_hits = []
-                for res in results:
-                    idx = res["id"]
-                    original_hit = hits[idx]
-                    new_hit = original_hit.model_copy(update={"hybrid_score": float(res["score"])})
-                    new_hits.append(new_hit)
-                return new_hits
+                from pathlib import Path
+                _PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+                _PROMPT_TEMPLATE = (_PROMPTS_DIR / "document_reformulation_prompt.md").read_text(encoding="utf-8")
+                
+                llm = get_llm(llm_provider, json_mode=False, temperature=0.0)
+                prompt = _PROMPT_TEMPLATE.format(attempt=attempt, original=original, previous_query=previous_query)
+                response = llm.invoke([HumanMessage(content=prompt)])
+                return response.content.strip()
 
         repo = PostgresRetrievalRepository()
         service = RetrievalService(
@@ -151,8 +121,9 @@ def _call_retrieval(
             repository=repo,
             embedder=StubEmbedder(),
             reformulator=StubReformulator(),
-            reranker=FlashrankReranker(),
         )
+
+        logger.debug(f"[_call_retrieval] Service created, building request...")
 
         request = RetrievalRequest(
             request_id=uuid4(),
@@ -170,9 +141,17 @@ def _call_retrieval(
                 ),
             ),
             top_k=8,
+            minimum_score=settings.RETRIEVAL_MINIMUM_SCORE,
         )
 
+        logger.debug(f"[_call_retrieval] Request built, calling service.retrieve...")
         results = asyncio.run(service.retrieve(request))
+
+        logger.debug(f"[_call_retrieval] Retrieved {len(results)} subquestion results")
+        for i, res in enumerate(results):
+            logger.debug(f"  Subquestion {i}: task_id={res.task_id}, status={res.status}, hits={len(res.hits)}")
+            for j, hit in enumerate(res.hits):
+                logger.debug(f"    Hit {j}: evidence_id={hit.evidence_id}, score={hit.hybrid_score:.3f}")
 
         # Convert Intern 5's SubquestionResult into Agent 2's EvidencePacket
         packets = []
@@ -187,68 +166,16 @@ def _call_retrieval(
                         chunk_id=str(hit.chunk_id),
                         content=hit.content,
                         relevance_score=hit.hybrid_score,
-                        citation=json.dumps(hit.citation_locator) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator),
+                        citation=f"[{hit.original_filename}] {hit.citation_locator.get('citation', str(hit.citation_locator)) if isinstance(hit.citation_locator, dict) else str(hit.citation_locator)}",
                     )
                 )
-        return packets
+        logger.debug(f"[_call_retrieval] Returning {len(packets)} evidence packets")
+        extra_calls = sum(max(0, res.retrieval_attempts - 1) for res in results)
+        return packets, extra_calls
 
-    except (ImportError, AttributeError, NotImplementedError) as exc:
-        logger.info(
-            "Intern 5 retrieval failed or not available (%s); returning empty evidence for query: %r",
-            exc,
-            query[:80],
-        )
-        return []
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Internal: LLM-based query reformulation
-# ─────────────────────────────────────────────────────────────────────────────
-def _reformulate_query(original_query: str, task_description: str) -> str:
-    """
-    Uses the local Ollama model to produce one improved search query.
-    Returns the reformulated query string.
-    """
-    llm = ChatOllama(
-        model=settings.CHAT_MODEL,
-        base_url=settings.OLLAMA_BASE_URL,
-        temperature=0.0,
-    )
-
-    messages = [
-        SystemMessage(content=_REFORMULATION_PROMPT),
-        HumanMessage(
-            content=(
-                f"Original task: {task_description}\n"
-                f"Original search query: {original_query}\n\n"
-                f"Provide ONE improved search query:"
-            )
-        ),
-    ]
-
-    response = llm.invoke(messages)
-    reformulated = response.content.strip()
-
-    # Safety: if the model returns something absurdly long or empty, use original
-    if not reformulated or len(reformulated) > 500:
-        logger.warning("Reformulation returned unusable result; keeping original query.")
-        return original_query
-
-    logger.debug("Reformulated query: %r → %r", original_query[:60], reformulated[:60])
-    return reformulated
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Internal: check whether retrieval results are strong enough
-# ─────────────────────────────────────────────────────────────────────────────
-def _results_are_strong(packets: List[EvidencePacket]) -> bool:
-    """
-    Returns True if at least one packet has a relevance_score above the
-    threshold.  An empty list is always considered weak.
-    """
-    if not packets:
-        return False
-    return any(p.relevance_score >= RELEVANCE_THRESHOLD for p in packets)
+    except Exception as exc:
+        logger.error(f"[_call_retrieval] Failed: {exc}", exc_info=True)
+        return [], 0
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -261,6 +188,7 @@ def run_document_agent(
     authorized_manifest: List[str],
     reformulation_count: int,
     llm_call_count: int,
+    llm_provider: str = "groq",
 ) -> Tuple[List[EvidencePacket], int, int]:
     """
     Retrieves evidence for each textual/hybrid task in the planner output.
@@ -297,39 +225,26 @@ def run_document_agent(
         query = task.description
 
         logger.info("Document agent: searching for task=%r", task.description[:60])
-
-        packets = _call_retrieval(
-            query=query,
+        
+        # Execute retrieval via Intern 5 wrapper
+        packets, attempts = _call_retrieval(
+            query=task.description,
             user_id=user_id,
             session_id=session_id,
             authorized_manifest=authorized_manifest,
             candidate_document_ids=candidate_ids,
+            llm_provider=llm_provider,
         )
+        
+        logger.debug(f"[document_agent] _call_retrieval returned {len(packets)} packets for task={task.task_id}")
+        for i, p in enumerate(packets):
+            logger.debug(f"  Packet {i}: evidence_id={p.evidence_id}, score={p.relevance_score:.3f}")
 
-        # ── Reformulation loop (max MAX_REFORMULATIONS total across tasks) ──
-        while (
-            not _results_are_strong(packets)
-            and current_reformulation_count < MAX_REFORMULATIONS
-        ):
-            current_reformulation_count += 1
-            extra_llm_calls += 1  # each reformulation is one LLM call
-            logger.info(
-                "Weak results for task=%r; reformulating (attempt %d/%d)",
-                task.description[:40],
-                current_reformulation_count,
-                MAX_REFORMULATIONS,
-            )
-
-            query = _reformulate_query(original_query=query, task_description=task.description)
-
-            packets = _call_retrieval(
-                query=query,
-                user_id=user_id,
-                session_id=session_id,
-                authorized_manifest=authorized_manifest,
-                candidate_document_ids=candidate_ids,
-            )
-
+        # The retrieval service (_retrieve_subquestion) internally handles 
+        # reformulations via the provided QueryReformulator (StubReformulator).
+        # We add the extra LLM calls to our budget counters.
+        extra_llm_calls += attempts
+        current_reformulation_count += attempts
         all_packets.extend(packets)
 
     logger.info(

@@ -18,40 +18,25 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Dict, Any
+from pathlib import Path
 
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_ollama import ChatOllama
+from langchain_core.messages import SystemMessage, HumanMessage
 from pydantic import ValidationError
 
 from app.config import settings
-from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer, PlannerOutput
+from app.contracts import (
+    CalculationPacket,
+    EvidencePacket,
+    FinalAnswer,
+    PlannerOutput,
+)
+from app.llm_factory import get_llm
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = """You are Agent 4 – Evidence Synthesis Agent for an enterprise multi-agent document query system.
-
-Your job is to synthesize retrieved document evidence and tabular calculation results into a clear, accurate, and fully cited answer.
-
-Output STRICT JSON matching this schema:
-{
-  "decision": "PASS" | "REVISE" | "RETRIEVE_MORE" | "ABSTAIN",
-  "answer_text": "<A concise, conversational paragraph summarizing the findings. DO NOT use bullet points. DO NOT restate 'Key Evidence Findings:'>",
-  "confirmed_findings": ["<Finding 1 with citation>", ...],
-  "calculated_findings": ["<Operation> - <Result> <Units> (Inputs: <Inputs>, Filters: <Filters>) [Source: <File> - <Sheet>, Rows: <Rows>]", ...],
-  "conflicting_sources": ["<Conflict 1 if any>", ...],
-  "partial_answers": ["<Partial answer if incomplete>", ...],
-  "missing_evidence": ["<Missing evidence description>", ...],
-  "citations": ["<Doc / Unit citation 1>", ...]
-}
-
-Rules:
-- ONLY answer the user's specific question. Ignore and discard any retrieved evidence that is not directly relevant to the user's query.
-- Include all relevant document citations in the `citations` list.
-- If evidence is complete and answers the query, set decision to "PASS".
-- If evidence has clear gaps or missing information, set decision to "RETRIEVE_MORE" or "ABSTAIN".
-- Do NOT invent facts or citations not present in the provided evidence packets.
-"""
+_PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
+_SYSTEM_PROMPT = (_PROMPTS_DIR / "synthesis_prompt.md").read_text(encoding="utf-8")
 
 
 def _filter_by_allowlist(
@@ -80,14 +65,7 @@ def _deterministic_synthesis(
     planner_output: Optional[PlannerOutput],
 ) -> FinalAnswer:
     """
-    Fallback deterministic synthesis when Ollama is unavailable or fails.
-
-    Conflict detection heuristic:
-      If evidence packets from 2+ different document_ids are present AND the
-      planner flagged conflict_check_required=True, the packets from each distinct
-      source are surfaced as potential conflicting sources with their citations.
-      This is a deterministic approximation — the LLM path performs semantic conflict
-      detection which is more accurate.
+    Fallback deterministic synthesis when LLM synthesis fails or is set to deterministic mode.
     """
     confirmed: List[str] = []
     citations: List[str] = []
@@ -97,7 +75,20 @@ def _deterministic_synthesis(
 
     for pkt in evidence_packets:
         if pkt.content:
-            confirmed.append(pkt.content[:200] + ("..." if len(pkt.content) > 200 else ""))
+            content_str = pkt.content
+            if content_str.strip().startswith("{") and "rows" in content_str:
+                try:
+                    parsed = json.loads(content_str)
+                    if isinstance(parsed, dict) and "rows" in parsed:
+                        rows = parsed["rows"]
+                        if len(rows) > 0:
+                            keys = list(rows[0].keys()) if isinstance(rows[0], dict) else []
+                            content_str = f"Dataset sample ({len(rows)} rows, columns: {', '.join(keys[:8])}): {json.dumps(rows[:3])}"
+                        else:
+                            content_str = "Empty dataset (0 rows)."
+                except Exception:
+                    pass
+            confirmed.append(content_str[:300] + ("..." if len(content_str) > 300 else ""))
         if pkt.citation and pkt.citation not in citations:
             citations.append(pkt.citation)
 
@@ -120,29 +111,26 @@ def _deterministic_synthesis(
         else:
             missing.append(f"Calculation failed: {calc.error_message or 'Unknown error'}")
 
+    task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
+
     if not evidence_packets and not calculation_packets:
         return FinalAnswer(
             decision="ABSTAIN",
             answer_text="No document evidence or tabular calculation results were retrieved for this query.",
             missing_evidence=["No evidence packets received."],
+            completed_task_ids=task_ids,
         )
 
     # ── Deterministic conflict detection ──────────────────────────────────────
-    # If the planner requested conflict checking AND evidence comes from 2+
-    # different source documents, flag each distinct source as a potential
-    # conflict pair. The LLM synthesis path handles this semantically; this is
-    # a conservative fallback that surfaces all multi-source disagreements.
     conflict_check_requested = (
         planner_output is not None and planner_output.conflict_check_required
     )
     if conflict_check_requested and len(evidence_packets) >= 2:
-        # Group packets by document_id
         doc_groups: dict = {}
         for pkt in evidence_packets:
             doc_groups.setdefault(pkt.document_id, []).append(pkt)
 
         if len(doc_groups) >= 2:
-            # Surface the first packet from each distinct document as a conflict pair
             doc_ids = list(doc_groups.keys())
             for i in range(len(doc_ids)):
                 for j in range(i + 1, len(doc_ids)):
@@ -155,18 +143,14 @@ def _deterministic_synthesis(
                         f" vs Source 2 ({pkt_b.citation}): \"{snippet_b}...\""
                     )
                     conflicting.append(conflict_entry)
-            logger.info(
-                f"Agent 4 (deterministic): flagged {len(conflicting)} potential conflict pair(s) "
-                f"across {len(doc_groups)} source documents."
-            )
 
-    # Compose answer text
-    # The UI handles displaying confirmed and calculated findings, so we just return a brief summary
-    if confirmed or calculated:
-        answer_text = "Here is the synthesized information based on the provided documents:"
-    else:
-        answer_text = "No relevant findings could be synthesized from the provided context."
+    text_parts = []
+    if confirmed:
+        text_parts.append("### Key Evidence Findings:\n" + "\n".join(f"- {c}" for c in confirmed[:5]))
+    if calculated:
+        text_parts.append("### Calculation Results:\n" + "\n".join(f"- {c}" for c in calculated))
 
+    answer_text = "\n\n".join(text_parts) if text_parts else "Synthesized findings from provided context."
     decision = "PASS" if (confirmed or calculated) else "ABSTAIN"
 
     return FinalAnswer(
@@ -178,31 +162,22 @@ def _deterministic_synthesis(
         partial_answers=[],
         missing_evidence=missing,
         citations=citations,
+        completed_task_ids=task_ids,
     )
 
 
 def run_synthesis(
-    evidence_packets: List[EvidencePacket],
-    calculation_packets: List[CalculationPacket],
-    planner_output: Optional[PlannerOutput],
-    llm_call_count: int,
-    question: str,
+    evidence_packets: Optional[List[EvidencePacket]] = None,
+    calculation_packets: Optional[List[CalculationPacket]] = None,
+    planner_output: Optional[PlannerOutput] = None,
+    llm_call_count: int = 0,
     evidence_id_allowlist: Optional[Set[str]] = None,
+    question: str = "",
+    chat_history: Optional[List[Dict[str, str]]] = None,
+    llm_provider: str = "groq",
 ) -> FinalAnswer:
     """
     Main entry point for Agent 4 (Evidence Synthesis).
-
-    Synthesizes EvidencePackets and CalculationPackets into a schema-validated
-    FinalAnswer object.
-
-    Args:
-        evidence_packets: Raw evidence packets from Agent 2.
-        calculation_packets: Calculation packets from Agent 3.
-        planner_output: PlannerOutput from Agent 1 for context.
-        llm_call_count: Current LLM call count for budget tracking.
-        evidence_id_allowlist: Optional set of authorized evidence_id strings.
-            Only packets with matching IDs are passed to the LLM.
-            If None, all packets are used (no filtering). Charter §1.4 step 9.
     """
     if evidence_id_allowlist is None:
         logger.error("Agent 4: evidence_id_allowlist is None. Failing open is forbidden in production.")
@@ -212,62 +187,80 @@ def run_synthesis(
             missing_evidence=["Validation error: evidence allowlist missing."],
         )
 
-    # ── Handle chitchat and out_of_scope ─────────────────────────────────────
-    if planner_output and planner_output.query_type == "chitchat":
-        return FinalAnswer(
-            decision="PASS",
-            answer_text="Hello! I am your AI assistant. How can I help you with your documents today?",
-        )
-    elif planner_output and planner_output.query_type == "out_of_scope":
-        return FinalAnswer(
-            decision="ABSTAIN",
-            answer_text="I'm sorry, but I can only answer questions related to the documents you have uploaded.",
-        )
+    evidence_list = evidence_packets if evidence_packets is not None else []
+    if isinstance(evidence_id_allowlist, (set, list)):
+        evidence_list = _filter_by_allowlist(evidence_list, set(evidence_id_allowlist))
 
-    # Apply immutable evidence-ID allowlist before any processing
-    filtered_evidence = _filter_by_allowlist(evidence_packets, evidence_id_allowlist)
+    calc_list = calculation_packets or []
 
-    if not filtered_evidence and not calculation_packets:
-        logger.warning("Agent 4 (Synthesis): Empty evidence and calculation packets after allowlist filtering.")
+    if not evidence_list and not calc_list:
+        task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
         return FinalAnswer(
             decision="ABSTAIN",
             answer_text="No authorized document evidence or tabular calculation results were retrieved for this query.",
             missing_evidence=["No authorized evidence or calculation packets provided."],
+            completed_task_ids=task_ids,
         )
+
+    if getattr(settings, "SYNTHESIS_MODE", "llm") == "deterministic":
+        logger.info("Synthesis configured for deterministic mode.")
+        return _deterministic_synthesis(evidence_list, calc_list, planner_output)
 
     try:
-        llm = ChatOllama(
-            model=settings.CHAT_MODEL,
-            base_url=settings.OLLAMA_BASE_URL,
-            temperature=0.0,
-            format="json",
-        )
+        llm = get_llm(llm_provider, json_mode=False, temperature=getattr(settings, "SYNTHESIS_TEMPERATURE", 0.0))
 
-        # Only pass evidence_id and citation to LLM — never full raw content from unverified IDs
+        def _clean_content(content_str: str) -> str:
+            if content_str.strip().startswith("{") and "rows" in content_str:
+                try:
+                    parsed = json.loads(content_str)
+                    if isinstance(parsed, dict) and "rows" in parsed:
+                        rows = parsed["rows"]
+                        if len(rows) > 0:
+                            keys = list(rows[0].keys()) if isinstance(rows[0], dict) else []
+                            # Strictly limit by characters instead of row count to prevent 400 Context Window Exceeded errors
+                            subset = rows[:50] # Start with a reasonable subset
+                            json_str = json.dumps(subset)
+                            if len(json_str) > 3000:
+                                json_str = json_str[:3000] + "... [TRUNCATED]"
+                            return f"Dataset with {len(rows)} rows (Columns: {', '.join(keys[:10])}): {json_str}"
+                        return "Empty dataset (0 rows)."
+                except Exception:
+                    pass
+            return content_str[:1500]
+
         evidence_payload = [
             {
                 "id": p.evidence_id,
                 "document": p.document_id,
                 "citation": p.citation,
-                "content": p.content,
+                "content": _clean_content(p.content),
                 "relevance": p.relevance_score,
             }
-            for p in filtered_evidence
+            for p in evidence_list
         ]
 
         calc_payload = [
             {
                 "operation": c.operation,
-                "result": c.result,
+                "result": c.result if not isinstance(c.result, (dict, list)) else json.dumps(c.result)[:500],
                 "units": c.units,
                 "source": c.source_file,
                 "status": c.status,
             }
-            for c in calculation_packets
+            for c in calc_list
         ]
 
+        history_text = ""
+        if chat_history:
+            history_text = "Recent Conversation History (for context):\n"
+            for msg in chat_history:
+                role = "User" if msg["role"] == "user" else "System"
+                history_text += f"{role}: {msg['content'][:200]}...\n"
+            history_text += "\n"
+
         prompt_input = (
-            f"User Question: {question}\n\n"
+            f"{history_text}"
+            f"User Question to Answer: {question}\n\n"
             f"Evidence Packets:\n{json.dumps(evidence_payload, indent=2)}\n\n"
             f"Calculation Packets:\n{json.dumps(calc_payload, indent=2)}"
         )
@@ -277,23 +270,15 @@ def run_synthesis(
             HumanMessage(content=prompt_input),
         ]
 
-        response = llm.invoke(messages)
-        raw_text = response.content.strip()
-
-        # Clean JSON markdown fences if present
-        if raw_text.startswith("```"):
-            lines = raw_text.splitlines()
-            if lines[0].startswith("```"):
-                lines = lines[1:]
-            if lines and lines[-1].startswith("```"):
-                lines = lines[:-1]
-            raw_text = "\n".join(lines).strip()
-
-        parsed_json = json.loads(raw_text)
-        return FinalAnswer(**parsed_json)
+        llm_with_structure = llm.with_structured_output(FinalAnswer)
+        final_answer = llm_with_structure.invoke(messages)
+        
+        # Always inject the correct completed tasks deterministically. 
+        # The LLM doesn't know the planner task IDs, so we must not trust any hallucinated values it might output.
+        final_answer.completed_task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
+            
+        return final_answer
 
     except (ValidationError, json.JSONDecodeError, Exception) as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")
-        with open("synthesis_error.log", "w") as f:
-            f.write(f"Error: {err}\nRaw text: {raw_text if 'raw_text' in locals() else 'None'}")
-        return _deterministic_synthesis(filtered_evidence, calculation_packets, planner_output)
+        return _deterministic_synthesis(evidence_list, calc_list, planner_output)
