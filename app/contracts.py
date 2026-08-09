@@ -190,7 +190,7 @@ class Task(BaseModel):
 
 
 class PlannerOutput(BaseModel):
-    query_type: Literal["textual", "calculation", "hybrid"]
+    query_type: Literal["textual", "calculation", "hybrid", "chitchat", "out_of_scope"]
     tasks: List[Task]
     required_evidence_types: List[str]
     candidate_document_ids: List[str]
@@ -245,9 +245,9 @@ class PlannerOutput(BaseModel):
                             calc_req["file_id"] = cand_ids[0]
                         else:
                             calc_req["file_id"] = "doc-001"
-        elif qtype == "textual":
+        elif qtype in {"textual", "chitchat", "out_of_scope"}:
             if calc_req is not None:
-                raise ValueError("Calculation requirements must be null for textual queries.")
+                raise ValueError(f"Calculation requirements must be null for {qtype} queries.")
             
         return data
 

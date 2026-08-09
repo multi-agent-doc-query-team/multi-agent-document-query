@@ -44,7 +44,7 @@ You have NO access to document content. You work only with:
 
 Output STRICT JSON matching this schema (no markdown, no extra keys):
 {
-  "query_type": "<textual|calculation|hybrid>",
+  "query_type": "<textual|calculation|hybrid|chitchat|out_of_scope>",
   "tasks": [
     {
       "task_id": "<unique task ID, e.g., T1>",
@@ -77,9 +77,12 @@ Output STRICT JSON matching this schema (no markdown, no extra keys):
 }
 
 Rules:
-- query_type is "textual" if the question needs text evidence only.
-- query_type is "calculation" if it needs numeric operations only.
-- query_type is "hybrid" if it needs both.
+- query_type: Must be "textual", "calculation", "hybrid", "chitchat", or "out_of_scope".
+  * Use "chitchat" for basic conversational inputs (e.g., "hi", "hello", "bye", "how are you").
+  * Use "out_of_scope" for questions that are completely unrelated to the documents or strictly require external knowledge not likely present in the given context.
+  * Use "textual" for standard fact retrieval.
+  * Use "calculation" when mathematical derivation is needed.
+  * Use "hybrid" when both are required.
 - candidate_document_ids MUST only contain IDs from the authorized list.
   If you are unsure which documents are relevant, return ALL authorized IDs.
 - tasks must be a non-empty list of task objects, each containing a unique 'task_id', a 'description', and 'is_required' (boolean).
@@ -97,6 +100,7 @@ def run_planner(
     user_id: str,
     session_id: str,
     llm_call_count: int,
+    chat_history: List[Dict[str, str]] = None,
 ) -> PlannerOutput:
     """
     Calls the local Ollama model and returns a validated PlannerOutput.
@@ -112,7 +116,9 @@ def run_planner(
     session_id : str
         The current session ID.
     llm_call_count : int
-        Current LLM call count (already incremented by graph.py).
+        Current total LLM call count (for logging/awareness).
+    chat_history : List[Dict[str, str]]
+        List of previous messages in the current session.
 
     Returns
     -------
@@ -122,13 +128,23 @@ def run_planner(
     if not authorized_manifest:
         raise ValueError("authorized_manifest is empty; nothing to plan against.")
 
+    chat_context = ""
+    if chat_history:
+        chat_context = "\nRecent Conversation Context:\n"
+        # Take the last 4 turns for context to avoid huge context window usage
+        for msg in chat_history[-4:]:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            chat_context += f"[{role.upper()}]: {content}\n"
+        chat_context += "\n"
+
     schema_context = _build_schema_context(user_id, session_id, authorized_manifest)
 
     llm = ChatOllama(
         model=settings.CHAT_MODEL,
         base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,       # deterministic planning
-        format="json",       # enforce JSON output mode
+        temperature=0,
+        format="json",
     )
 
     user_message = (
@@ -138,7 +154,7 @@ def run_planner(
     )
 
     messages = [
-        SystemMessage(content=_SYSTEM_PROMPT),
+        SystemMessage(content=_SYSTEM_PROMPT + chat_context),
         HumanMessage(content=user_message),
     ]
 
@@ -146,8 +162,6 @@ def run_planner(
 
     raw_response = llm.invoke(messages)
     raw_text: str = raw_response.content.strip()
-
-    logger.debug("Planner raw response: %s", raw_text[:300])
 
     # ── Parse and validate ───────────────────────────────────────────────────
     plan_dict: Dict[str, Any] = _parse_json_safely(raw_text)

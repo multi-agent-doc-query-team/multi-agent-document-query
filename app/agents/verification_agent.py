@@ -113,6 +113,7 @@ def run_verification(
             model=settings.CHAT_MODEL,
             base_url=settings.OLLAMA_BASE_URL,
             temperature=0.0,
+            format="json",
         )
 
         verification_input = {

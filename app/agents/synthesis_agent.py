@@ -36,7 +36,7 @@ Your job is to synthesize retrieved document evidence and tabular calculation re
 Output STRICT JSON matching this schema:
 {
   "decision": "PASS" | "REVISE" | "RETRIEVE_MORE" | "ABSTAIN",
-  "answer_text": "<Detailed synthesis of findings>",
+  "answer_text": "<A concise, conversational paragraph summarizing the findings. DO NOT use bullet points. DO NOT restate 'Key Evidence Findings:'>",
   "confirmed_findings": ["<Finding 1 with citation>", ...],
   "calculated_findings": ["<Operation> - <Result> <Units> (Inputs: <Inputs>, Filters: <Filters>) [Source: <File> - <Sheet>, Rows: <Rows>]", ...],
   "conflicting_sources": ["<Conflict 1 if any>", ...],
@@ -46,6 +46,7 @@ Output STRICT JSON matching this schema:
 }
 
 Rules:
+- ONLY answer the user's specific question. Ignore and discard any retrieved evidence that is not directly relevant to the user's query.
 - Include all relevant document citations in the `citations` list.
 - If evidence is complete and answers the query, set decision to "PASS".
 - If evidence has clear gaps or missing information, set decision to "RETRIEVE_MORE" or "ABSTAIN".
@@ -160,13 +161,11 @@ def _deterministic_synthesis(
             )
 
     # Compose answer text
-    text_parts = []
-    if confirmed:
-        text_parts.append("### Key Evidence Findings:\n" + "\n".join(f"- {c}" for c in confirmed[:5]))
-    if calculated:
-        text_parts.append("### Calculation Results:\n" + "\n".join(f"- {c}" for c in calculated))
-
-    answer_text = "\n\n".join(text_parts) if text_parts else "Synthesized findings from provided context."
+    # The UI handles displaying confirmed and calculated findings, so we just return a brief summary
+    if confirmed or calculated:
+        answer_text = "Here is the synthesized information based on the provided documents:"
+    else:
+        answer_text = "No relevant findings could be synthesized from the provided context."
 
     decision = "PASS" if (confirmed or calculated) else "ABSTAIN"
 
@@ -187,6 +186,7 @@ def run_synthesis(
     calculation_packets: List[CalculationPacket],
     planner_output: Optional[PlannerOutput],
     llm_call_count: int,
+    question: str,
     evidence_id_allowlist: Optional[Set[str]] = None,
 ) -> FinalAnswer:
     """
@@ -212,6 +212,18 @@ def run_synthesis(
             missing_evidence=["Validation error: evidence allowlist missing."],
         )
 
+    # ── Handle chitchat and out_of_scope ─────────────────────────────────────
+    if planner_output and planner_output.query_type == "chitchat":
+        return FinalAnswer(
+            decision="PASS",
+            answer_text="Hello! I am your AI assistant. How can I help you with your documents today?",
+        )
+    elif planner_output and planner_output.query_type == "out_of_scope":
+        return FinalAnswer(
+            decision="ABSTAIN",
+            answer_text="I'm sorry, but I can only answer questions related to the documents you have uploaded.",
+        )
+
     # Apply immutable evidence-ID allowlist before any processing
     filtered_evidence = _filter_by_allowlist(evidence_packets, evidence_id_allowlist)
 
@@ -228,6 +240,7 @@ def run_synthesis(
             model=settings.CHAT_MODEL,
             base_url=settings.OLLAMA_BASE_URL,
             temperature=0.0,
+            format="json",
         )
 
         # Only pass evidence_id and citation to LLM — never full raw content from unverified IDs
@@ -254,6 +267,7 @@ def run_synthesis(
         ]
 
         prompt_input = (
+            f"User Question: {question}\n\n"
             f"Evidence Packets:\n{json.dumps(evidence_payload, indent=2)}\n\n"
             f"Calculation Packets:\n{json.dumps(calc_payload, indent=2)}"
         )
@@ -280,4 +294,6 @@ def run_synthesis(
 
     except (ValidationError, json.JSONDecodeError, Exception) as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")
+        with open("synthesis_error.log", "w") as f:
+            f.write(f"Error: {err}\nRaw text: {raw_text if 'raw_text' in locals() else 'None'}")
         return _deterministic_synthesis(filtered_evidence, calculation_packets, planner_output)

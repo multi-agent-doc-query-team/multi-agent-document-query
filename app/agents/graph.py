@@ -76,6 +76,7 @@ class GraphState(TypedDict):
     session_id: str                     # active session; sourced from server-side state
     authorized_manifest: List[str]      # list of user_file_id values for this session
     question: str                       # raw user question (untrusted text after this point)
+    chat_history: List[Dict[str, str]]  # list of previous chat messages (role/content dicts)
 
     # ── Agent outputs ────────────────────────────────────────────────────────
     planner_output: Optional[PlannerOutput]
@@ -112,6 +113,7 @@ def make_initial_state(
     session_id: str,
     authorized_manifest: List[str],
     question: str,
+    chat_history: List[Dict[str, str]] = None,
 ) -> GraphState:
     """
     Returns a fully-initialised GraphState ready to be fed into the graph.
@@ -124,6 +126,7 @@ def make_initial_state(
         session_id=session_id,
         authorized_manifest=authorized_manifest,
         question=question,
+        chat_history=chat_history or [],
         # agent outputs
         planner_output=None,
         evidence_packets=[],
@@ -193,6 +196,7 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
         user_id=state["user_id"],
         session_id=state["session_id"],
         llm_call_count=new_call_count,
+        chat_history=state["chat_history"],
     )
 
     return {
@@ -213,6 +217,14 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
     citations.  Counts toward reformulation_count when a weak result triggers
     a retry.
     """
+    if state["planner_output"].query_type in {"chitchat", "out_of_scope"}:
+        return {
+            "evidence_packets": [],
+            "reformulation_count": 0,
+            "llm_call_count": 0,
+            "execution_trace": _trace(state, "document_evidence_skipped"),
+        }
+
     from app.agents.document_agent import run_document_agent  # late import
 
     new_call_count = _guard_llm_calls(state, increment=1)
@@ -250,9 +262,9 @@ def node_tabular_analysis(state: GraphState) -> Dict[str, Any]:
     from app.agents.tabular_agent import run_tabular_agent  # late import
 
     # In the parallel graph, this node is always entered from the planner.
-    # If no calculations are required, skip immediately — no LLM calls consumed.
-    if not state["needs_calculation"]:
-        logger.info("Tabular analysis: no calculation required by planner; skipping.")
+    # If no calculations are required or query is conversational, skip immediately
+    if not state["needs_calculation"] or state["planner_output"].query_type in {"chitchat", "out_of_scope"}:
+        logger.info("Tabular analysis: no calculation required or query is conversational; skipping.")
         return {
             "calculation_packets": [],
             "llm_call_count": 0,  # delta: 0 LLM calls
@@ -320,6 +332,7 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
             calculation_packets=state["calculation_packets"],
             planner_output=state["planner_output"],
             llm_call_count=new_call_count,
+            question=state["question"],
             evidence_id_allowlist=state["evidence_id_allowlist"],
         )
     except (ImportError, NotImplementedError):

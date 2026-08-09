@@ -8,8 +8,11 @@ user and session ownership records.
 from __future__ import annotations
 
 import os
+import logging
 from contextlib import contextmanager
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Iterator, Literal, Sequence
 from uuid import UUID, uuid4
@@ -547,8 +550,8 @@ def index_parsed_document(
             and existing_raw["canonical_document_id"]
             != canonical_document_id
         ):
-            raise IndexingError(
-                "Raw file points to a different canonical document"
+            logger.warning(
+                "Raw file points to a different canonical document (likely due to a parser update). Updating canonical document id."
             )
 
         connection.execute(

@@ -440,6 +440,7 @@ with tab2:
                                 session_id=str(st.session_state.session_id),
                                 authorized_manifest=manifest,
                                 question=query,
+                                chat_history=st.session_state.chat_history[:-1], # pass all previous context
                             )
 
                             result = graph.invoke(initial_state)

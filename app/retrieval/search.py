@@ -203,7 +203,7 @@ WITH authorized_chunks AS MATERIALIZED (
     AND ce.embedding IS NOT NULL
     AND (
         cardinality(%(candidate_document_ids)s::uuid[]) = 0
-        OR uf.canonical_document_id =
+        OR uf.user_file_id =
             ANY(%(candidate_document_ids)s::uuid[])
     )
 ),
@@ -276,6 +276,17 @@ class QueryEmbedder(Protocol):
         """Convert a query into an embedding vector."""
 
 
+class QueryReranker(Protocol):
+    """Adapter for cross-encoder reranking."""
+
+    async def rerank(
+        self,
+        query: str,
+        hits: Sequence[RetrievalHit],
+    ) -> Sequence[RetrievalHit]:
+        """Re-score and sort hits based on query relevance."""
+
+
 class QueryReformulator(Protocol):
     """Adapter for bounded query reformulation."""
 
@@ -333,12 +344,14 @@ class RetrievalService:
         embedder: QueryEmbedder,
         reformulator: QueryReformulator,
         policy: RetrievalPolicy | None = None,
+        reranker: QueryReranker | None = None,
     ) -> None:
         self._authorization_scope = authorization_scope
         self._repository = repository
         self._embedder = embedder
         self._reformulator = reformulator
         self._policy = policy or RetrievalPolicy()
+        self._reranker = reranker
 
     async def retrieve(
         self,
@@ -401,7 +414,7 @@ class RetrievalService:
                     embedding_model_id=(
                         self._embedder.model_id
                     ),
-                    top_k=request.top_k,
+                    top_k=request.top_k * 4,
                     keyword_weight=(
                         self._policy.keyword_weight
                     ),
@@ -410,6 +423,16 @@ class RetrievalService:
                     ),
                 )
             )
+
+            if self._reranker and latest_hits:
+                latest_hits = tuple(
+                    await self._reranker.rerank(
+                        query=current_query,
+                        hits=latest_hits,
+                    )
+                )
+
+            latest_hits = latest_hits[:request.top_k]
 
             strong_hits = tuple(
                 hit

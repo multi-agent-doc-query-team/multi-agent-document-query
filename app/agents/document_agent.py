@@ -25,7 +25,9 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Sequence
+
+from flashrank import Ranker, RerankRequest
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -81,6 +83,7 @@ def _call_retrieval(
             Subquestion,
             QueryEmbedder,
             QueryReformulator,
+            RetrievalHit,
         )
         from app.retrieval.authorization import AuthorizedContext, AuthorizationScope
         from app.retrieval.postgres_repository import PostgresRetrievalRepository
@@ -115,12 +118,40 @@ def _call_retrieval(
             ) -> str:
                 return previous_query
 
+        # Global cache for the ranker to avoid loading it on every request
+        global _FLASHRANK_INSTANCE
+        if '_FLASHRANK_INSTANCE' not in globals():
+            _FLASHRANK_INSTANCE = Ranker(model_name="ms-marco-TinyBERT-L-2-v2")
+
+        class FlashrankReranker:
+            def __init__(self):
+                self._ranker = _FLASHRANK_INSTANCE
+
+            async def rerank(self, query: str, hits: Sequence[RetrievalHit]) -> Sequence[RetrievalHit]:
+                if not hits:
+                    return hits
+                passages = [
+                    {"id": i, "text": hit.content}
+                    for i, hit in enumerate(hits)
+                ]
+                rerank_req = RerankRequest(query=query, passages=passages)
+                results = self._ranker.rerank(rerank_req)
+                
+                new_hits = []
+                for res in results:
+                    idx = res["id"]
+                    original_hit = hits[idx]
+                    new_hit = original_hit.model_copy(update={"hybrid_score": float(res["score"])})
+                    new_hits.append(new_hit)
+                return new_hits
+
         repo = PostgresRetrievalRepository()
         service = RetrievalService(
             authorization_scope=AuthorizationScope(repo),
             repository=repo,
             embedder=StubEmbedder(),
             reformulator=StubReformulator(),
+            reranker=FlashrankReranker(),
         )
 
         request = RetrievalRequest(
@@ -181,7 +212,7 @@ def _reformulate_query(original_query: str, task_description: str) -> str:
     llm = ChatOllama(
         model=settings.CHAT_MODEL,
         base_url=settings.OLLAMA_BASE_URL,
-        temperature=0,
+        temperature=0.0,
     )
 
     messages = [

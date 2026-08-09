@@ -283,6 +283,26 @@ class XMLParser:
 
     def __init__(self):
         self.parser_version = "defusedxml-etree-1.0"
+        self._witsml_expansions = {
+            "inclMx": "maximum inclination",
+            "inclMn": "minimum inclination",
+            "inclStart": "starting inclination",
+            "inclStop": "stopping inclination",
+            "wobMx": "maximum weight on bit",
+            "wobAv": "average weight on bit",
+            "ropAv": "average rate of penetration",
+            "rpmMx": "maximum RPM",
+            "rpmAv": "average RPM",
+            "cTimCirc": "circulation time",
+            "flowratePump": "pump flow rate",
+            "wtMud": "mud weight",
+            "tqOnBotMx": "maximum torque on bottom",
+            "tqOnBotAv": "average torque on bottom",
+            "dTimStartDrilling": "drilling start time",
+            "dTimStopDrilling": "drilling stop time",
+            "nameWellbore": "well bore name",
+            "nameWell": "well name",
+        }
 
     def _strip_namespace(self, tag: str) -> str:
         """Strips the '{namespace}' prefix from an ElementTree tag name."""
@@ -356,7 +376,9 @@ class XMLParser:
                 children = list(element)
 
                 if own_text:
-                    unit_content_parts = [own_text]
+                    expanded = self._witsml_expansions.get(tag_name, "")
+                    tag_desc = f"{tag_name} ({expanded})" if expanded else tag_name
+                    unit_content_parts = [f"{tag_desc}: {own_text}"]
                     if attributes:
                         attr_str = ", ".join(f"{k}={v}" for k, v in attributes.items())
                         unit_content_parts.append(f"(attributes: {attr_str})")
