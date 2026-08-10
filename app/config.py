@@ -53,15 +53,12 @@ class Settings(BaseSettings):
 
     SUPPORTED_DOCUMENT_EXTENSIONS: tuple[str, ...] = (
         ".pdf",
-        ".ppt",
         ".pptx",
         ".docx",
         ".html",
-        ".htm",
         ".xml",
         ".csv",
         ".xlsx",
-        ".xls",
         ".las",
     )
 

@@ -296,6 +296,66 @@ def sum_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] 
     )
 
 
+def min_max_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
+    """Calculates min and max of a numeric column after applying optional row filters."""
+    inputs = {"column": column, "filters": filters, "null_policy": "exclude"}
+
+    if df is None or column not in df.columns:
+        return CalculationPacket(
+            operation="min_max_column",
+            inputs=inputs,
+            result=None,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"Column '{column}' not found in dataset."
+        )
+
+    try:
+        filtered_df, source_rows = _apply_filters(df, filters)
+    except ValueError as exc:
+        return _filter_error_packet(
+            "min_max_column", inputs, filters, source_file, source_sheet, exc
+        )
+    try:
+        numeric_series = _validated_numeric_series(filtered_df[column], column).dropna()
+    except ValueError as exc:
+        return _numeric_error_packet(
+            "min_max_column", inputs, filters, source_rows, source_file, source_sheet, exc
+        )
+
+    if numeric_series.empty:
+        return CalculationPacket(
+            operation="min_max_column",
+            inputs=inputs,
+            filters=filters,
+            result=None,
+            source_rows=source_rows,
+            source_file=source_file,
+            source_sheet=source_sheet,
+            status="error",
+            error_message=f"No valid numeric data in column '{column}' to compute min/max."
+        )
+
+    result_val = {
+        "min": float(numeric_series.min()),
+        "max": float(numeric_series.max()),
+        "min_row": _source_row_id(numeric_series.idxmin()),
+        "max_row": _source_row_id(numeric_series.idxmax())
+    }
+
+    return CalculationPacket(
+        operation="min_max_column",
+        inputs=inputs,
+        filters=filters,
+        result=result_val,
+        source_rows=source_rows,
+        source_file=source_file,
+        source_sheet=source_sheet,
+        status="success"
+    )
+
+
 def average_column(df: pd.DataFrame, column: str, filters: Optional[Dict[str, Any]] = None, source_file: str = "", source_sheet: Optional[str] = None) -> CalculationPacket:
     """Calculates average/mean of a numeric column after applying optional row filters."""
     inputs = {"column": column, "filters": filters, "null_policy": "exclude"}
@@ -753,6 +813,7 @@ APPROVED_OPERATIONS = {
     "filter_rows": filter_rows,
     "sum_column": sum_column,
     "average_column": average_column,
+    "min_max_column": min_max_column,
     "group_and_sum": group_and_sum,
     "calculate_percentage_change": calculate_percentage_change,
     "compare_columns": compare_columns,
@@ -821,11 +882,7 @@ def _execute_dataframe_calculation(
         elif operation == "filter_rows":
             filters = kwargs.get("filters", {})
             return op_func(df=df, filters=filters, source_file=source_file, source_sheet=source_sheet)
-        elif operation == "sum_column":
-            column = kwargs.get("column", "")
-            filters = kwargs.get("filters")
-            return op_func(df=df, column=column, filters=filters, source_file=source_file, source_sheet=source_sheet)
-        elif operation == "average_column":
+        elif operation in {"sum_column", "average_column", "min_max_column"}:
             column = kwargs.get("column", "")
             filters = kwargs.get("filters")
             return op_func(df=df, column=column, filters=filters, source_file=source_file, source_sheet=source_sheet)
@@ -1035,7 +1092,7 @@ _REQUIRED_FORMULA_POLICY = {
 
 def _calculation_columns(operation: str, arguments: Dict[str, Any]) -> set[str]:
     """Return columns whose values participate in an operation."""
-    if operation in {"sum_column", "average_column"}:
+    if operation in {"sum_column", "average_column", "min_max_column"}:
         return {str(arguments["column"])}
     if operation == "group_and_sum":
         return {str(arguments["group_column"]), str(arguments["sum_column"])}
@@ -1161,7 +1218,7 @@ def execute_calculation(
             # LAS execution metadata is authoritative.  Request arguments must
             # never override the null marker declared by the authorized source.
             normalized["null_value"] = schema.get("null_value")
-        elif operation in {"sum_column", "average_column"}:
+        elif operation in {"sum_column", "average_column", "min_max_column"}:
             normalized["column"] = _required_argument(inputs, "column")
 
         _enforce_formula_policy(schema, operation, normalized)
@@ -1174,7 +1231,7 @@ def execute_calculation(
             schema.get("sheet_name"),
         )
         result_unit: Optional[str] = None
-        if operation in {"sum_column", "average_column"}:
+        if operation in {"sum_column", "average_column", "min_max_column"}:
             result_unit = units.get(str(normalized["column"]))
         elif operation == "group_and_sum":
             result_unit = units.get(str(normalized["sum_column"]))

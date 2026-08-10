@@ -828,7 +828,7 @@ class LASParser:
     Extracts curve metadata, units, well header parameters, depth intervals, and null markers.
     """
     def __init__(self, max_rows: int = 5000):
-        self.parser_version = "lasio-1.0"
+        self.parser_version = "lasio-1.1"
         self.max_rows = max_rows
 
     def parse(self, file_bytes: bytes, filename: str) -> ParsedDocument:
@@ -859,7 +859,18 @@ class LASParser:
         header_info: List[str] = ["--- LAS Header Information ---"]
         if hasattr(las, 'well') and las.well:
             for item in las.well:
-                header_info.append(f"Well {item.mnemonic} ({item.descr}): {item.value} {item.unit}")
+                unit_str = f" {item.unit}" if item.unit else ""
+                header_info.append(f"{item.descr} ({item.mnemonic}): {item.value}{unit_str}")
+                
+        if hasattr(las, 'params') and las.params:
+            header_info.append("\n--- LAS Parameters ---")
+            for item in las.params:
+                unit_str = f" {item.unit}" if item.unit else ""
+                header_info.append(f"{item.descr} ({item.mnemonic}): {item.value}{unit_str}")
+                
+        if hasattr(las, 'other') and las.other:
+            header_info.append("\n--- LAS Other Information ---")
+            header_info.append(str(las.other).strip())
 
         curves_info: List[str] = ["\n--- LAS Curve Metadata ---"]
         col_schemas: List[TabularColumnSchema] = []
@@ -891,20 +902,35 @@ class LASParser:
 
         depth_range_unit = f" {depth_unit}" if depth_unit else ""
 
-        # The normalized document must contain every accepted LAS record. Truncating
-        # this representation would make later records unavailable to hashing,
-        # storage, retrieval, and calculations.
-        data_md = df.to_markdown() if not df.empty else "[NO LOG DATA]"
-        complete_content = (
+        header_content = (
             "--- LAS Well Log ---\n"
             + "\n".join(header_info) + "\n"
             + "\n".join(curves_info) + "\n\n"
-            + f"Depth Range: {start_depth} - {stop_depth}{depth_range_unit} ({row_count} samples)\n\n"
-            + data_md
+            + f"Depth Range: {start_depth} - {stop_depth}{depth_range_unit} ({row_count} samples)\n"
+        )
+        
+        data_md = df.to_markdown() if not df.empty else "[NO LOG DATA]"
+        table_content = f"Depth Range: {start_depth} - {stop_depth}{depth_range_unit} ({row_count} samples)\n\n" + data_md
+
+        complete_content = header_content + "\n" + table_content
+
+        header_unit = SourceUnit(
+            unit_id=_generate_deterministic_id("unit_las_header", header_content),
+            unit_type="section",
+            content=header_content,
+            metadata={
+                "filename": filename,
+                "start_depth": start_depth,
+                "stop_depth": stop_depth,
+                "depth_unit": depth_unit,
+                "row_count": row_count,
+            },
+            citation_locator=f"LAS Header (Interval {start_depth}-{stop_depth}{depth_range_unit})"
         )
 
-        unit_id = _generate_deterministic_id("unit_las", complete_content)
-        citation = f"Depth Interval {start_depth}-{stop_depth}{depth_range_unit}"
+        table_unit_id = _generate_deterministic_id("unit_las_table", table_content)
+        table_citation = f"Depth Interval {start_depth}-{stop_depth}{depth_range_unit}"
+        
         las_table_df = df.reset_index()
         table_id = _generate_table_id("las", "las_data", las_table_df)
         depth_values = list(df.index)
@@ -916,10 +942,10 @@ class LASParser:
             locator_values=depth_values,
         )
 
-        unit = SourceUnit(
-            unit_id=unit_id,
+        table_unit = SourceUnit(
+            unit_id=table_unit_id,
             unit_type="las_interval",
-            content=complete_content,
+            content=table_content,
             metadata={
                 "filename": filename,
                 "table_id": table_id,
@@ -930,7 +956,7 @@ class LASParser:
                 "null_value": las.well.NULL.value if hasattr(las.well, 'NULL') else -999.25,
                 "rows": _source_unit_row_metadata(rows),
             },
-            citation_locator=citation
+            citation_locator=table_citation
         )
 
         doc_id = _generate_deterministic_id("doc_las", complete_content)
@@ -952,16 +978,16 @@ class LASParser:
             }
         )
 
-        unit.metadata["tabular_schema"] = _shared_tabular_schema(table_meta)
-        unit.metadata["content_kind"] = "table"
-        unit.metadata["table_payload"] = _storage_table_payload(table_meta)
+        table_unit.metadata["tabular_schema"] = _shared_tabular_schema(table_meta)
+        table_unit.metadata["content_kind"] = "table"
+        table_unit.metadata["table_payload"] = _storage_table_payload(table_meta)
 
         return ParsedDocument(
             document_id=doc_id,
             detected_type="application/vnd.las",
             parser_version=self.parser_version,
             complete_normalized_content=complete_content,
-            source_units=[unit],
+            source_units=[header_unit, table_unit],
             table_metadata={"las_data": table_meta},
             warnings=warnings
         )
