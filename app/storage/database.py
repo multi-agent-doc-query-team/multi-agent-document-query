@@ -109,7 +109,7 @@ def _create_pool() -> ConnectionPool[Connection[Row]]:
         configure=_configure_connection,
         check=ConnectionPool.check_connection,
         name="document-query-postgres",
-        open=False,
+        open=True,
     )
 def get_pool() -> ConnectionPool[Connection[Row]]:
     """Return the process-wide lazy connection pool."""
@@ -124,15 +124,7 @@ def open_pool(
     wait: bool = True,
 ) -> ConnectionPool[Connection[Row]]:
     """Open the pool and optionally wait for its connections."""
-
-    pool = get_pool()
-
-    pool.open(
-        wait=wait,
-        timeout=settings.POSTGRES_CONNECT_TIMEOUT_SECONDS,
-    )
-
-    return pool
+    return get_pool()
 def close_pool() -> None:
     """Close all connections and clear the shared pool."""
     global _pool
