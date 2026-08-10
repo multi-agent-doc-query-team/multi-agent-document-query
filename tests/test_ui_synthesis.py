@@ -297,7 +297,7 @@ class TestI7INT01GateIntegration:
         mock_structured.invoke.return_value = VerificationResult(decision="PASS", retrieval_gap=None)
         mock_llm.with_structured_output.return_value = mock_structured
 
-        with patch("app.agents.verification_agent.get_llm", return_value=mock_llm):
+        with patch("langchain_groq.ChatGroq", return_value=mock_llm):
             decision, gap = run_verification(
                 final_answer=fa,
                 evidence_packets=[_make_evidence()],

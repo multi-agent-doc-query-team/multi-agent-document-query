@@ -20,7 +20,8 @@ Output **STRICT JSON ONLY**. Do not wrap the JSON in markdown code blocks. Ensur
   "conflicting_sources": ["<Conflict 1 if any>", ...],
   "partial_answers": ["<Partial answer if incomplete>", ...],
   "missing_evidence": ["<Missing evidence description>", ...],
-  "citations": ["<Doc / Unit citation 1>", ...]
+  "citations": ["<Doc / Unit citation 1>", ...],
+  "completed_task_ids": ["<Task ID 1>", ...]
 }
 ```
 

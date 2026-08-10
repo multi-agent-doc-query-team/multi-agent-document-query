@@ -5,11 +5,13 @@ Factory for instantiating LLMs based on provider configuration.
 """
 from typing import Any
 import logging
+import functools
 
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+@functools.lru_cache(maxsize=4)
 def get_llm(provider: str, json_mode: bool = False, temperature: float = 0.0) -> Any:
     """
     Returns a LangChain Chat model instance based on the provider.

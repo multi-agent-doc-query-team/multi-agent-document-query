@@ -146,11 +146,11 @@ def _deterministic_synthesis(
 
     text_parts = []
     if confirmed:
-        text_parts.append("### Key Evidence Findings:\n" + "\n".join(f"- {c}" for c in confirmed[:5]))
+        text_parts.append("\n".join(f"- {c}" for c in confirmed[:5]))
     if calculated:
-        text_parts.append("### Calculation Results:\n" + "\n".join(f"- {c}" for c in calculated))
+        text_parts.append("\n".join(f"- {c}" for c in calculated))
 
-    answer_text = "\n\n".join(text_parts) if text_parts else "Synthesized findings from provided context."
+    answer_text = "\n\n".join(text_parts) if text_parts else "I couldn't find a clear answer from the available documents. Try rephrasing your question."
     decision = "PASS" if (confirmed or calculated) else "ABSTAIN"
 
     return FinalAnswer(
@@ -217,21 +217,25 @@ def run_synthesis(
                         rows = parsed["rows"]
                         if len(rows) > 0:
                             keys = list(rows[0].keys()) if isinstance(rows[0], dict) else []
-                            # Strictly limit by characters instead of row count to prevent 400 Context Window Exceeded errors
-                            subset = rows[:50] # Start with a reasonable subset
+                            subset = rows[:50]
                             json_str = json.dumps(subset)
                             if len(json_str) > 3000:
                                 json_str = json_str[:3000] + "... [TRUNCATED]"
-                            return f"Dataset with {len(rows)} rows (Columns: {', '.join(keys[:10])}): {json_str}"
+                            
+                            metadata_str = ""
+                            if "columns" in parsed:
+                                metadata_str = f" Columns/Curves metadata: {json.dumps(parsed['columns'])}."
+                                
+                            return f"Dataset with {len(rows)} rows.{metadata_str} Data subset: {json_str}"
                         return "Empty dataset (0 rows)."
                 except Exception:
                     pass
-            return content_str[:1500]
+            return content_str[:8000]
 
         evidence_payload = [
             {
                 "id": p.evidence_id,
-                "document": p.document_id,
+                "document": p.citation,
                 "citation": p.citation,
                 "content": _clean_content(p.content),
                 "relevance": p.relevance_score,
@@ -272,13 +276,9 @@ def run_synthesis(
 
         llm_with_structure = llm.with_structured_output(FinalAnswer)
         final_answer = llm_with_structure.invoke(messages)
-        
-        # Always inject the correct completed tasks deterministically. 
-        # The LLM doesn't know the planner task IDs, so we must not trust any hallucinated values it might output.
-        final_answer.completed_task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
             
         return final_answer
 
-    except (ValidationError, json.JSONDecodeError, Exception) as err:
+    except (ValidationError, json.JSONDecodeError) as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")
         return _deterministic_synthesis(evidence_list, calc_list, planner_output)

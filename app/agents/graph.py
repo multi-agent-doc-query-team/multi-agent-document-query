@@ -221,7 +221,7 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
 # ─────────────────────────────────────────────────────────────────────────────
 # Node 1B – Chit-Chat Bypass
 # ─────────────────────────────────────────────────────────────────────────────
-def node_blocked(state: GraphState) -> Dict[str, Any]:
+def node_chitchat(state: GraphState) -> Dict[str, Any]:
     """
     Bypasses retrieval when planner detects conversational input.
     """
@@ -233,7 +233,7 @@ def node_blocked(state: GraphState) -> Dict[str, Any]:
             answer_text=planner_output.chitchat_response or "Hello!",
             citations=[]
         ),
-        "execution_trace": _trace(state, "blocked"),
+        "execution_trace": _trace(state, "chitchat"),
     }
 
 # ─────────────────────────────────────────────────────────────────────────────

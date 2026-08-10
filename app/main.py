@@ -194,9 +194,29 @@ def _is_logged_in() -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────────────────────────────────────
-st.title("📄 Document Intelligence Assistant")
-st.caption("Upload documents and ask questions — powered by a multi-agent AI pipeline.")
-st.divider()
+st.markdown(
+    """
+    <div class="hero-container">
+        <div class="hero-title">Document Intelligence Assistant</div>
+        <div class="hero-subtitle">Upload documents and ask questions — powered by a multi-agent AI pipeline</div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <span class="feature-icon">📁</span>
+                <span class="feature-text">Multi-Format Upload</span>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">🔍</span>
+                <span class="feature-text">Semantic Search</span>
+            </div>
+            <div class="feature-card">
+                <span class="feature-icon">📊</span>
+                <span class="feature-text">Data Synthesis</span>
+            </div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -469,53 +489,8 @@ with tab2:
                                     )
                                 )
                             else:
-                                # Build rich response
-                                parts = [f"### Answer\n\n{final_answer.answer_text}"]
-
-                                if final_answer.confirmed_findings:
-                                    unique_confirmed = list(dict.fromkeys(final_answer.confirmed_findings))
-                                    parts.append(
-                                        "**📌 Confirmed Findings:**\n"
-                                        + "\n".join(f"- {f}" for f in unique_confirmed)
-                                    )
-
-                                if final_answer.calculated_findings:
-                                    unique_calc = list(dict.fromkeys(final_answer.calculated_findings))
-                                    parts.append(
-                                        "**🔢 Calculated Results:**\n"
-                                        + "\n".join(f"- {f}" for f in unique_calc)
-                                    )
-
-                                # ── Raw calculation detail (charter: operation, inputs, filters, result, units, source_rows)
-
-                                if final_answer.conflicting_sources:
-                                    unique_conflict = list(dict.fromkeys(final_answer.conflicting_sources))
-                                    parts.append(
-                                        "**⚠️ Conflicting Sources:**\n"
-                                        + "\n".join(f"- {c}" for c in unique_conflict)
-                                    )
-
-                                if final_answer.partial_answers:
-                                    unique_partial = list(dict.fromkeys(final_answer.partial_answers))
-                                    parts.append(
-                                        "**🔍 Partial Answers:**\n"
-                                        + "\n".join(f"- {p}" for p in unique_partial)
-                                    )
-
-                                if final_answer.citations:
-                                    unique_citations = list(dict.fromkeys(final_answer.citations))
-                                    parts.append(
-                                        "**📚 Citations:**\n"
-                                        + "\n".join(f"- {c}" for c in unique_citations)
-                                    )
-
-                                if errors:
-                                    parts.append(
-                                        "**⚠️ Notices:**\n"
-                                        + "\n".join(f"- {e}" for e in errors)
-                                    )
-
-                                response_md = "\n\n---\n\n".join(parts)
+                                # Clean chat-style response — just the synthesized answer
+                                response_md = final_answer.answer_text or "I found some results but couldn't form a clear answer. Please try rephrasing."
 
                             st.markdown(response_md)
                             st.session_state.chat_history.append(

@@ -24,7 +24,7 @@ import logging
 from typing import List, Literal, Optional, Tuple
 
 from langchain_core.messages import SystemMessage, HumanMessage
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 from app.contracts import CalculationPacket, EvidencePacket, FinalAnswer
@@ -63,8 +63,8 @@ def _deterministic_verification(
     if not evidence_packets and not calculation_packets:
         return "ABSTAIN", "No evidence packets or calculation results present."
 
-    # If answer contains confirmed or calculated findings, pass
-    if final_answer.confirmed_findings or final_answer.calculated_findings or final_answer.answer_text:
+    # If answer contains confirmed or calculated findings, or substantial text, pass
+    if final_answer.confirmed_findings or final_answer.calculated_findings or (final_answer.answer_text and len(final_answer.answer_text.strip()) > 10):
         return "PASS", None
 
     return "ABSTAIN", None
@@ -133,6 +133,6 @@ def run_verification(
 
         return decision, retrieval_gap
 
-    except Exception as err:
+    except (ValidationError, json.JSONDecodeError) as err:
         logger.warning(f"Agent 5 LLM verification failed: {err}. Falling back to deterministic verification.")
         return _deterministic_verification(final_answer, evidence_packets, calculation_packets, errors)

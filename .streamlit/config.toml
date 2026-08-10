@@ -8,3 +8,6 @@ base = "light"
 
 [client]
 toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 20
