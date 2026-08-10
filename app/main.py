@@ -194,24 +194,43 @@ def _is_logged_in() -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 # Header
 # ─────────────────────────────────────────────────────────────────────────────
-st.title("📄 Document Intelligence Assistant")
-st.caption("Upload documents and ask questions — powered by a multi-agent AI pipeline.")
-st.divider()
+with st.container(border=True):
+    st.markdown(
+        """
+        <div style='text-align: center; padding: 1rem 0;'>
+            <h1 style='background: linear-gradient(135deg, #1E293B 0%, #50B848 100%); 
+                       -webkit-background-clip: text; 
+                       -webkit-text-fill-color: transparent; 
+                       display: inline-block; 
+                       margin-bottom: 0.5rem;
+                       font-size: 2.8rem;
+                       font-weight: 800;
+                       letter-spacing: -0.03em;'>
+                📄 Document Intelligence Assistant
+            </h1>
+            <p style='color: #64748B; font-size: 1.1rem; margin-bottom: 0;'>
+                Upload documents and ask questions — powered by a multi-agent AI pipeline.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Sidebar — User identity & session management
 # ─────────────────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.header("👤 Your Profile")
+    with st.container(border=True):
+        st.header("👤 Your Profile")
+    
+        user_name = st.text_input(
+            "Display Name",
+            placeholder="Enter your name",
+            help="Enter your name to start a new session.",
+        )
 
-    user_name = st.text_input(
-        "Display Name",
-        placeholder="Enter your name",
-        help="Enter your name to start a new session.",
-    )
-
-    if st.button("▶ Start New Session", type="primary", use_container_width=True):
+    if st.button("▶ Start New Session", type="primary", width="stretch"):
         if not user_name or not user_name.strip():
             st.warning("Please enter your name first.")
         else:
@@ -234,7 +253,7 @@ with st.sidebar:
         st.success(f"✅ Logged in as **{st.session_state.get('display_name', 'User')}**")
         st.caption(f"Session ID: `{str(st.session_state.session_id)[:8]}...`")
 
-        if st.button("🔄 New Session", use_container_width=True):
+        if st.button("🔄 New Session", width="stretch"):
             name = st.session_state.get("display_name", "")
             try:
                 sid = asyncio.run(_create_session(st.session_state.user_id))
@@ -250,11 +269,12 @@ with st.sidebar:
         st.info("Enter your name and click **Start New Session** to begin.")
 
     st.divider()
-    st.markdown("### 💡 How to use")
-    st.write("1. Enter your name and start a session.")
-    st.write("2. Upload documents (PDF, PPTX, DOCX, CSV, XLS, XLSX, LAS, HTML).")
-    st.write("3. Ask questions — the AI pipeline searches and synthesizes answers.")
-    st.write("4. Start a **New Session** to clear your workspace.")
+    with st.container(border=True):
+        st.markdown("### 💡 How to use")
+        st.write("1. Enter your name and start a session.")
+        st.write("2. Upload documents (PDF, PPTX, DOCX, CSV, XLS, XLSX, LAS, HTML).")
+        st.write("3. Ask questions — the AI pipeline searches and synthesizes answers.")
+        st.write("4. Start a **New Session** to clear your workspace.")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -408,20 +428,31 @@ with tab2:
 
         # ── Render existing chat history ──────────────────────────────────────
         for msg in st.session_state.chat_history:
-            with st.chat_message(msg["role"]):
+            avatar = ":material/person:" if msg["role"] == "user" else ":material/smart_toy:"
+            with st.chat_message(msg["role"], avatar=avatar):
                 st.markdown(msg["content"])
 
         # ── Question input ────────────────────────────────────────────────────
-        query = st.chat_input("Ask a question about your documents…")
+        query = st.chat_input("Ask a question about your documents…", submit_mode="stop")
+
+        if not st.session_state.chat_history and not query:
+            suggestions = {
+                "📝 Summarize key points": "Summarize the key points of the documents.",
+                "⚠️ What are the main risks?": "What are the main risks mentioned?",
+                "📊 Extract numerical findings": "Extract the main numerical findings."
+            }
+            selected = st.pills("Try asking:", list(suggestions.keys()), label_visibility="collapsed")
+            if selected:
+                query = suggestions[selected]
 
         if query:
             # Add user message to history and display immediately
             st.session_state.chat_history.append({"role": "user", "content": query})
-            with st.chat_message("user"):
+            with st.chat_message("user", avatar=":material/person:"):
                 st.markdown(query)
 
             # ── Run agent pipeline ────────────────────────────────────────────
-            with st.chat_message("assistant"):
+            with st.chat_message("assistant", avatar=":material/smart_toy:"):
                 with st.spinner("Searching and synthesizing an answer…"):
                     try:
                         # Load authorized manifest from DB

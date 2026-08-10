@@ -145,19 +145,24 @@ def _deterministic_synthesis(
                     conflicting.append(conflict_entry)
 
     text_parts = []
-    if confirmed:
-        text_parts.append("### Key Evidence Findings:\n" + "\n".join(f"- {c}" for c in confirmed[:5]))
-    if calculated:
-        text_parts.append("### Calculation Results:\n" + "\n".join(f"- {c}" for c in calculated))
+    
+    # We add a clear header explaining why this format is being used.
+    text_parts.append("### ⚠️ AI Service Unavailable")
+    text_parts.append("The AI model is currently unavailable (e.g., due to Rate Limit Exceeded).")
+    
+    if confirmed or calculated:
+        text_parts.append("However, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer!")
+    else:
+        text_parts.append("Additionally, no evidence was found for your query.")
 
-    answer_text = "\n\n".join(text_parts) if text_parts else "Synthesized findings from provided context."
+    answer_text = "\n\n".join(text_parts)
     decision = "PASS" if (confirmed or calculated) else "ABSTAIN"
 
     return FinalAnswer(
         decision=decision,
         answer_text=answer_text,
-        confirmed_findings=confirmed,
-        calculated_findings=calculated,
+        confirmed_findings=["Evidence was successfully retrieved but cannot be synthesized."],
+        calculated_findings=["Calculations were successfully completed but cannot be synthesized."],
         conflicting_sources=conflicting,
         partial_answers=[],
         missing_evidence=missing,
@@ -197,8 +202,8 @@ def run_synthesis(
         task_ids = [t.task_id for t in planner_output.tasks] if (planner_output and planner_output.tasks) else ["T_FALLBACK"]
         return FinalAnswer(
             decision="ABSTAIN",
-            answer_text="No authorized document evidence or tabular calculation results were retrieved for this query.",
-            missing_evidence=["No authorized evidence or calculation packets provided."],
+            answer_text="I couldn't find any relevant information in the uploaded documents to answer your question.",
+            missing_evidence=["No relevant documents or tabular data could be retrieved. (If the AI service is rate-limited, try switching to a local model)"],
             completed_task_ids=task_ids,
         )
 

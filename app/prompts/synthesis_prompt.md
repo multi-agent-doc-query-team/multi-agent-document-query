@@ -44,3 +44,8 @@ Output **STRICT JSON ONLY**. Do not wrap the JSON in markdown code blocks. Ensur
 ### 4. Data Integrity & Fallbacks
 * Do **NOT** invent facts, metadata, or citations not explicitly present in the provided evidence packets.
 * If fields like `calculated_findings`, `conflicting_sources`, `partial_answers`, or `missing_evidence` have no applicable data, leave them as an empty array `[]`.
+
+### 5. Chat History Context
+* The `Recent Conversation History` is provided ONLY to resolve pronouns or follow-up context.
+* You MUST answer the **CURRENT** 'User Question to Answer' using the new Evidence and Calculation packets provided.
+* **NEVER** simply copy, repeat, or echo the answers from the conversation history.
