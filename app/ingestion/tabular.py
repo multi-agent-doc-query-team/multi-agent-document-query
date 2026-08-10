@@ -347,24 +347,65 @@ def _json_safe_scalar(value: Any) -> Any:
 def _normalize_excel_merged_headers(
     sheet: Any,
 ) -> tuple[Optional[List[str]], int, List[ExcelColumnHeader], List[str], List[str]]:
-    """Normalize a rectangular merged header block anchored in worksheet row 1."""
+    """Normalize a rectangular merged header block anchored in the true worksheet header row."""
     from openpyxl.utils import get_column_letter
 
     all_ranges = sorted(sheet.merged_cells.ranges, key=lambda item: str(item))
-    top_ranges = [cell_range for cell_range in all_ranges if cell_range.min_row == 1]
+    
+    # 1. Find the true start row of the table by looking for the first row with multiple non-empty values
+    start_row = 1
+    for row in range(1, min(10, sheet.max_row + 1)):
+        non_empty_count = sum(
+            1 for col in range(1, sheet.max_column + 1)
+            if sheet.cell(row=row, column=col).value is not None
+            and str(sheet.cell(row=row, column=col).value).strip()
+        )
+        if non_empty_count > 1:
+            start_row = row
+            break
+
+    top_ranges = [cell_range for cell_range in all_ranges if cell_range.min_row == start_row]
+    
     if not top_ranges:
-        return None, 1, [], [], []
+        header_depth = start_row
+        normalized_headers = []
+        base_names = []
+        for col in range(1, sheet.max_column + 1):
+            cell = sheet.cell(row=header_depth, column=col)
+            val = cell.value
+            base_name = str(val).strip() if val is not None and str(val).strip() else f"Column {get_column_letter(col)}"
+            base_names.append(base_name)
+            normalized_headers.append(
+                ExcelColumnHeader(
+                    column_index=col,
+                    column_letter=get_column_letter(col),
+                    normalized_name=base_name,
+                    source_cells=[cell.coordinate],
+                    merged_ranges=[]
+                )
+            )
+        counts = {}
+        unique_names = []
+        warnings = []
+        for index, base_name in enumerate(base_names):
+            counts[base_name] = counts.get(base_name, 0) + 1
+            occurrence = counts[base_name]
+            unique_name = base_name if occurrence == 1 else f"{base_name} | {occurrence}"
+            unique_names.append(unique_name)
+            normalized_headers[index].normalized_name = unique_name
+            if occurrence > 1:
+                warnings.append(f"Header '{base_name}' is repeated; renamed to '{unique_name}'.")
+                
+        return unique_names, header_depth, normalized_headers, [], warnings
 
     header_depth = max(cell_range.max_row for cell_range in top_ranges)
     max_column = sheet.max_column
 
-    # A horizontal parent header commonly uses row 2 for child labels. Only
-    # promote row 2 when every used column contains a textual label; numeric
-    # row 2 values are data, not headers.
-    if header_depth == 1 and any(cell_range.max_col > cell_range.min_col for cell_range in top_ranges):
-        second_row = [sheet.cell(row=2, column=column).value for column in range(1, max_column + 1)]
-        if second_row and all(isinstance(value, str) and value.strip() for value in second_row):
-            header_depth = 2
+    # A horizontal parent header commonly uses the next row for child labels.
+    if header_depth == start_row and any(cell_range.max_col > cell_range.min_col for cell_range in top_ranges):
+        next_row = [sheet.cell(row=start_row + 1, column=column).value for column in range(1, max_column + 1)]
+        if next_row and all(isinstance(value, str) and value.strip() for value in next_row):
+            header_depth = start_row + 1
 
     header_ranges = [
         cell_range
