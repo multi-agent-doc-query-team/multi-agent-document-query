@@ -415,7 +415,7 @@ with tab2:
     # Model Selector
     llm_choice = st.selectbox(
         "Select LLM Model",
-        options=["Groq API", "Ollama Local"],
+        options=["Ollama Local", "Groq API"],
         index=0,
         help="Select which AI model to use for query planning and synthesis."
     )

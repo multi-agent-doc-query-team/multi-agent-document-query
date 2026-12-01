@@ -1,90 +1,107 @@
-# QA Test Report (Intern 8)
+# Verified Test and Quality Report
 
-## 3.1 Intern 1 - HTML/XML
-| Test ID | Status | Output |
-|---|---|---|
-| I1-U01 | PASS | HTML structure/table parsing passed. |
-| I1-U02 | PASS | XML namespace/record parsing passed. |
-| I1-U03 | PASS | Empty/malformed input rejected safely. |
-| I1-U04 | PASS | Prompt injection/entity safety handled. |
-| I1-INT01 | XFAIL | Parser-to-storage/citation handoff (awaiting downstream verification). |
-| I1-E2E01 | PASS | HTML/XML question E2E workflow passed. |
+**Verification date:** 26 October 2026
 
-## 3.2 Intern 2 - Backend and PDF/PPT/PPTX/DOCX
-| Test ID | Status | Output |
-|---|---|---|
-| I2-U01 | PASS | Shared contract validation passed. |
-| I2-U02 | PASS | Upload limits/status checks passed. |
-| I2-U03 | PASS | PDF/PPT/PPTX/DOCX parsing passed. |
-| I2-U04 | PASS | Corrupt/injection files handled safely. |
-| I2-INT01 | PASS | All-adapter registry selection passed. |
-| I2-INT02 | PASS | Backend failure recovery passed. |
-| I2-E2E01 | PASS | PDF upload-to-answer E2E workflow passed. |
+**Runtime:** Windows, Python 3.12.10, PostgreSQL 16 + pgvector, Ollama 0.40.4
 
-## 3.3 Intern 3 - Tabular/LAS and calculations
-| Test ID | Status | Output |
-|---|---|---|
-| I3-U01 | PASS | CSV/Excel row/type limits enforced. |
-| I3-U02 | PASS | Excel formula/display policy validated. |
-| I3-U03 | PASS | LAS parsing and interval bounds correct. |
-| I3-U04 | PASS | Controlled-tool safety and limits verified. |
-| I3-INT01 | PASS | Agent 3 tool handoff passed. |
-| I3-E2E01 | PASS | Mixed text/calculation question E2E workflow passed. |
+**Embedding model:** `nomic-embed-text:v1.5` (768 dimensions)
 
-## 3.4 Intern 4 - Storage, hashes and reuse
-| Test ID | Status | Output |
-|---|---|---|
-| I4-U01 | PASS | Exact raw duplicate detected and reused. |
-| I4-U02 | PASS | Normalized-document reuse working. |
-| I4-U03 | PASS | Partial document reuse working. |
-| I4-U04 | PASS | Concurrent uniqueness constraints verified. |
-| I4-INT01 | PASS | Parser/repository handoff passed. |
-| I4-E2E01 | PASS | Duplicate demonstration passed. |
+## Final result
 
-## 3.5 Intern 5 - Isolation, retrieval and citations
-| Test ID | Status | Output |
-|---|---|---|
-| I5-U01 | PASS | Negative user isolation strictly enforced. |
-| I5-U02 | PASS | Positive shared canonical ownership working. |
-| I5-U03 | PASS | Current-session isolation strictly enforced. |
-| I5-U04 | PASS | Hybrid retrieval/reformulation working. |
-| I5-U05 | PASS | Conflicting sources accurately retrieved. |
-| I5-U06 | PASS | No-answer behavior validated. |
-| I5-INT01 | PASS | Agent 2/citation integration passed. |
-| I5-E2E01 | PASS | Two-user retrieval demo passed. |
+| Check | Result |
+|---|---:|
+| Collected tests | 237 |
+| Passed with PostgreSQL and real Ollama enabled | **237** |
+| Failed | **0** |
+| Skipped | **0** |
+| Total application coverage | **73.96%** |
+| Fast non-service suite | 205 passed in 37.18 s |
+| Full live suite with coverage | 237 passed in 99.94 s |
 
-## 3.6 Intern 6 - LangGraph and Agents 1-3
-| Test ID | Status | Output |
-|---|---|---|
-| I6-U01 | PASS | Planner manifest restriction verified. |
-| I6-U02 | PASS | Evidence-agent policy working. |
-| I6-U03 | PASS | Tabular-agent tool allowlist enforced. |
-| I6-U04 | PASS | Retry and call limits enforced. |
-| I6-U05 | PASS | Document prompt injection isolated. |
-| I6-INT01 | PASS | Agent 2/3 fork-join integration passed. |
-| I6-E2E01 | PASS | Full graph route E2E workflow passed. |
+The live command enabled both `RUN_POSTGRES_TESTS=1` and
+`RUN_OLLAMA_TESTS=1`, used PostgreSQL on `localhost:5499`, and used Ollama on
+`localhost:11434`. It therefore exercised real pgvector persistence and real
+Nomic embeddings rather than mocks.
 
-## 3.7 Intern 7 - Streamlit and Agents 4-5
-| Test ID | Status | Output |
-|---|---|---|
-| I7-U01 | PASS | User/session state clearing working. |
-| I7-U02 | PASS | Evidence allowlist strictly enforced. |
-| I7-U03 | PASS | Conflict/calculation UI display working. |
-| I7-U04 | PASS | Agent 5 grounding decisions validated. |
-| I7-INT01 | PASS | Deterministic gate integration passed. |
-| I7-INT02 | PASS | Failure states handled gracefully. |
-| I7-E2E01 | PASS | Nontechnical user journey E2E workflow passed. |
+## Coverage by capability
 
-## 3.8 Intern 8 - Validation, Docker and QA
-| Test ID | Status | Output |
-|---|---|---|
-| I8-U01 | PASS | Citation/ownership checks validated. |
-| I8-U02 | PASS | Calculation integrity full field tampering covered. |
-| I8-U03 | PASS | Task coverage and final-decision validation working. |
-| I8-U04 | PASS | Prompt-injection echo guard working. |
-| I8-INT01 | PENDING | Docker/Compose rehearsals pending manual run. |
-| I8-INT02 | PASS | Matrix execution complete. 195 passing tests, 0 failures. |
-| I8-E2E01 | PASS | Mocked E2E LangGraph workflow test passing successfully. |
+| Capability | Verified behavior |
+|---|---|
+| Upload validation | Type, size, file count and 5,000-row limits |
+| Parsing | PDF, PPTX, DOCX, HTML, XML, CSV, XLS, XLSX and LAS |
+| Excel fidelity | Merged headers, hidden/empty rows, formulas and displayed values |
+| LAS fidelity | Depth interval, units, null marker, curves and unitless data |
+| Deduplication | Raw file, normalized document, source unit, chunk and embedding reuse |
+| Partial reuse | A 10-page PDF reused inside an 11-page PDF; only the new page is embedded |
+| Isolation | Different users and different sessions cannot retrieve each other's data |
+| Retrieval | Authorization-first keyword/vector hybrid ranking and bounded reformulation |
+| Calculations | Approved deterministic tools, input validation, units and source rows |
+| Agents | Planner manifest restriction, parallel evidence/calculation branches, join and limits |
+| Grounding | Evidence allowlist, citation ownership, task coverage and calculation integrity |
+| Safety | Prompt-injection text treated as document data; unsupported answers abstain |
+| Deployment | Migrations, pgvector schema, Ollama embeddings and Compose service addressing |
 
----
-**Summary:** All unit, integration, and E2E tests have passed (195 passes, 1 xfail, 29 skipped due to local DB unavailability). The integration codebase is stable and functionally complete.
+## Duplicate-reuse demonstration
+
+The database integration test uploads three logical inputs:
+
+1. User A uploads a 10-page PDF: 10 new chunks/embeddings.
+2. User B uploads the same content under another filename: 0 new embeddings.
+3. User B uploads an 11-page version whose first 10 pages match: 10 chunks are
+   reused and only 1 new chunk/embedding is created.
+
+The canonical store contains 11 embeddings instead of the 31 that naive
+per-upload embedding would create: **20 embedding operations avoided (64.5%)**
+for this scenario.
+
+## Performance facts and limits
+
+- The full automated live suite with branch coverage completed in **99.94 seconds** on the test
+  laptop; this is a QA-suite duration, not end-user query latency.
+- A five-run median parser benchmark across eight representative fixture types
+  produced 13 source units, with a mean per-document median of **3.65 ms** and
+  an overall median of **2.21 ms**. Reproduce it with
+  `python scripts/benchmark_parsers.py`.
+- Maximum LLM calls per question: **8**. A normal evidence question uses the
+  planner, evidence agent, synthesis agent and verification agent; retries and
+  calculations increase the count within the hard cap.
+- A real upload-to-answer Ollama smoke run completed ingestion in **0.033 s**
+  and the cited query in **61.392 s**, using **6 LLM calls** and returning PASS.
+  This is one reproducible sample (`python scripts/benchmark_live_query.py`),
+  not a statistically valid average. The earlier configuration took 154.805 s
+  and 8 calls; aligning the hybrid sufficiency threshold and supplying planned
+  task IDs to synthesis reduced this sample by **60.3%**.
+- A labelled 10-question benchmark using Groq Qwen chat generation and local
+  Ollama Nomic embeddings measured **Recall@5 1.0000**, **MRR 1.0000**, and
+  **Precision@5 0.2200** for both vector-only and hybrid retrieval on this
+  compact corpus. Mean SQL search latency was **52.492 ms** for vector-only and
+  **52.487 ms** for hybrid search.
+- The five-agent workflow answered **10/10 supported questions correctly** with
+  **100% expected-source citation correctness**, a mean response time of
+  **42.288 s**, and a median of **4 LLM calls**. The basic single-agent baseline
+  also answered 10/10 correctly, but averaged **0.648 s** and one LLM call.
+- Two simultaneous user requests completed successfully. This validates logical
+  isolation under simultaneous requests, not production throughput. Production
+  should replace laptop-oriented serving with vLLM or another concurrent runtime.
+
+## Repairs made during final verification
+
+- Added `.xls` to accepted upload extensions.
+- Corrected merged Excel header detection and preservation of physical rows.
+- Combined LAS header context and records into one retrievable interval unit.
+- Returned real deterministic calculation findings instead of placeholders.
+- Increased retrieval reformulation allowance to the approved maximum of two.
+- Corrected the Compose application database address to `postgres:5432`.
+- Made Ollama the default UI and service provider.
+- Changed deterministic validation/verifier fallbacks to fail closed.
+- Corrected completed query responses from `processing` to `success`.
+- Isolated a global parser mock that previously contaminated later tests.
+
+## Remaining honest limitations
+
+- Legacy binary `.ppt` requires conversion to `.pptx`.
+- Scanned/image-only documents are outside the text/table-only project scope.
+- The Streamlit interface is not included in Python line coverage because it is
+  an interactive UI; its service handoffs and answer contracts are tested.
+- Quality comparison against a single-agent RAG baseline still requires a
+  labelled evaluation dataset and an agreed grading rubric.

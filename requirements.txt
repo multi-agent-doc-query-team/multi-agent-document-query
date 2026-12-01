@@ -69,8 +69,8 @@ charset-normalizer>=3.4,<4
 # TESTING
 # ============================================================
 pytest>=8,<10
-pytest-asyncio==1.4.0
+pytest-asyncio>=1.4,<2
 pytest-cov>=6,<8
 pytest-mock>=3.14,<4
-pytest-asyncio
-langchain-groq
+langchain-groq>=1.0,<2
+deepeval>=4.3,<5

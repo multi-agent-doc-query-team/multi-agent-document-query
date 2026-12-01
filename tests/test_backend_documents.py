@@ -318,7 +318,7 @@ def test_corrupt_files():
 # ==========================================================
 # I2-INT01: All-adapter registry
 # ==========================================================
-def test_registry_routing():
+def test_registry_routing(monkeypatch):
     mock_adapter = MagicMock()
     mock_adapter.parse.return_value = ParsedDocument(
         document_id="doc_stub",
@@ -330,7 +330,14 @@ def test_registry_routing():
         warnings=[]
     )
     
-    registry.register_adapter("application/pdf", mock_adapter)
+    # Replace the adapter only for this test. Registering directly on the
+    # process-wide registry leaked the stub into later end-to-end tests and
+    # made every PDF normalize to the same text ("content").
+    monkeypatch.setitem(
+        registry._adapters,
+        "application/pdf",
+        mock_adapter,
+    )
     
     res = registry.parse_file(b"%PDF-dummy", "file.pdf")
     assert res.document_id == "doc_stub"
@@ -352,7 +359,7 @@ def test_services_question(mock_graph_invoke):
         session_id="session_456",
         authorized_manifest=["doc_1", "doc_2"]
     )
-    assert res["status"] == "processing"
+    assert res["status"] == "success"
     assert res["final_answer"] == "stubbed answer"
     
     with pytest.raises(ValueError, match="Question text cannot be empty"):

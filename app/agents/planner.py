@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -104,14 +105,36 @@ def run_planner(
     logger.debug("Planner LLM call #%d | question=%r", llm_call_count, question[:80])
 
     try:
-        llm_with_structure = llm.with_structured_output(PlannerOutput)
-        plan = llm_with_structure.invoke(messages)
-        
-        # We need to sanitise the plan (e.g. invalid document IDs)
-        plan_dict = plan.model_dump()
+        # Ask for the JSON schema but defer strict Pydantic validation until
+        # after deterministic normalization. Some providers return a valid
+        # operation and file while using a harmless column alias (or omitting
+        # the canonical field even though the column is explicit in the
+        # question). Strict validation before normalization would discard the
+        # entire otherwise-grounded plan.
+        llm_with_structure = llm.with_structured_output(
+            PlannerOutput.model_json_schema()
+        )
+        raw_plan = llm_with_structure.invoke(messages)
+        plan_dict = (
+            raw_plan.model_dump()
+            if hasattr(raw_plan, "model_dump")
+            else dict(raw_plan)
+        )
+        plan_dict = _normalise_calculation_plan(
+            plan_dict,
+            question=question,
+            schema_context=schema_context,
+        )
         plan_dict = _sanitise_plan(plan_dict, authorized_manifest)
         plan = PlannerOutput(**plan_dict)
     except Exception as exc:
+        # Provider failures are not malformed plans. Surface them immediately
+        # so evaluation can stop without invoking retrieval/synthesis fallbacks.
+        if getattr(exc, "status_code", None) in {401, 403, 429} or any(
+            token in str(exc).casefold()
+            for token in ("rate_limit_exceeded", "tokens per day", "invalid_api_key", "all configured cloud credentials")
+        ):
+            raise
         logger.warning("Planner structured output failed; falling back to safe plan. Error: %s", exc)
         plan = _fallback_plan(authorized_manifest, question)
 
@@ -156,13 +179,71 @@ def _sanitise_plan(plan_dict: Dict[str, Any], authorized_manifest: List[str]) ->
     return plan_dict
 
 
+def _normalise_calculation_plan(
+    plan_dict: Dict[str, Any],
+    *,
+    question: str,
+    schema_context: str,
+) -> Dict[str, Any]:
+    """Repair only deterministic, authorization-bounded calculation aliases."""
+    calculation = plan_dict.get("calculation_requirements")
+    if not isinstance(calculation, dict):
+        return plan_dict
+
+    operation = calculation.get("operation")
+    if operation not in {"sum_column", "average_column", "min_max_column"}:
+        return plan_dict
+    if calculation.get("column"):
+        return plan_dict
+
+    # Accept common structured-output aliases only for the single-column
+    # operations. Remove the alias so CalculationRequest(extra='forbid')
+    # remains strict after normalization.
+    for alias in ("column_name", "target_column", "metric_column", "sum_column"):
+        value = calculation.pop(alias, None)
+        if isinstance(value, str) and value.strip():
+            calculation["column"] = value.strip()
+            return plan_dict
+
+    columns_value = calculation.pop("columns", None)
+    if isinstance(columns_value, list) and len(columns_value) == 1:
+        value = columns_value[0]
+        if isinstance(value, str) and value.strip():
+            calculation["column"] = value.strip()
+            return plan_dict
+
+    # Last safe repair: select a column only when its authorized schema name is
+    # explicitly present in the question and the match is unambiguous.
+    authorized_columns: list[str] = []
+    for match in re.finditer(r"^\s*- Columns: (\[.*\])\s*$", schema_context, re.MULTILINE):
+        try:
+            parsed = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            continue
+        authorized_columns.extend(str(value) for value in parsed if isinstance(value, str))
+
+    folded_question = question.casefold()
+    explicit_matches = sorted({
+        column
+        for column in authorized_columns
+        if re.search(rf"(?<!\w){re.escape(column.casefold())}(?!\w)", folded_question)
+    })
+    if len(explicit_matches) == 1:
+        calculation["column"] = explicit_matches[0]
+
+    return plan_dict
+
+
 def _build_schema_context(user_id: str, session_id: str, authorized_manifest: List[str]) -> str:
     """
     Fetches the schema of authorized tables to inject into the planner's context,
     thereby preventing the LLM from hallucinating column names.
     """
     try:
-        from app.storage.tabular_repository import list_authorized_tables
+        from app.storage.tabular_repository import (
+            list_authorized_tables,
+            load_authorized_table,
+        )
         
         schema_lines = ["Available Tabular Data:"]
         found_any = False
@@ -177,7 +258,9 @@ def _build_schema_context(user_id: str, session_id: str, authorized_manifest: Li
                 if not tables:
                     continue
                     
-                schema_lines.append(f"- File ID: {file_id}")
+                schema_lines.append(
+                    f"- File ID: {file_id} (Filename: {tables[0].filename})"
+                )
                 found_any = True
                 for table in tables:
                     col_names = [col.name for col in table.columns]
@@ -188,7 +271,43 @@ def _build_schema_context(user_id: str, session_id: str, authorized_manifest: Li
                         col_names.append(f"... (and {omitted} more columns)")
                         
                     schema_lines.append(f"  - Table ID: {table.table_id} (Sheet: {table.sheet_name})")
-                    schema_lines.append(f"    - Columns: {col_names}")
+                    schema_lines.append(
+                        "    - Columns: " + json.dumps(col_names, ensure_ascii=False)
+                    )
+
+                    # Percentage-change calculations must reference immutable,
+                    # authorized row IDs.  Give the planner a bounded selector
+                    # preview instead of asking it to invent identifiers.  The
+                    # calculation tool still reloads and validates the complete
+                    # table under the active user/session boundary.
+                    complete_table = load_authorized_table(
+                        user_id=user_id,
+                        session_id=session_id,
+                        user_file_id=file_id,
+                        table_id=table.table_id,
+                    )
+                    preview_columns = col_names[:12]
+                    row_selectors = [
+                        {
+                            "row_id": str(row.row_id),
+                            **{
+                                column: row.values.get(column)
+                                for column in preview_columns
+                            },
+                        }
+                        for row in complete_table.rows[:25]
+                    ]
+                    if row_selectors:
+                        schema_lines.append(
+                            "    - Authorized row selectors (use these exact "
+                            "row_id values for percentage change): "
+                            + json.dumps(row_selectors, ensure_ascii=False)
+                        )
+                    if len(complete_table.rows) > len(row_selectors):
+                        schema_lines.append(
+                            f"    - Row selector preview truncated: "
+                            f"{len(complete_table.rows) - len(row_selectors)} additional rows"
+                        )
             except Exception as e:
                 logger.warning(f"Could not load schema for file {file_id}: {e}")
                 
@@ -203,7 +322,9 @@ def _build_schema_context(user_id: str, session_id: str, authorized_manifest: Li
 def _fallback_plan(authorized_manifest: List[str], question: str) -> PlannerOutput:
     """
     Returns a safe default plan when the LLM output cannot be validated.
-    Searches all authorized documents with a single generic task.
+    Searches all authorized documents with the original user question. Using
+    the exact question is both safer and more relevant than a generic fallback
+    sentence, while the immutable manifest still bounds the search scope.
     """
     from app.contracts import Task
     logger.warning("Using fallback planner plan for question: %r", question[:80])
@@ -211,12 +332,15 @@ def _fallback_plan(authorized_manifest: List[str], question: str) -> PlannerOutp
         query_type="textual",
         tasks=[Task(
             task_id="T_FALLBACK",
-            description="Answer the user question using all available documents.",
+            description=question.strip(),
             is_required=True
         )],
         required_evidence_types=["text"],
         candidate_document_ids=list(authorized_manifest),
         calculation_requirements=None,
-        comparison_required=False,
-        conflict_check_required=False,
+        comparison_required=any(
+            term in question.casefold()
+            for term in ("compare", "difference", "both", "conflict")
+        ),
+        conflict_check_required="conflict" in question.casefold(),
     )

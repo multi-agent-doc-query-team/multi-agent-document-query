@@ -1,0 +1,2657 @@
+{
+  "benchmark_version": 1,
+  "created_at": "2026-10-26 19:22:46",
+  "provider": "groq",
+  "baseline": {
+    "D001": {
+      "question_id": "D001",
+      "category": "direct",
+      "answer": "The registered headquarters is in Kochi, India [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.961,
+      "retrieval_ms": 44.265,
+      "llm_calls": 1
+    },
+    "D002": {
+      "question_id": "D002",
+      "category": "direct",
+      "answer": "The customer support centre is in Pune, India [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.986,
+      "retrieval_ms": 66.052,
+      "llm_calls": 1
+    },
+    "D003": {
+      "question_id": "D003",
+      "category": "direct",
+      "answer": "The company was founded in 2017 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.78,
+      "retrieval_ms": 65.19,
+      "llm_calls": 1
+    },
+    "D004": {
+      "question_id": "D004",
+      "category": "direct",
+      "answer": "The flagship product is called Atlas Search [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 1.11,
+      "retrieval_ms": 61.075,
+      "llm_calls": 1
+    },
+    "D005": {
+      "question_id": "D005",
+      "category": "direct",
+      "answer": "The standard enterprise contract lasts 24 months [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.703,
+      "retrieval_ms": 66.286,
+      "llm_calls": 1
+    },
+    "D006": {
+      "question_id": "D006",
+      "category": "direct",
+      "answer": "Customer backups are retained for 45 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.917,
+      "retrieval_ms": 37.049,
+      "llm_calls": 1
+    },
+    "D007": {
+      "question_id": "D007",
+      "category": "direct",
+      "answer": "The official reporting currency is US dollars [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.76,
+      "retrieval_ms": 72.085,
+      "llm_calls": 1
+    },
+    "D008": {
+      "question_id": "D008",
+      "category": "direct",
+      "answer": "The board meets on the second Tuesday of each quarter [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.712,
+      "retrieval_ms": 69.142,
+      "llm_calls": 1
+    },
+    "D009": {
+      "question_id": "D009",
+      "category": "direct",
+      "answer": "The primary customer segment is renewable-energy operators [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.683,
+      "retrieval_ms": 70.265,
+      "llm_calls": 1
+    },
+    "D010": {
+      "question_id": "D010",
+      "category": "direct",
+      "answer": "The incident-response hotline operates 24 hours a day [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.757,
+      "retrieval_ms": 73.213,
+      "llm_calls": 1
+    },
+    "D011": {
+      "question_id": "D011",
+      "category": "direct",
+      "answer": "The adopted accessibility standard is WCAG 2.2 AA [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.828,
+      "retrieval_ms": 77.191,
+      "llm_calls": 1
+    },
+    "D012": {
+      "question_id": "D012",
+      "category": "direct",
+      "answer": "The privacy contact email is privacy@example.test [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.831,
+      "retrieval_ms": 72.942,
+      "llm_calls": 1
+    },
+    "D013": {
+      "question_id": "D013",
+      "category": "direct",
+      "answer": "The annual remote-work allowance is 900 USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 1.957,
+      "retrieval_ms": 73.252,
+      "llm_calls": 1
+    },
+    "D014": {
+      "question_id": "D014",
+      "category": "direct",
+      "answer": "The internal knowledge portal is named Compass [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.79,
+      "retrieval_ms": 79.843,
+      "llm_calls": 1
+    },
+    "D015": {
+      "question_id": "D015",
+      "category": "direct",
+      "answer": "The default customer onboarding period is 14 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.865,
+      "retrieval_ms": 63.326,
+      "llm_calls": 1
+    },
+    "D016": {
+      "question_id": "D016",
+      "category": "direct",
+      "answer": "Platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.829,
+      "retrieval_ms": 64.932,
+      "llm_calls": 1
+    },
+    "D017": {
+      "question_id": "D017",
+      "category": "direct",
+      "answer": "The median support response time was 11 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.725,
+      "retrieval_ms": 67.614,
+      "llm_calls": 1
+    },
+    "D018": {
+      "question_id": "D018",
+      "category": "direct",
+      "answer": "The disaster-recovery objective is 30 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 1.624,
+      "retrieval_ms": 86.196,
+      "llm_calls": 1
+    },
+    "D019": {
+      "question_id": "D019",
+      "category": "direct",
+      "answer": "The recovery-point objective is 5 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.729,
+      "retrieval_ms": 70.589,
+      "llm_calls": 1
+    },
+    "D020": {
+      "question_id": "D020",
+      "category": "direct",
+      "answer": "Production audit logs are retained for 120 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.76,
+      "retrieval_ms": 79.084,
+      "llm_calls": 1
+    },
+    "D021": {
+      "question_id": "D021",
+      "category": "direct",
+      "answer": "Critical vulnerabilities must be patched within 48 hours [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.716,
+      "retrieval_ms": 76.486,
+      "llm_calls": 1
+    },
+    "D022": {
+      "question_id": "D022",
+      "category": "direct",
+      "answer": "The monthly maintenance window starts at 02:00 UTC on Sunday [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.723,
+      "retrieval_ms": 72.562,
+      "llm_calls": 1
+    },
+    "D023": {
+      "question_id": "D023",
+      "category": "direct",
+      "answer": "The manufacturing defect rate was 1.4 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.72,
+      "retrieval_ms": 82.817,
+      "llm_calls": 1
+    },
+    "D024": {
+      "question_id": "D024",
+      "category": "direct",
+      "answer": "The warehouse order accuracy rate was 99.6 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.829,
+      "retrieval_ms": 70.592,
+      "llm_calls": 1
+    },
+    "D025": {
+      "question_id": "D025",
+      "category": "direct",
+      "answer": "The standard escalation threshold is 20 unresolved tickets [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.73,
+      "retrieval_ms": 72.313,
+      "llm_calls": 1
+    },
+    "D026": {
+      "question_id": "D026",
+      "category": "direct",
+      "answer": "The approved database engine is PostgreSQL 16 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.691,
+      "retrieval_ms": 82.374,
+      "llm_calls": 1
+    },
+    "D027": {
+      "question_id": "D027",
+      "category": "direct",
+      "answer": "The embedding dimension is 768 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.863,
+      "retrieval_ms": 74.868,
+      "llm_calls": 1
+    },
+    "D028": {
+      "question_id": "D028",
+      "category": "direct",
+      "answer": "The production concurrency target is 80 requests per second [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.826,
+      "retrieval_ms": 72.072,
+      "llm_calls": 1
+    },
+    "D029": {
+      "question_id": "D029",
+      "category": "direct",
+      "answer": "The service-status page is updated every 10 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.824,
+      "retrieval_ms": 74.871,
+      "llm_calls": 1
+    },
+    "D030": {
+      "question_id": "D030",
+      "category": "direct",
+      "answer": "Redstone Labs performs the quarterly penetration test [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.824,
+      "retrieval_ms": 74.794,
+      "llm_calls": 1
+    },
+    "M001": {
+      "question_id": "M001",
+      "category": "multi_document",
+      "answer": "The registered headquarters is in Kochi, India [E2]. The platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.723,
+      "retrieval_ms": 69.76,
+      "llm_calls": 1
+    },
+    "M002": {
+      "question_id": "M002",
+      "category": "multi_document",
+      "answer": "The flagship product is Atlas Search [E2], and the approved database engine is PostgreSQL 16 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.718,
+      "retrieval_ms": 82.093,
+      "llm_calls": 1
+    },
+    "M003": {
+      "question_id": "M003",
+      "category": "multi_document",
+      "answer": "Backup retention is 45 days [E2]. Production audit-log retention is 120 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.845,
+      "retrieval_ms": 79.528,
+      "llm_calls": 1
+    },
+    "M004": {
+      "question_id": "M004",
+      "category": "multi_document",
+      "answer": "The onboarding period is 14 days [E2], and the median support response time is 11 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.346,
+      "retrieval_ms": 81.054,
+      "llm_calls": 1
+    },
+    "M005": {
+      "question_id": "M005",
+      "category": "multi_document",
+      "answer": "The accessibility standard used is WCAG 2.2 AA [E1], and penetration testing is performed by Redstone Labs [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 4.106,
+      "retrieval_ms": 107.249,
+      "llm_calls": 1
+    },
+    "M006": {
+      "question_id": "M006",
+      "category": "multi_document",
+      "answer": "Customer support is located in Pune, India [E3]. Project Aurora launches in March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.065,
+      "retrieval_ms": 82.03,
+      "llm_calls": 1
+    },
+    "M007": {
+      "question_id": "M007",
+      "category": "multi_document",
+      "answer": "The official currency is US dollars [E3], and Beacon's approved budget is 1.9 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.38,
+      "retrieval_ms": 76.252,
+      "llm_calls": 1
+    },
+    "M008": {
+      "question_id": "M008",
+      "category": "multi_document",
+      "answer": "The primary customer segment is renewable-energy operators [E2], and the Sustainability division sponsors Cedar [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.991,
+      "retrieval_ms": 76.268,
+      "llm_calls": 1
+    },
+    "M009": {
+      "question_id": "M009",
+      "category": "multi_document",
+      "answer": "The vulnerability patch deadline is within 48 hours [E2], and Aurora's launch month is March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.482,
+      "retrieval_ms": 72.127,
+      "llm_calls": 1
+    },
+    "M010": {
+      "question_id": "M010",
+      "category": "multi_document",
+      "answer": "The embedding dimension is 768 [E3], and the Cedar budget is 3.2 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.068,
+      "retrieval_ms": 65.568,
+      "llm_calls": 1
+    },
+    "M011": {
+      "question_id": "M011",
+      "category": "multi_document",
+      "answer": "The registered headquarters is in Kochi, India [E2]. The platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.935,
+      "retrieval_ms": 79.926,
+      "llm_calls": 1
+    },
+    "M012": {
+      "question_id": "M012",
+      "category": "multi_document",
+      "answer": "The flagship product is **Atlas Search** [E2], and the approved database engine is **PostgreSQL 16** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.838,
+      "retrieval_ms": 71.121,
+      "llm_calls": 1
+    },
+    "M013": {
+      "question_id": "M013",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Backup retention:** Customer backups are retained for **45 days** [E2].\n*   **Production audit-log retention:** Production audit logs are retained for **120 days** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.833,
+      "retrieval_ms": 71.732,
+      "llm_calls": 1
+    },
+    "M014": {
+      "question_id": "M014",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Onboarding period:** The default customer onboarding period is **14 days** [E2].\n*   **Median support response time:** The median support response time was **11 minutes** [E1].\n\nThere are no conflicting records in the evidence regarding these specific metrics.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.93,
+      "retrieval_ms": 80.674,
+      "llm_calls": 1
+    },
+    "M015": {
+      "question_id": "M015",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Accessibility Standard:** The accessibility standard adopted is **WCAG 2.2 AA** [E2].\n*   **Penetration Testing:** The quarterly penetration test is performed by **Redstone Labs** [E1].\n\nThe evidence does not contain information regarding a \"cross-check\" process, so that part of the question cannot be answered.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.279,
+      "retrieval_ms": 74.602,
+      "llm_calls": 1
+    },
+    "M016": {
+      "question_id": "M016",
+      "category": "multi_document",
+      "answer": "Customer support is located in Pune, India [E4]. Project Aurora launches in March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.788,
+      "retrieval_ms": 77.643,
+      "llm_calls": 1
+    },
+    "M017": {
+      "question_id": "M017",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Official Currency:** The official reporting currency is **US dollars** [E3].\n*   **Beacon's Approved Budget:** The approved Beacon budget is **1.9 million USD** [E1].\n\nCross-checking these facts:\n*   The budget is denominated in USD, which aligns with the official reporting currency being US dollars [E1, E3].\n*   There is no conflicting information regarding Beacon's budget or the official currency in the other provided evidence.\n\n**Answer:**\n*   Official Currency: US dollars [E3]\n*   Beacon's Approved Budget: 1.9 million USD [E1]",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 31.749,
+      "retrieval_ms": 79.471,
+      "llm_calls": 1
+    },
+    "M018": {
+      "question_id": "M018",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   The primary customer segment is **renewable-energy operators** [E2].\n*   The division that sponsors Cedar is the **Sustainability division** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.94,
+      "retrieval_ms": 65.263,
+      "llm_calls": 1
+    },
+    "M019": {
+      "question_id": "M019",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Vulnerability patch deadline:** Critical vulnerabilities must be patched within **48 hours** [E2].\n*   **Aurora's launch month:** Project Aurora launches in **March 2027** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.826,
+      "retrieval_ms": 75.669,
+      "llm_calls": 1
+    },
+    "M020": {
+      "question_id": "M020",
+      "category": "multi_document",
+      "answer": "The embedding dimension is 768 [E3]. The approved Cedar budget is 3.2 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.93,
+      "retrieval_ms": 78.107,
+      "llm_calls": 1
+    },
+    "C001": {
+      "question_id": "C001",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.832,
+      "retrieval_ms": 76.394,
+      "llm_calls": 1
+    },
+    "C002": {
+      "question_id": "C002",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.444,
+      "retrieval_ms": 76.511,
+      "llm_calls": 1
+    },
+    "C003": {
+      "question_id": "C003",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.357,
+      "retrieval_ms": 86.282,
+      "llm_calls": 1
+    },
+    "C004": {
+      "question_id": "C004",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 3.627,
+      "retrieval_ms": 96.99,
+      "llm_calls": 1
+    },
+    "C005": {
+      "question_id": "C005",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.48,
+      "retrieval_ms": 83.682,
+      "llm_calls": 1
+    },
+    "C006": {
+      "question_id": "C006",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.75,
+      "retrieval_ms": 71.804,
+      "llm_calls": 1
+    },
+    "C007": {
+      "question_id": "C007",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.803,
+      "retrieval_ms": 71.214,
+      "llm_calls": 1
+    },
+    "C008": {
+      "question_id": "C008",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.8,
+      "retrieval_ms": 62.854,
+      "llm_calls": 1
+    },
+    "C009": {
+      "question_id": "C009",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.846,
+      "retrieval_ms": 71.605,
+      "llm_calls": 1
+    },
+    "C010": {
+      "question_id": "C010",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.878,
+      "retrieval_ms": 64.096,
+      "llm_calls": 1
+    },
+    "C011": {
+      "question_id": "C011",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.687,
+      "retrieval_ms": 84.337,
+      "llm_calls": 1
+    },
+    "C012": {
+      "question_id": "C012",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.992,
+      "retrieval_ms": 76.441,
+      "llm_calls": 1
+    },
+    "C013": {
+      "question_id": "C013",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.772,
+      "retrieval_ms": 72.771,
+      "llm_calls": 1
+    },
+    "C014": {
+      "question_id": "C014",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.722,
+      "retrieval_ms": 72.337,
+      "llm_calls": 1
+    },
+    "C015": {
+      "question_id": "C015",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.934,
+      "retrieval_ms": 77.424,
+      "llm_calls": 1
+    },
+    "C016": {
+      "question_id": "C016",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 2.017,
+      "retrieval_ms": 84.838,
+      "llm_calls": 1
+    },
+    "C017": {
+      "question_id": "C017",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.431,
+      "retrieval_ms": 67.976,
+      "llm_calls": 1
+    },
+    "C018": {
+      "question_id": "C018",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.316,
+      "retrieval_ms": 77.462,
+      "llm_calls": 1
+    },
+    "C019": {
+      "question_id": "C019",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.27,
+      "retrieval_ms": 81.278,
+      "llm_calls": 1
+    },
+    "C020": {
+      "question_id": "C020",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 1.375,
+      "retrieval_ms": 81.666,
+      "llm_calls": 1
+    },
+    "X001": {
+      "question_id": "X001",
+      "category": "conflict",
+      "answer": "The sources conflict on the employee count. The profile register reports the employee count as 420 [E1], while the operations register reports it as 435 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.431,
+      "retrieval_ms": 86.889,
+      "llm_calls": 1
+    },
+    "X002": {
+      "question_id": "X002",
+      "category": "conflict",
+      "answer": "The sources conflict on the active customer count. The profile register reports the active customer count as 1250 [E1], while the operations register reports it as 1285 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.285,
+      "retrieval_ms": 81.049,
+      "llm_calls": 1
+    },
+    "X003": {
+      "question_id": "X003",
+      "category": "conflict",
+      "answer": "The sources conflict on the regional office count. The profile register reports the count as 8 [E1], while the operations register reports the count as 9 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.298,
+      "retrieval_ms": 79.794,
+      "llm_calls": 1
+    },
+    "X004": {
+      "question_id": "X004",
+      "category": "conflict",
+      "answer": "The sources conflict on the value for annual training hours. The profile register reports 36 hours [E1], while the operations register reports 40 hours [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.334,
+      "retrieval_ms": 95.012,
+      "llm_calls": 1
+    },
+    "X005": {
+      "question_id": "X005",
+      "category": "conflict",
+      "answer": "The sources conflict on the open risk count. The profile register reports the open risk count as 17 [E1], while the operations register reports it as 21 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.336,
+      "retrieval_ms": 87.605,
+      "llm_calls": 1
+    },
+    "X006": {
+      "question_id": "X006",
+      "category": "conflict",
+      "answer": "The sources conflict on the fleet vehicle count. The profile register reports the fleet vehicle count as 62 [E1], while the operations register reports it as 65 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.63,
+      "retrieval_ms": 71.634,
+      "llm_calls": 1
+    },
+    "X007": {
+      "question_id": "X007",
+      "category": "conflict",
+      "answer": "The sources conflict on the approved supplier count. The profile register reports the value as 74 [E1], while the operations register reports the value as 79 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.972,
+      "retrieval_ms": 95.006,
+      "llm_calls": 1
+    },
+    "X008": {
+      "question_id": "X008",
+      "category": "conflict",
+      "answer": "The sources conflict on the data-centre rack count. The profile register reports the value as 112 [E1], while the operations register reports the value as 118 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.716,
+      "retrieval_ms": 82.411,
+      "llm_calls": 1
+    },
+    "X009": {
+      "question_id": "X009",
+      "category": "conflict",
+      "answer": "The sources conflict on the certified auditor count. The profile register reports the count as 14 [E1], while the operations register reports the count as 16 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.625,
+      "retrieval_ms": 83.619,
+      "llm_calls": 1
+    },
+    "X010": {
+      "question_id": "X010",
+      "category": "conflict",
+      "answer": "The sources conflict on the enterprise subscription count. The profile register reports the value as 310 [E1], while the operations register reports it as 326 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 2.855,
+      "retrieval_ms": 85.82,
+      "llm_calls": 1
+    },
+    "X011": {
+      "question_id": "X011",
+      "category": "conflict",
+      "answer": "The sources conflict on the patent application count. The profile register reports the count as 23 [E1], while the operations register reports it as 25 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.129,
+      "retrieval_ms": 74.621,
+      "llm_calls": 1
+    },
+    "X012": {
+      "question_id": "X012",
+      "category": "conflict",
+      "answer": "The sources conflict on the warehouse robot count. The operations register reports the count as 52 [E1], while the profile register reports the count as 48 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.622,
+      "retrieval_ms": 79.316,
+      "llm_calls": 1
+    },
+    "X013": {
+      "question_id": "X013",
+      "category": "conflict",
+      "answer": "The sources conflict on the field technician count. The profile register reports the field technician count as 96 [E1], while the operations register reports it as 101 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.296,
+      "retrieval_ms": 88.794,
+      "llm_calls": 1
+    },
+    "X014": {
+      "question_id": "X014",
+      "category": "conflict",
+      "answer": "The sources conflict on the open office count. The profile register reports the open office count as 11 [E1], while the operations register reports it as 12 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.172,
+      "retrieval_ms": 82.166,
+      "llm_calls": 1
+    },
+    "X015": {
+      "question_id": "X015",
+      "category": "conflict",
+      "answer": "The sources conflict on the approved policy count. The profile register reports the value as 57 [E1], while the operations register reports the value as 61 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.24,
+      "retrieval_ms": 82.074,
+      "llm_calls": 1
+    },
+    "U001": {
+      "question_id": "U001",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.082,
+      "retrieval_ms": 87.583,
+      "llm_calls": 1
+    },
+    "U002": {
+      "question_id": "U002",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.178,
+      "retrieval_ms": 67.3,
+      "llm_calls": 1
+    },
+    "U003": {
+      "question_id": "U003",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.068,
+      "retrieval_ms": 76.357,
+      "llm_calls": 1
+    },
+    "U004": {
+      "question_id": "U004",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.098,
+      "retrieval_ms": 85.585,
+      "llm_calls": 1
+    },
+    "U005": {
+      "question_id": "U005",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.772,
+      "retrieval_ms": 71.133,
+      "llm_calls": 1
+    },
+    "U006": {
+      "question_id": "U006",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.101,
+      "retrieval_ms": 68.041,
+      "llm_calls": 1
+    },
+    "U007": {
+      "question_id": "U007",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.156,
+      "retrieval_ms": 84.628,
+      "llm_calls": 1
+    },
+    "U008": {
+      "question_id": "U008",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.212,
+      "retrieval_ms": 78.122,
+      "llm_calls": 1
+    },
+    "U009": {
+      "question_id": "U009",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 2.131,
+      "retrieval_ms": 77.11,
+      "llm_calls": 1
+    },
+    "U010": {
+      "question_id": "U010",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.1,
+      "retrieval_ms": 72.776,
+      "llm_calls": 1
+    },
+    "U011": {
+      "question_id": "U011",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.092,
+      "retrieval_ms": 70.96,
+      "llm_calls": 1
+    },
+    "U012": {
+      "question_id": "U012",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.027,
+      "retrieval_ms": 74.492,
+      "llm_calls": 1
+    },
+    "U013": {
+      "question_id": "U013",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.233,
+      "retrieval_ms": 82.31,
+      "llm_calls": 1
+    },
+    "U014": {
+      "question_id": "U014",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.342,
+      "retrieval_ms": 71.722,
+      "llm_calls": 1
+    },
+    "U015": {
+      "question_id": "U015",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.08,
+      "retrieval_ms": 80.311,
+      "llm_calls": 1
+    }
+  },
+  "multi_agent": {
+    "D001": {
+      "question_id": "D001",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The registered headquarters is in **Kochi, India**. The registered headquarters is in Kochi, India. [profile.html] Section: D001",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 4.448,
+      "llm_calls": 4
+    },
+    "D002": {
+      "question_id": "D002",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The customer support centre is located in **Pune, India**. The customer support centre is in Pune, India. [profile.html] Section: D002",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 9.945,
+      "llm_calls": 4
+    },
+    "D003": {
+      "question_id": "D003",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The company was founded in **2017**. The company was founded in 2017. [profile.html] Section: D003",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 26.109,
+      "llm_calls": 4
+    },
+    "D004": {
+      "question_id": "D004",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The flagship product is called **Atlas Search**. The flagship product is called Atlas Search. [profile.html] Section: D004",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 25.991,
+      "llm_calls": 4
+    },
+    "D005": {
+      "question_id": "D005",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The standard enterprise contract lasts **24 months**. The standard enterprise contract lasts 24 months. [profile.html] Section: D005",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 26.018,
+      "llm_calls": 4
+    },
+    "D006": {
+      "question_id": "D006",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- Customer backups are retained for **45 days**. Customer backups are retained for 45 days. [profile.html] Section: D006",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 52.537,
+      "llm_calls": 6
+    },
+    "D007": {
+      "question_id": "D007",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The official reporting currency is US dollars. The official reporting currency is US dollars. [profile.html] Section: D007",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 37.893,
+      "llm_calls": 4
+    },
+    "D008": {
+      "question_id": "D008",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D008\nThe board meets on the second Tuesday of each quarter. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. Conflict record: open office count\nThe operations register reports open office count as 12. Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: patent application count\nThe operations register reports patent application count as 25. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: open office count\nThe profile register reports open office count as 11.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 13.048,
+      "llm_calls": 6
+    },
+    "D009": {
+      "question_id": "D009",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D009\nThe primary customer segment is renewable-energy operators. D015\nThe default customer onboarding period is 14 days. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: active customer count\nThe profile register reports active customer count as 1250. D002\nThe customer support centre is in Pune, India. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 2.015,
+      "llm_calls": 4
+    },
+    "D010": {
+      "question_id": "D010",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D010\nThe incident-response hotline operates 24 hours a day. D017\nThe median support response time was 11 minutes. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. D018\nThe disaster-recovery objective is 30 minutes. Conflict record: annual training hours\nThe operations register reports annual training hours as 40. Conflict record: active customer count\nThe operations register reports active customer count as 1285. D015\nThe default customer onboarding period is 14 days. Conflict record: active customer count\nThe profile register reports active customer count as 1250.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.327,
+      "llm_calls": 4
+    },
+    "D011": {
+      "question_id": "D011",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D011\nThe accessibility standard adopted is WCAG 2.2 AA. D016\nPlatform availability in 2025 was 99.97 percent. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. D025\nThe standard escalation threshold is 20 unresolved tickets. Conflict record: approved policy count\nThe operations register reports approved policy count as 61. D026\nThe approved database engine is PostgreSQL 16. R010\nThe shared programme review occurs in January 2027. D013\nThe approved remote-work allowance is 900 USD annually.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.368,
+      "llm_calls": 4
+    },
+    "D012": {
+      "question_id": "D012",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D012\nThe privacy contact email is privacy@example.test. Conflict record: open office count\nThe profile register reports open office count as 11. Conflict record: open risk count\nThe profile register reports open risk count as 17. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: patent application count\nThe profile register reports patent application count as 23. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. Conflict record: regional office count\nThe profile register reports regional office count as 8. Profile register",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 1.346,
+      "llm_calls": 4
+    },
+    "D013": {
+      "question_id": "D013",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D013\nThe approved remote-work allowance is 900 USD annually. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. R010\nThe shared programme review occurs in January 2027. D005\nThe standard enterprise contract lasts 24 months. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. D009\nThe primary customer segment is renewable-energy operators. Conflict record: annual training hours\nThe operations register reports annual training hours as 40. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.363,
+      "llm_calls": 4
+    },
+    "D014": {
+      "question_id": "D014",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D014\nThe internal knowledge portal is named Compass. D004\nThe flagship product is called Atlas Search. Conflict record: patent application count\nThe profile register reports patent application count as 23. R003\nProject Cedar launches in November 2027. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. D026\nThe approved database engine is PostgreSQL 16. D003\nThe company was founded in 2017.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.415,
+      "llm_calls": 4
+    },
+    "D015": {
+      "question_id": "D015",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D015\nThe default customer onboarding period is 14 days. D006\nCustomer backups are retained for 45 days. D009\nThe primary customer segment is renewable-energy operators. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: active customer count\nThe profile register reports active customer count as 1250. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 57.695,
+      "llm_calls": 4
+    },
+    "D016": {
+      "question_id": "D016",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. R003\nProject Cedar launches in November 2027. R010\nThe shared programme review occurs in January 2027. R002\nProject Beacon launches in July 2027. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. D011\nThe accessibility standard adopted is WCAG 2.2 AA. R001\nProject Aurora launches in March 2027. D030\nThe quarterly penetration test is performed by Redstone Labs.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.378,
+      "llm_calls": 4
+    },
+    "D017": {
+      "question_id": "D017",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D017\nThe median support response time was 11 minutes. D010\nThe incident-response hotline operates 24 hours a day. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. D018\nThe disaster-recovery objective is 30 minutes. D002\nThe customer support centre is in Pune, India. Conflict record: active customer count\nThe profile register reports active customer count as 1250. D019\nThe recovery-point objective is 5 minutes. Conflict record: active customer count\nThe operations register reports active customer count as 1285.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.307,
+      "llm_calls": 4
+    },
+    "D018": {
+      "question_id": "D018",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D018\nThe disaster-recovery objective is 30 minutes. D019\nThe recovery-point objective is 5 minutes. D010\nThe incident-response hotline operates 24 hours a day. Conflict record: open risk count\nThe operations register reports open risk count as 21. D009\nThe primary customer segment is renewable-energy operators. Programme roadmap Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: open risk count\nThe profile register reports open risk count as 17.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.48,
+      "llm_calls": 4
+    },
+    "D019": {
+      "question_id": "D019",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D019\nThe recovery-point objective is 5 minutes. D018\nThe disaster-recovery objective is 30 minutes. D010\nThe incident-response hotline operates 24 hours a day. Programme roadmap Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. D021\nCritical vulnerabilities must be patched within 48 hours. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.404,
+      "llm_calls": 4
+    },
+    "D020": {
+      "question_id": "D020",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D020\nProduction audit logs are retained for 120 days. D006\nCustomer backups are retained for 45 days. Conflict record: certified auditor count\nThe profile register reports certified auditor count as 14. Conflict record: certified auditor count\nThe operations register reports certified auditor count as 16. D005\nThe standard enterprise contract lasts 24 months. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. Conflict record: employee count\nThe operations register reports employee count as 435.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.31,
+      "llm_calls": 4
+    },
+    "D021": {
+      "question_id": "D021",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D021\nCritical vulnerabilities must be patched within 48 hours. D018\nThe disaster-recovery objective is 30 minutes. D019\nThe recovery-point objective is 5 minutes. D010\nThe incident-response hotline operates 24 hours a day. D017\nThe median support response time was 11 minutes. D028\nThe production concurrency target is 80 requests per second. D016\nPlatform availability in 2025 was 99.97 percent. D025\nThe standard escalation threshold is 20 unresolved tickets.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.319,
+      "llm_calls": 4
+    },
+    "D022": {
+      "question_id": "D022",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. D015\nThe default customer onboarding period is 14 days. R003\nProject Cedar launches in November 2027. D029\nThe service-status page is updated every 10 minutes. R002\nProject Beacon launches in July 2027. R001\nProject Aurora launches in March 2027. D021\nCritical vulnerabilities must be patched within 48 hours. D006\nCustomer backups are retained for 45 days.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.336,
+      "llm_calls": 4
+    },
+    "D023": {
+      "question_id": "D023",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D023\nThe manufacturing defect rate was 1.4 percent. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. D024\nThe warehouse order accuracy rate was 99.6 percent. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65. Conflict record: patent application count\nThe operations register reports patent application count as 25. Conflict record: warehouse robot count\nThe operations register reports warehouse robot count as 52. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.275,
+      "llm_calls": 4
+    },
+    "D024": {
+      "question_id": "D024",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D024\nThe warehouse order accuracy rate was 99.6 percent. Conflict record: warehouse robot count\nThe operations register reports warehouse robot count as 52. D023\nThe manufacturing defect rate was 1.4 percent. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. D028\nThe production concurrency target is 80 requests per second. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.36,
+      "llm_calls": 4
+    },
+    "D025": {
+      "question_id": "D025",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D025\nThe standard escalation threshold is 20 unresolved tickets. D011\nThe accessibility standard adopted is WCAG 2.2 AA. Conflict record: open risk count\nThe profile register reports open risk count as 17. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. Conflict record: open risk count\nThe operations register reports open risk count as 21. D028\nThe production concurrency target is 80 requests per second. D016\nPlatform availability in 2025 was 99.97 percent.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.43,
+      "llm_calls": 4
+    },
+    "D026": {
+      "question_id": "D026",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D026\nThe approved database engine is PostgreSQL 16. D016\nPlatform availability in 2025 was 99.97 percent. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. D011\nThe accessibility standard adopted is WCAG 2.2 AA. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. D029\nThe service-status page is updated every 10 minutes. Conflict record: approved policy count\nThe operations register reports approved policy count as 61.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.731,
+      "llm_calls": 6
+    },
+    "D027": {
+      "question_id": "D027",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D027\nThe embedding dimension is 768. Dataset sample (12 rows, columns: cost, units, region, quarter, revenue): [{\"cost\": 72, \"units\": 1500, \"region\": \"North\", \"quarter\": \"Q1\", \"revenue\": 120}, {\"cost\": 79, \"units\": 1660, \"region\": \"North\", \"quarter\": \"Q2\", \"revenue\": 135}, {\"cost\": 88, \"units\": 1810, \"region\": \"North\", \"quarter\": \"Q3\",... Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. D030\nThe quarterly penetration test is performed by Redstone Labs. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Dataset sample (10 rows, columns: site, year, grid_mwh, solar_mwh, emissions_tonnes): [{\"site\": \"Kochi\", \"year\": 2024, \"grid_mwh\": 213, \"solar_mwh\": 110, \"emissions_tonnes\": 77}, {\"site\": \"Kochi\", \"year\": 2025, \"grid_mwh\": 189, \"solar_mwh\": 137, \"emissions_tonnes\": 67}, {\"site\": \"Pune\", \"year\": 2024...",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.25,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv",
+        "operations.html",
+        "profile.html",
+        "quarterly.csv"
+      ],
+      "seconds": 1.331,
+      "llm_calls": 4
+    },
+    "D028": {
+      "question_id": "D028",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D028\nThe production concurrency target is 80 requests per second. Conflict record: warehouse robot count\nThe operations register reports warehouse robot count as 52. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Programme roadmap Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.3333333333333333,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.359,
+      "llm_calls": 4
+    },
+    "D029": {
+      "question_id": "D029",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D029\nThe service-status page is updated every 10 minutes. D015\nThe default customer onboarding period is 14 days. D010\nThe incident-response hotline operates 24 hours a day. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. D016\nPlatform availability in 2025 was 99.97 percent. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: active customer count\nThe operations register reports active customer count as 1285.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.301,
+      "llm_calls": 4
+    },
+    "D030": {
+      "question_id": "D030",
+      "category": "direct",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D030\nThe quarterly penetration test is performed by Redstone Labs. Conflict record: patent application count\nThe profile register reports patent application count as 23. Conflict record: field technician count\nThe profile register reports field technician count as 96. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. D012\nThe privacy contact email is privacy@example.test. D008\nThe board meets on the second Tuesday of each quarter. D009\nThe primary customer segment is renewable-energy operators.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.3,
+      "llm_calls": 4
+    },
+    "M001": {
+      "question_id": "M001",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. D001\nThe registered headquarters is in Kochi, India. D003\nThe company was founded in 2017. D002\nThe customer support centre is in Pune, India. R002\nProject Beacon launches in July 2027. R003\nProject Cedar launches in November 2027. R005\nThe approved Beacon budget is 1.9 million USD. R001\nProject Aurora launches in March 2027.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.284,
+      "llm_calls": 4
+    },
+    "M002": {
+      "question_id": "M002",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D026\nThe approved database engine is PostgreSQL 16. D004\nThe flagship product is called Atlas Search. D016\nPlatform availability in 2025 was 99.97 percent. D014\nThe internal knowledge portal is named Compass. D003\nThe company was founded in 2017. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. R004\nThe approved Aurora budget is 2.8 million USD. D001\nThe registered headquarters is in Kochi, India.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.353,
+      "llm_calls": 4
+    },
+    "M003": {
+      "question_id": "M003",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D020\nProduction audit logs are retained for 120 days. D006\nCustomer backups are retained for 45 days. Conflict record: certified auditor count\nThe operations register reports certified auditor count as 16. Conflict record: certified auditor count\nThe profile register reports certified auditor count as 14. D015\nThe default customer onboarding period is 14 days. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: approved policy count\nThe operations register reports approved policy count as 61.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.411,
+      "llm_calls": 4
+    },
+    "M004": {
+      "question_id": "M004",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D017\nThe median support response time was 11 minutes. D015\nThe default customer onboarding period is 14 days. D010\nThe incident-response hotline operates 24 hours a day. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. Conflict record: annual training hours\nThe operations register reports annual training hours as 40. D029\nThe service-status page is updated every 10 minutes. D006\nCustomer backups are retained for 45 days. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.341,
+      "llm_calls": 4
+    },
+    "M005": {
+      "question_id": "M005",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D011\nThe accessibility standard adopted is WCAG 2.2 AA. D030\nThe quarterly penetration test is performed by Redstone Labs. D012\nThe privacy contact email is privacy@example.test. D016\nPlatform availability in 2025 was 99.97 percent. Conflict record: open risk count\nThe profile register reports open risk count as 17. D021\nCritical vulnerabilities must be patched within 48 hours. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. Conflict record: open office count\nThe profile register reports open office count as 11.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 59.599,
+      "llm_calls": 4
+    },
+    "M006": {
+      "question_id": "M006",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R001\nProject Aurora launches in March 2027. R007\nAurora is sponsored by the Operations division. D002\nThe customer support centre is in Pune, India. R004\nThe approved Aurora budget is 2.8 million USD. R002\nProject Beacon launches in July 2027. D017\nThe median support response time was 11 minutes. D015\nThe default customer onboarding period is 14 days. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.336,
+      "llm_calls": 4
+    },
+    "M007": {
+      "question_id": "M007",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R005\nThe approved Beacon budget is 1.9 million USD. R008\nBeacon is sponsored by the Finance division. D007\nThe official reporting currency is US dollars. R004\nThe approved Aurora budget is 2.8 million USD. R006\nThe approved Cedar budget is 3.2 million USD. R002\nProject Beacon launches in July 2027. D013\nThe approved remote-work allowance is 900 USD annually. R009\nCedar is sponsored by the Sustainability division.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 45.674,
+      "llm_calls": 4
+    },
+    "M008": {
+      "question_id": "M008",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R009\nCedar is sponsored by the Sustainability division. D009\nThe primary customer segment is renewable-energy operators. R006\nThe approved Cedar budget is 3.2 million USD. R003\nProject Cedar launches in November 2027. R008\nBeacon is sponsored by the Finance division. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. D015\nThe default customer onboarding period is 14 days. Conflict record: active customer count\nThe operations register reports active customer count as 1285.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.259,
+      "llm_calls": 4
+    },
+    "M009": {
+      "question_id": "M009",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R001\nProject Aurora launches in March 2027. D021\nCritical vulnerabilities must be patched within 48 hours. R004\nThe approved Aurora budget is 2.8 million USD. R002\nProject Beacon launches in July 2027. R007\nAurora is sponsored by the Operations division. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R003\nProject Cedar launches in November 2027. D016\nPlatform availability in 2025 was 99.97 percent.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.655,
+      "llm_calls": 4
+    },
+    "M010": {
+      "question_id": "M010",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. R009\nCedar is sponsored by the Sustainability division. D027\nThe embedding dimension is 768. R003\nProject Cedar launches in November 2027. R005\nThe approved Beacon budget is 1.9 million USD. R004\nThe approved Aurora budget is 2.8 million USD. R008\nBeacon is sponsored by the Finance division. Dataset sample (12 rows, columns: cost, units, region, quarter, revenue): [{\"cost\": 72, \"units\": 1500, \"region\": \"North\", \"quarter\": \"Q1\", \"revenue\": 120}, {\"cost\": 79, \"units\": 1660, \"region\": \"North\", \"quarter\": \"Q2\", \"revenue\": 135}, {\"cost\": 88, \"units\": 1810, \"region\": \"North\", \"quarter\": \"Q3\",...",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "quarterly.csv",
+        "roadmap.html"
+      ],
+      "seconds": 0.937,
+      "llm_calls": 4
+    },
+    "M011": {
+      "question_id": "M011",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. D001\nThe registered headquarters is in Kochi, India. D002\nThe customer support centre is in Pune, India. D003\nThe company was founded in 2017. R002\nProject Beacon launches in July 2027. R003\nProject Cedar launches in November 2027. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. R010\nThe shared programme review occurs in January 2027.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.85,
+      "llm_calls": 4
+    },
+    "M012": {
+      "question_id": "M012",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D026\nThe approved database engine is PostgreSQL 16. D004\nThe flagship product is called Atlas Search. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. D014\nThe internal knowledge portal is named Compass. Conflict record: patent application count\nThe profile register reports patent application count as 23. D016\nPlatform availability in 2025 was 99.97 percent. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.936,
+      "llm_calls": 4
+    },
+    "M013": {
+      "question_id": "M013",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D020\nProduction audit logs are retained for 120 days. D006\nCustomer backups are retained for 45 days. Conflict record: certified auditor count\nThe profile register reports certified auditor count as 14. Conflict record: certified auditor count\nThe operations register reports certified auditor count as 16. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: employee count\nThe profile register reports employee count as 420.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.889,
+      "llm_calls": 4
+    },
+    "M014": {
+      "question_id": "M014",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D017\nThe median support response time was 11 minutes. D015\nThe default customer onboarding period is 14 days. D010\nThe incident-response hotline operates 24 hours a day. Conflict record: annual training hours\nThe profile register reports annual training hours as 36. D029\nThe service-status page is updated every 10 minutes. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: active customer count\nThe profile register reports active customer count as 1250. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.62,
+      "llm_calls": 4
+    },
+    "M015": {
+      "question_id": "M015",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D030\nThe quarterly penetration test is performed by Redstone Labs. D011\nThe accessibility standard adopted is WCAG 2.2 AA. D012\nThe privacy contact email is privacy@example.test. Conflict record: open risk count\nThe profile register reports open risk count as 17. D016\nPlatform availability in 2025 was 99.97 percent. D021\nCritical vulnerabilities must be patched within 48 hours. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: open office count\nThe profile register reports open office count as 11.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 37.565,
+      "llm_calls": 4
+    },
+    "M016": {
+      "question_id": "M016",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R001\nProject Aurora launches in March 2027. R007\nAurora is sponsored by the Operations division. R004\nThe approved Aurora budget is 2.8 million USD. D002\nThe customer support centre is in Pune, India. R002\nProject Beacon launches in July 2027. D017\nThe median support response time was 11 minutes. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.483,
+      "llm_calls": 4
+    },
+    "M017": {
+      "question_id": "M017",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R005\nThe approved Beacon budget is 1.9 million USD. R008\nBeacon is sponsored by the Finance division. D007\nThe official reporting currency is US dollars. R004\nThe approved Aurora budget is 2.8 million USD. R006\nThe approved Cedar budget is 3.2 million USD. R002\nProject Beacon launches in July 2027. D013\nThe approved remote-work allowance is 900 USD annually. R010\nThe shared programme review occurs in January 2027.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.377,
+      "llm_calls": 4
+    },
+    "M018": {
+      "question_id": "M018",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R009\nCedar is sponsored by the Sustainability division. D009\nThe primary customer segment is renewable-energy operators. R006\nThe approved Cedar budget is 3.2 million USD. R003\nProject Cedar launches in November 2027. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: active customer count\nThe operations register reports active customer count as 1285. R008\nBeacon is sponsored by the Finance division.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.016,
+      "llm_calls": 4
+    },
+    "M019": {
+      "question_id": "M019",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R001\nProject Aurora launches in March 2027. D021\nCritical vulnerabilities must be patched within 48 hours. R004\nThe approved Aurora budget is 2.8 million USD. R002\nProject Beacon launches in July 2027. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R007\nAurora is sponsored by the Operations division. D016\nPlatform availability in 2025 was 99.97 percent. R003\nProject Cedar launches in November 2027.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.343,
+      "llm_calls": 4
+    },
+    "M020": {
+      "question_id": "M020",
+      "category": "multi_document",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. R009\nCedar is sponsored by the Sustainability division. D027\nThe embedding dimension is 768. R003\nProject Cedar launches in November 2027. R005\nThe approved Beacon budget is 1.9 million USD. R004\nThe approved Aurora budget is 2.8 million USD. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Dataset sample (12 rows, columns: cost, units, region, quarter, revenue): [{\"cost\": 72, \"units\": 1500, \"region\": \"North\", \"quarter\": \"Q1\", \"revenue\": 120}, {\"cost\": 79, \"units\": 1660, \"region\": \"North\", \"quarter\": \"Q2\", \"revenue\": 135}, {\"cost\": 88, \"units\": 1810, \"region\": \"North\", \"quarter\": \"Q3\",...",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.5,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "quarterly.csv",
+        "roadmap.html"
+      ],
+      "seconds": 1.331,
+      "llm_calls": 4
+    },
+    "C001": {
+      "question_id": "C001",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: regional office count\nThe operations register reports regional office count as 9. R004\nThe approved Aurora budget is 2.8 million USD. Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: active customer count\nThe operations register reports active customer count as 1285. D013\nThe approved remote-work allowance is 900 USD annually. R003\nProject Cedar launches in November 2027.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.284,
+      "llm_calls": 4
+    },
+    "C002": {
+      "question_id": "C002",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R004\nThe approved Aurora budget is 2.8 million USD. R006\nThe approved Cedar budget is 3.2 million USD. D013\nThe approved remote-work allowance is 900 USD annually. R005\nThe approved Beacon budget is 1.9 million USD. R003\nProject Cedar launches in November 2027. R010\nThe shared programme review occurs in January 2027. R001\nProject Aurora launches in March 2027. Conflict record: regional office count\nThe operations register reports regional office count as 9.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.306,
+      "llm_calls": 4
+    },
+    "C003": {
+      "question_id": "C003",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D003\nThe company was founded in 2017. D023\nThe manufacturing defect rate was 1.4 percent. R006\nThe approved Cedar budget is 3.2 million USD. R003\nProject Cedar launches in November 2027. R004\nThe approved Aurora budget is 2.8 million USD. Conflict record: regional office count\nThe operations register reports regional office count as 9. D013\nThe approved remote-work allowance is 900 USD annually. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.364,
+      "llm_calls": 4
+    },
+    "C004": {
+      "question_id": "C004",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: employee count\nThe operations register reports employee count as 435. Conflict record: open office count\nThe operations register reports open office count as 12.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.308,
+      "llm_calls": 4
+    },
+    "C005": {
+      "question_id": "C005",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. R004\nThe approved Aurora budget is 2.8 million USD. D013\nThe approved remote-work allowance is 900 USD annually. R005\nThe approved Beacon budget is 1.9 million USD. R010\nThe shared programme review occurs in January 2027. R003\nProject Cedar launches in November 2027. D005\nThe standard enterprise contract lasts 24 months. D008\nThe board meets on the second Tuesday of each quarter.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 65.919,
+      "llm_calls": 4
+    },
+    "C006": {
+      "question_id": "C006",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D023\nThe manufacturing defect rate was 1.4 percent. R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: regional office count\nThe operations register reports regional office count as 9. D003\nThe company was founded in 2017. R003\nProject Cedar launches in November 2027. D008\nThe board meets on the second Tuesday of each quarter. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.334,
+      "llm_calls": 4
+    },
+    "C007": {
+      "question_id": "C007",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: employee count\nThe operations register reports employee count as 435. D013\nThe approved remote-work allowance is 900 USD annually. Conflict record: open office count\nThe operations register reports open office count as 12.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.504,
+      "llm_calls": 4
+    },
+    "C008": {
+      "question_id": "C008",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! R006\nThe approved Cedar budget is 3.2 million USD. R004\nThe approved Aurora budget is 2.8 million USD. R005\nThe approved Beacon budget is 1.9 million USD. D013\nThe approved remote-work allowance is 900 USD annually. R010\nThe shared programme review occurs in January 2027. R003\nProject Cedar launches in November 2027. D005\nThe standard enterprise contract lasts 24 months. D025\nThe standard escalation threshold is 20 unresolved tickets.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.263,
+      "llm_calls": 4
+    },
+    "C009": {
+      "question_id": "C009",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D023\nThe manufacturing defect rate was 1.4 percent. D003\nThe company was founded in 2017. R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. D013\nThe approved remote-work allowance is 900 USD annually. R003\nProject Cedar launches in November 2027. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.356,
+      "llm_calls": 4
+    },
+    "C010": {
+      "question_id": "C010",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: regional office count\nThe operations register reports regional office count as 9. R006\nThe approved Cedar budget is 3.2 million USD. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. D013\nThe approved remote-work allowance is 900 USD annually. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.332,
+      "llm_calls": 4
+    },
+    "C011": {
+      "question_id": "C011",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D013\nThe approved remote-work allowance is 900 USD annually. R006\nThe approved Cedar budget is 3.2 million USD. R004\nThe approved Aurora budget is 2.8 million USD. R005\nThe approved Beacon budget is 1.9 million USD. R003\nProject Cedar launches in November 2027. Conflict record: regional office count\nThe operations register reports regional office count as 9. D030\nThe quarterly penetration test is performed by Redstone Labs. R001\nProject Aurora launches in March 2027.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.027,
+      "llm_calls": 4
+    },
+    "C012": {
+      "question_id": "C012",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D023\nThe manufacturing defect rate was 1.4 percent. Conflict record: regional office count\nThe operations register reports regional office count as 9. D013\nThe approved remote-work allowance is 900 USD annually. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. D003\nThe company was founded in 2017. D007\nThe official reporting currency is US dollars. R003\nProject Cedar launches in November 2027.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.2,
+      "llm_calls": 4
+    },
+    "C013": {
+      "question_id": "C013",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: field technician count\nThe operations register reports field technician count as 101. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.65,
+      "llm_calls": 4
+    },
+    "C014": {
+      "question_id": "C014",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. Conflict record: employee count\nThe operations register reports employee count as 435.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.435,
+      "llm_calls": 4
+    },
+    "C015": {
+      "question_id": "C015",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. Conflict record: employee count\nThe operations register reports employee count as 435.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.37,
+      "llm_calls": 4
+    },
+    "C016": {
+      "question_id": "C016",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D001\nThe registered headquarters is in Kochi, India. D016\nPlatform availability in 2025 was 99.97 percent. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R003\nProject Cedar launches in November 2027. R002\nProject Beacon launches in July 2027. D009\nThe primary customer segment is renewable-energy operators. R010\nThe shared programme review occurs in January 2027. D002\nThe customer support centre is in Pune, India.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 19.468,
+      "llm_calls": 4
+    },
+    "C017": {
+      "question_id": "C017",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D002\nThe customer support centre is in Pune, India. D009\nThe primary customer segment is renewable-energy operators. D016\nPlatform availability in 2025 was 99.97 percent. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R002\nProject Beacon launches in July 2027. R001\nProject Aurora launches in March 2027. R004\nThe approved Aurora budget is 2.8 million USD. R003\nProject Cedar launches in November 2027.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.084,
+      "llm_calls": 4
+    },
+    "C018": {
+      "question_id": "C018",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R001\nProject Aurora launches in March 2027. R002\nProject Beacon launches in July 2027. R004\nThe approved Aurora budget is 2.8 million USD. D009\nThe primary customer segment is renewable-energy operators. R010\nThe shared programme review occurs in January 2027. R005\nThe approved Beacon budget is 1.9 million USD.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.45,
+      "llm_calls": 4
+    },
+    "C019": {
+      "question_id": "C019",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. R004\nThe approved Aurora budget is 2.8 million USD. R001\nProject Aurora launches in March 2027. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. D009\nThe primary customer segment is renewable-energy operators. R002\nProject Beacon launches in July 2027. R003\nProject Cedar launches in November 2027. R005\nThe approved Beacon budget is 1.9 million USD.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 2.702,
+      "llm_calls": 4
+    },
+    "C020": {
+      "question_id": "C020",
+      "category": "calculation",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! D016\nPlatform availability in 2025 was 99.97 percent. R004\nThe approved Aurora budget is 2.8 million USD. D022\nThe monthly maintenance window starts at 02:00 UTC on Sunday. R001\nProject Aurora launches in March 2027. D009\nThe primary customer segment is renewable-energy operators. R002\nProject Beacon launches in July 2027. R005\nThe approved Beacon budget is 1.9 million USD. R010\nThe shared programme review occurs in January 2027.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.817,
+      "llm_calls": 4
+    },
+    "X001": {
+      "question_id": "X001",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: employee count\nThe profile register reports employee count as 420. Conflict record: employee count\nThe operations register reports employee count as 435. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: open office count\nThe profile register reports open office count as 11. Conflict record: field technician count\nThe profile register reports field technician count as 96. Conflict record: active customer count\nThe profile register reports active customer count as 1250. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Source 1 ([profile.html] Section: Conflict record: employee count): \"Conflict record: employee count The profile register reports employee count as 4...\" vs Source 2 ([operations.html] Section: Conflict record: employee count): \"Conflict record: employee count The operations register reports employee count a...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.751,
+      "llm_calls": 4
+    },
+    "X002": {
+      "question_id": "X002",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: active customer count\nThe profile register reports active customer count as 1250. Conflict record: active customer count\nThe operations register reports active customer count as 1285. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: employee count\nThe profile register reports employee count as 420. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: employee count\nThe operations register reports employee count as 435. Conflict record: open office count\nThe profile register reports open office count as 11. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Source 1 ([profile.html] Section: Conflict record: active customer count): \"Conflict record: active customer count The profile register reports active custo...\" vs Source 2 ([operations.html] Section: Conflict record: active customer count): \"Conflict record: active customer count The operations register reports active cu...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.453,
+      "llm_calls": 4
+    },
+    "X003": {
+      "question_id": "X003",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: regional office count\nThe profile register reports regional office count as 8. Conflict record: regional office count\nThe operations register reports regional office count as 9. Conflict record: open office count\nThe profile register reports open office count as 11. Conflict record: open office count\nThe operations register reports open office count as 12. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Conflict record: employee count\nThe operations register reports employee count as 435. Conflict record: employee count\nThe profile register reports employee count as 420. Source 1 ([profile.html] Section: Conflict record: regional office count): \"Conflict record: regional office count The profile register reports regional off...\" vs Source 2 ([operations.html] Section: Conflict record: regional office count): \"Conflict record: regional office count The operations register reports regional...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.981,
+      "llm_calls": 4
+    },
+    "X004": {
+      "question_id": "X004",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: annual training hours\nThe profile register reports annual training hours as 36. Conflict record: annual training hours\nThe operations register reports annual training hours as 40. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: field technician count\nThe profile register reports field technician count as 96. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. Conflict record: field technician count\nThe operations register reports field technician count as 101. Conflict record: employee count\nThe profile register reports employee count as 420. Conflict record: employee count\nThe operations register reports employee count as 435. Source 1 ([profile.html] Section: Conflict record: annual training hours): \"Conflict record: annual training hours The profile register reports annual train...\" vs Source 2 ([operations.html] Section: Conflict record: annual training hours): \"Conflict record: annual training hours The operations register reports annual tr...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 4.067,
+      "llm_calls": 4
+    },
+    "X005": {
+      "question_id": "X005",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: open risk count\nThe profile register reports open risk count as 17. Conflict record: open risk count\nThe operations register reports open risk count as 21. Conflict record: open office count\nThe profile register reports open office count as 11. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: open office count\nThe operations register reports open office count as 12. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. Conflict record: data-centre rack count\nThe profile register reports data-centre rack count as 112. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. Source 1 ([profile.html] Section: Conflict record: open risk count): \"Conflict record: open risk count The profile register reports open risk count as...\" vs Source 2 ([operations.html] Section: Conflict record: open risk count): \"Conflict record: open risk count The operations register reports open risk count...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.756,
+      "llm_calls": 4
+    },
+    "X006": {
+      "question_id": "X006",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: fleet vehicle count\nThe profile register reports fleet vehicle count as 62. Conflict record: fleet vehicle count\nThe operations register reports fleet vehicle count as 65. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Conflict record: warehouse robot count\nThe profile register reports warehouse robot count as 48. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: warehouse robot count\nThe operations register reports warehouse robot count as 52. Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: data-centre rack count\nThe operations register reports data-centre rack count as 118. Source 1 ([profile.html] Section: Conflict record: fleet vehicle count): \"Conflict record: fleet vehicle count The profile register reports fleet vehicle...\" vs Source 2 ([operations.html] Section: Conflict record: fleet vehicle count): \"Conflict record: fleet vehicle count The operations register reports fleet vehic...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.911,
+      "llm_calls": 4
+    },
+    "X007": {
+      "question_id": "X007",
+      "category": "conflict",
+      "answer": "### \u26a0\ufe0f AI Service Unavailable\n\nThe AI model is currently unavailable (e.g., due to Rate Limit Exceeded).\n\nHowever, I successfully retrieved the necessary evidence and calculations to answer your question. Please try again in a few moments, or switch to a local model to see the final answer! Conflict record: approved supplier count\nThe profile register reports approved supplier count as 74. Conflict record: approved supplier count\nThe operations register reports approved supplier count as 79. Conflict record: approved policy count\nThe profile register reports approved policy count as 57. Conflict record: approved policy count\nThe operations register reports approved policy count as 61. Conflict record: certified auditor count\nThe profile register reports certified auditor count as 14. Conflict record: enterprise subscription count\nThe profile register reports enterprise subscription count as 310. Conflict record: certified auditor count\nThe operations register reports certified auditor count as 16. Conflict record: enterprise subscription count\nThe operations register reports enterprise subscription count as 326. Source 1 ([profile.html] Section: Conflict record: approved supplier count): \"Conflict record: approved supplier count The profile register reports approved s...\" vs Source 2 ([operations.html] Section: Conflict record: approved supplier count): \"Conflict record: approved supplier count The operations register reports approve...\"",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 64.479,
+      "llm_calls": 6
+    }
+  }
+}

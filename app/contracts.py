@@ -137,6 +137,17 @@ class CalculationRequest(BaseModel):
                 )
             if key in prohibited:
                 raise ValueError(prohibited[key])
+
+        # Fix common hallucination in smaller LLMs (like Llama 3.2 3B) which pass `columns` list instead of `column` string
+        operation = data.get("operation")
+        if operation in {"sum_column", "average_column", "min_max_column"}:
+            if "columns" in data and not data.get("column"):
+                cols = data.pop("columns")
+                if isinstance(cols, list) and len(cols) > 0:
+                    data["column"] = cols[0]
+                elif isinstance(cols, str):
+                    data["column"] = cols
+
         return data
 
     @model_validator(mode="after")

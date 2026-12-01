@@ -352,17 +352,22 @@ def _normalize_excel_merged_headers(
 
     all_ranges = sorted(sheet.merged_cells.ranges, key=lambda item: str(item))
     
-    # 1. Find the true start row of the table by looking for the first row with multiple non-empty values
+    # A merged range anchored on row 1 is itself strong evidence that row 1 is
+    # the header, even though only the anchor cell contains a value. Falling
+    # through to the first row with multiple values would incorrectly promote
+    # the first data row to a header for layouts such as A1:B1="Measurements".
+    top_anchored_ranges = [cell_range for cell_range in all_ranges if cell_range.min_row == 1]
     start_row = 1
-    for row in range(1, min(10, sheet.max_row + 1)):
-        non_empty_count = sum(
-            1 for col in range(1, sheet.max_column + 1)
-            if sheet.cell(row=row, column=col).value is not None
-            and str(sheet.cell(row=row, column=col).value).strip()
-        )
-        if non_empty_count > 1:
-            start_row = row
-            break
+    if not top_anchored_ranges:
+        for row in range(1, min(10, sheet.max_row + 1)):
+            non_empty_count = sum(
+                1 for col in range(1, sheet.max_column + 1)
+                if sheet.cell(row=row, column=col).value is not None
+                and str(sheet.cell(row=row, column=col).value).strip()
+            )
+            if non_empty_count > 1:
+                start_row = row
+                break
 
     top_ranges = [cell_range for cell_range in all_ranges if cell_range.min_row == start_row]
     
@@ -955,21 +960,11 @@ class LASParser:
 
         complete_content = header_content + "\n" + table_content
 
-        header_unit = SourceUnit(
-            unit_id=_generate_deterministic_id("unit_las_header", header_content),
-            unit_type="section",
-            content=header_content,
-            metadata={
-                "filename": filename,
-                "start_depth": start_depth,
-                "stop_depth": stop_depth,
-                "depth_unit": depth_unit,
-                "row_count": row_count,
-            },
-            citation_locator=f"LAS Header (Interval {start_depth}-{stop_depth}{depth_range_unit})"
-        )
-
-        table_unit_id = _generate_deterministic_id("unit_las_table", table_content)
+        # LAS is one logical depth interval. Keep its header/curve metadata and
+        # records in a single source unit so retrieval cannot separate the data
+        # from the units and well context needed to interpret it correctly.
+        table_unit_content = header_content + "\n" + table_content
+        table_unit_id = _generate_deterministic_id("unit_las_table", table_unit_content)
         table_citation = f"Depth Interval {start_depth}-{stop_depth}{depth_range_unit}"
         
         las_table_df = df.reset_index()
@@ -986,7 +981,7 @@ class LASParser:
         table_unit = SourceUnit(
             unit_id=table_unit_id,
             unit_type="las_interval",
-            content=table_content,
+            content=table_unit_content,
             metadata={
                 "filename": filename,
                 "table_id": table_id,
@@ -1028,7 +1023,7 @@ class LASParser:
             detected_type="application/vnd.las",
             parser_version=self.parser_version,
             complete_normalized_content=complete_content,
-            source_units=[header_unit, table_unit],
+            source_units=[table_unit],
             table_metadata={"las_data": table_meta},
             warnings=warnings
         )

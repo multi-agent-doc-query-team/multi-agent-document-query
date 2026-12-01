@@ -1,0 +1,3804 @@
+{
+  "benchmark_version": 1,
+  "created_at": "2026-10-29 12:30:20",
+  "provider": "groq",
+  "baseline": {
+    "D001": {
+      "question_id": "D001",
+      "category": "direct",
+      "answer": "The registered headquarters is in Kochi, India [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 5.262,
+      "retrieval_ms": 64.156,
+      "llm_calls": 1
+    },
+    "D002": {
+      "question_id": "D002",
+      "category": "direct",
+      "answer": "The customer support centre is in Pune, India [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.735,
+      "retrieval_ms": 57.24,
+      "llm_calls": 1
+    },
+    "D003": {
+      "question_id": "D003",
+      "category": "direct",
+      "answer": "The company was founded in 2017 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.653,
+      "retrieval_ms": 57.709,
+      "llm_calls": 1
+    },
+    "D004": {
+      "question_id": "D004",
+      "category": "direct",
+      "answer": "The flagship product is called Atlas Search [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.713,
+      "retrieval_ms": 56.603,
+      "llm_calls": 1
+    },
+    "D005": {
+      "question_id": "D005",
+      "category": "direct",
+      "answer": "The standard enterprise contract lasts 24 months [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 1.058,
+      "retrieval_ms": 55.398,
+      "llm_calls": 1
+    },
+    "D006": {
+      "question_id": "D006",
+      "category": "direct",
+      "answer": "Customer backups are retained for 45 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.643,
+      "retrieval_ms": 54.207,
+      "llm_calls": 1
+    },
+    "D007": {
+      "question_id": "D007",
+      "category": "direct",
+      "answer": "The official reporting currency is US dollars [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.542,
+      "retrieval_ms": 53.589,
+      "llm_calls": 1
+    },
+    "D008": {
+      "question_id": "D008",
+      "category": "direct",
+      "answer": "The board meets on the second Tuesday of each quarter [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.497,
+      "retrieval_ms": 53.365,
+      "llm_calls": 1
+    },
+    "D009": {
+      "question_id": "D009",
+      "category": "direct",
+      "answer": "The primary customer segment is renewable-energy operators [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.528,
+      "retrieval_ms": 60.583,
+      "llm_calls": 1
+    },
+    "D010": {
+      "question_id": "D010",
+      "category": "direct",
+      "answer": "The incident-response hotline operates 24 hours a day [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.588,
+      "retrieval_ms": 53.852,
+      "llm_calls": 1
+    },
+    "D011": {
+      "question_id": "D011",
+      "category": "direct",
+      "answer": "The adopted accessibility standard is WCAG 2.2 AA [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.632,
+      "retrieval_ms": 54.468,
+      "llm_calls": 1
+    },
+    "D012": {
+      "question_id": "D012",
+      "category": "direct",
+      "answer": "The privacy contact email is privacy@example.test [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.547,
+      "retrieval_ms": 55.07,
+      "llm_calls": 1
+    },
+    "D013": {
+      "question_id": "D013",
+      "category": "direct",
+      "answer": "The annual remote-work allowance is 900 USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.539,
+      "retrieval_ms": 58.093,
+      "llm_calls": 1
+    },
+    "D014": {
+      "question_id": "D014",
+      "category": "direct",
+      "answer": "The internal knowledge portal is named Compass [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.556,
+      "retrieval_ms": 53.212,
+      "llm_calls": 1
+    },
+    "D015": {
+      "question_id": "D015",
+      "category": "direct",
+      "answer": "The default customer onboarding period is 14 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 0.511,
+      "retrieval_ms": 58.711,
+      "llm_calls": 1
+    },
+    "D016": {
+      "question_id": "D016",
+      "category": "direct",
+      "answer": "Platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.504,
+      "retrieval_ms": 58.421,
+      "llm_calls": 1
+    },
+    "D017": {
+      "question_id": "D017",
+      "category": "direct",
+      "answer": "The median support response time was 11 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.496,
+      "retrieval_ms": 57.892,
+      "llm_calls": 1
+    },
+    "D018": {
+      "question_id": "D018",
+      "category": "direct",
+      "answer": "The disaster-recovery objective is 30 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.483,
+      "retrieval_ms": 54.824,
+      "llm_calls": 1
+    },
+    "D019": {
+      "question_id": "D019",
+      "category": "direct",
+      "answer": "The recovery-point objective is 5 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.488,
+      "retrieval_ms": 56.755,
+      "llm_calls": 1
+    },
+    "D020": {
+      "question_id": "D020",
+      "category": "direct",
+      "answer": "Production audit logs are retained for 120 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.54,
+      "retrieval_ms": 57.606,
+      "llm_calls": 1
+    },
+    "D021": {
+      "question_id": "D021",
+      "category": "direct",
+      "answer": "Critical vulnerabilities must be patched within 48 hours [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.586,
+      "retrieval_ms": 104.214,
+      "llm_calls": 1
+    },
+    "D022": {
+      "question_id": "D022",
+      "category": "direct",
+      "answer": "The monthly maintenance window starts at 02:00 UTC on Sunday [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.598,
+      "retrieval_ms": 53.646,
+      "llm_calls": 1
+    },
+    "D023": {
+      "question_id": "D023",
+      "category": "direct",
+      "answer": "The manufacturing defect rate was 1.4 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.648,
+      "retrieval_ms": 52.216,
+      "llm_calls": 1
+    },
+    "D024": {
+      "question_id": "D024",
+      "category": "direct",
+      "answer": "The warehouse order accuracy rate was 99.6 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.505,
+      "retrieval_ms": 57.328,
+      "llm_calls": 1
+    },
+    "D025": {
+      "question_id": "D025",
+      "category": "direct",
+      "answer": "The standard escalation threshold is 20 unresolved tickets [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.616,
+      "retrieval_ms": 55.887,
+      "llm_calls": 1
+    },
+    "D026": {
+      "question_id": "D026",
+      "category": "direct",
+      "answer": "The approved database engine is PostgreSQL 16 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.66,
+      "retrieval_ms": 54.005,
+      "llm_calls": 1
+    },
+    "D027": {
+      "question_id": "D027",
+      "category": "direct",
+      "answer": "The embedding dimension is 768 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.69,
+      "retrieval_ms": 59.125,
+      "llm_calls": 1
+    },
+    "D028": {
+      "question_id": "D028",
+      "category": "direct",
+      "answer": "The production concurrency target is 80 requests per second [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 1.053,
+      "retrieval_ms": 55.176,
+      "llm_calls": 1
+    },
+    "D029": {
+      "question_id": "D029",
+      "category": "direct",
+      "answer": "The service-status page is updated every 10 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.782,
+      "retrieval_ms": 63.677,
+      "llm_calls": 1
+    },
+    "D030": {
+      "question_id": "D030",
+      "category": "direct",
+      "answer": "Redstone Labs performs the quarterly penetration test [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 0.669,
+      "retrieval_ms": 55.235,
+      "llm_calls": 1
+    },
+    "M001": {
+      "question_id": "M001",
+      "category": "multi_document",
+      "answer": "The registered headquarters is in Kochi, India [E2]. The platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.76,
+      "retrieval_ms": 52.703,
+      "llm_calls": 1
+    },
+    "M002": {
+      "question_id": "M002",
+      "category": "multi_document",
+      "answer": "The flagship product is Atlas Search [E2], and the approved database engine is PostgreSQL 16 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.698,
+      "retrieval_ms": 59.369,
+      "llm_calls": 1
+    },
+    "M003": {
+      "question_id": "M003",
+      "category": "multi_document",
+      "answer": "Backup retention is 45 days [E2]. Production audit-log retention is 120 days [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.628,
+      "retrieval_ms": 70.25,
+      "llm_calls": 1
+    },
+    "M004": {
+      "question_id": "M004",
+      "category": "multi_document",
+      "answer": "The onboarding period is 14 days [E2], and the median support response time is 11 minutes [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.771,
+      "retrieval_ms": 60.349,
+      "llm_calls": 1
+    },
+    "M005": {
+      "question_id": "M005",
+      "category": "multi_document",
+      "answer": "The accessibility standard used is WCAG 2.2 AA [E1], and penetration testing is performed by Redstone Labs [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.726,
+      "retrieval_ms": 64.237,
+      "llm_calls": 1
+    },
+    "M006": {
+      "question_id": "M006",
+      "category": "multi_document",
+      "answer": "Customer support is located in Pune, India [E3]. Project Aurora launches in March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.624,
+      "retrieval_ms": 60.769,
+      "llm_calls": 1
+    },
+    "M007": {
+      "question_id": "M007",
+      "category": "multi_document",
+      "answer": "The official currency is US dollars [E3], and Beacon's approved budget is 1.9 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.692,
+      "retrieval_ms": 60.344,
+      "llm_calls": 1
+    },
+    "M008": {
+      "question_id": "M008",
+      "category": "multi_document",
+      "answer": "The primary customer segment is renewable-energy operators [E2], and the Sustainability division sponsors Cedar [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.631,
+      "retrieval_ms": 56.435,
+      "llm_calls": 1
+    },
+    "M009": {
+      "question_id": "M009",
+      "category": "multi_document",
+      "answer": "The vulnerability patch deadline is within 48 hours [E2], and Aurora's launch month is March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.599,
+      "retrieval_ms": 62.983,
+      "llm_calls": 1
+    },
+    "M010": {
+      "question_id": "M010",
+      "category": "multi_document",
+      "answer": "The embedding dimension is 768 [E3], and the Cedar budget is 3.2 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.716,
+      "retrieval_ms": 59.159,
+      "llm_calls": 1
+    },
+    "M011": {
+      "question_id": "M011",
+      "category": "multi_document",
+      "answer": "The registered headquarters is in Kochi, India [E2]. The platform availability in 2025 was 99.97 percent [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.67,
+      "retrieval_ms": 54.782,
+      "llm_calls": 1
+    },
+    "M012": {
+      "question_id": "M012",
+      "category": "multi_document",
+      "answer": "The flagship product is **Atlas Search** [E2], and the approved database engine is **PostgreSQL 16** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.655,
+      "retrieval_ms": 66.631,
+      "llm_calls": 1
+    },
+    "M013": {
+      "question_id": "M013",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Backup retention:** Customer backups are retained for **45 days** [E2].\n*   **Production audit-log retention:** Production audit logs are retained for **120 days** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.667,
+      "retrieval_ms": 53.242,
+      "llm_calls": 1
+    },
+    "M014": {
+      "question_id": "M014",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Onboarding period:** The default customer onboarding period is **14 days** [E2].\n*   **Median support response time:** The median support response time was **11 minutes** [E1].\n\nThere are no conflicting records in the evidence regarding these specific metrics.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.838,
+      "retrieval_ms": 55.771,
+      "llm_calls": 1
+    },
+    "M015": {
+      "question_id": "M015",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Accessibility Standard:** The accessibility standard adopted is **WCAG 2.2 AA** [E2].\n*   **Penetration Testing:** The quarterly penetration test is performed by **Redstone Labs** [E1].\n\nThe evidence does not contain information regarding a \"cross-check\" process, so that part of the question cannot be answered.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.717,
+      "retrieval_ms": 58.166,
+      "llm_calls": 1
+    },
+    "M016": {
+      "question_id": "M016",
+      "category": "multi_document",
+      "answer": "Customer support is located in Pune, India [E4]. Project Aurora launches in March 2027 [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.611,
+      "retrieval_ms": 55.658,
+      "llm_calls": 1
+    },
+    "M017": {
+      "question_id": "M017",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Official Currency:** The official reporting currency is **US dollars** [E3].\n*   **Beacon's Approved Budget:** The approved Beacon budget is **1.9 million USD** [E1].\n\nCross-checking these facts:\n*   The budget is denominated in USD, which aligns with the official reporting currency being US dollars [E1, E3].\n*   There is no conflicting information regarding Beacon's budget or the official currency in the other provided evidence.\n\n**Answer:**\n*   Official Currency: US dollars [E3]\n*   Beacon's Approved Budget: 1.9 million USD [E1]",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.1,
+      "retrieval_ms": 59.141,
+      "llm_calls": 1
+    },
+    "M018": {
+      "question_id": "M018",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   The primary customer segment is **renewable-energy operators** [E2].\n*   The division that sponsors Cedar is the **Sustainability division** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.958,
+      "retrieval_ms": 68.899,
+      "llm_calls": 1
+    },
+    "M019": {
+      "question_id": "M019",
+      "category": "multi_document",
+      "answer": "Based on the provided evidence:\n\n*   **Vulnerability patch deadline:** Critical vulnerabilities must be patched within **48 hours** [E2].\n*   **Aurora's launch month:** Project Aurora launches in **March 2027** [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 1.311,
+      "retrieval_ms": 56.181,
+      "llm_calls": 1
+    },
+    "M020": {
+      "question_id": "M020",
+      "category": "multi_document",
+      "answer": "The embedding dimension is 768 [E3]. The approved Cedar budget is 3.2 million USD [E1].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 0.66,
+      "retrieval_ms": 54.333,
+      "llm_calls": 1
+    },
+    "C001": {
+      "question_id": "C001",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.566,
+      "retrieval_ms": 60.727,
+      "llm_calls": 1
+    },
+    "C002": {
+      "question_id": "C002",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.584,
+      "retrieval_ms": 53.512,
+      "llm_calls": 1
+    },
+    "C003": {
+      "question_id": "C003",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.612,
+      "retrieval_ms": 59.056,
+      "llm_calls": 1
+    },
+    "C004": {
+      "question_id": "C004",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.613,
+      "retrieval_ms": 58.448,
+      "llm_calls": 1
+    },
+    "C005": {
+      "question_id": "C005",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.597,
+      "retrieval_ms": 54.989,
+      "llm_calls": 1
+    },
+    "C006": {
+      "question_id": "C006",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.591,
+      "retrieval_ms": 59.268,
+      "llm_calls": 1
+    },
+    "C007": {
+      "question_id": "C007",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.554,
+      "retrieval_ms": 59.422,
+      "llm_calls": 1
+    },
+    "C008": {
+      "question_id": "C008",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.635,
+      "retrieval_ms": 54.408,
+      "llm_calls": 1
+    },
+    "C009": {
+      "question_id": "C009",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.649,
+      "retrieval_ms": 61.338,
+      "llm_calls": 1
+    },
+    "C010": {
+      "question_id": "C010",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.79,
+      "retrieval_ms": 59.02,
+      "llm_calls": 1
+    },
+    "C011": {
+      "question_id": "C011",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.872,
+      "retrieval_ms": 57.942,
+      "llm_calls": 1
+    },
+    "C012": {
+      "question_id": "C012",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.709,
+      "retrieval_ms": 59.451,
+      "llm_calls": 1
+    },
+    "C013": {
+      "question_id": "C013",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.7,
+      "retrieval_ms": 60.39,
+      "llm_calls": 1
+    },
+    "C014": {
+      "question_id": "C014",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.676,
+      "retrieval_ms": 54.813,
+      "llm_calls": 1
+    },
+    "C015": {
+      "question_id": "C015",
+      "category": "calculation",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.865,
+      "retrieval_ms": 60.53,
+      "llm_calls": 1
+    },
+    "C016": {
+      "question_id": "C016",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.927,
+      "retrieval_ms": 62.215,
+      "llm_calls": 1
+    },
+    "C017": {
+      "question_id": "C017",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.583,
+      "retrieval_ms": 55.599,
+      "llm_calls": 1
+    },
+    "C018": {
+      "question_id": "C018",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.55,
+      "retrieval_ms": 54.233,
+      "llm_calls": 1
+    },
+    "C019": {
+      "question_id": "C019",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.644,
+      "retrieval_ms": 64.657,
+      "llm_calls": 1
+    },
+    "C020": {
+      "question_id": "C020",
+      "category": "calculation",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 0.627,
+      "retrieval_ms": 55.34,
+      "llm_calls": 1
+    },
+    "X001": {
+      "question_id": "X001",
+      "category": "conflict",
+      "answer": "The sources conflict on the employee count. The profile register reports the employee count as 420 [E1], while the operations register reports it as 435 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 1.392,
+      "retrieval_ms": 54.257,
+      "llm_calls": 1
+    },
+    "X002": {
+      "question_id": "X002",
+      "category": "conflict",
+      "answer": "The sources conflict on the active customer count. The profile register reports the active customer count as 1250 [E1], while the operations register reports it as 1285 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.667,
+      "retrieval_ms": 58.858,
+      "llm_calls": 1
+    },
+    "X003": {
+      "question_id": "X003",
+      "category": "conflict",
+      "answer": "The sources conflict on the regional office count. The profile register reports the count as 8 [E1], while the operations register reports the count as 9 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.838,
+      "retrieval_ms": 58.121,
+      "llm_calls": 1
+    },
+    "X004": {
+      "question_id": "X004",
+      "category": "conflict",
+      "answer": "The sources conflict on the value for annual training hours. The profile register reports 36 hours [E1], while the operations register reports 40 hours [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.627,
+      "retrieval_ms": 57.85,
+      "llm_calls": 1
+    },
+    "X005": {
+      "question_id": "X005",
+      "category": "conflict",
+      "answer": "The sources conflict on the open risk count. The profile register reports the open risk count as 17 [E1], while the operations register reports it as 21 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.713,
+      "retrieval_ms": 68.537,
+      "llm_calls": 1
+    },
+    "X006": {
+      "question_id": "X006",
+      "category": "conflict",
+      "answer": "The sources conflict on the fleet vehicle count. The profile register reports the fleet vehicle count as 62 [E1], while the operations register reports it as 65 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.643,
+      "retrieval_ms": 57.135,
+      "llm_calls": 1
+    },
+    "X007": {
+      "question_id": "X007",
+      "category": "conflict",
+      "answer": "The sources conflict on the approved supplier count. The profile register reports the value as 74 [E1], while the operations register reports the value as 79 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.619,
+      "retrieval_ms": 53.671,
+      "llm_calls": 1
+    },
+    "X008": {
+      "question_id": "X008",
+      "category": "conflict",
+      "answer": "The sources conflict on the data-centre rack count. The profile register reports the value as 112 [E1], while the operations register reports the value as 118 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.97,
+      "retrieval_ms": 66.35,
+      "llm_calls": 1
+    },
+    "X009": {
+      "question_id": "X009",
+      "category": "conflict",
+      "answer": "The sources conflict on the certified auditor count. The profile register reports the count as 14 [E1], while the operations register reports the count as 16 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.675,
+      "retrieval_ms": 55.76,
+      "llm_calls": 1
+    },
+    "X010": {
+      "question_id": "X010",
+      "category": "conflict",
+      "answer": "The sources conflict on the enterprise subscription count. The profile register reports the value as 310 [E1], while the operations register reports it as 326 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.797,
+      "retrieval_ms": 58.63,
+      "llm_calls": 1
+    },
+    "X011": {
+      "question_id": "X011",
+      "category": "conflict",
+      "answer": "The sources conflict on the patent application count. The profile register reports the count as 23 [E1], while the operations register reports it as 25 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.7,
+      "retrieval_ms": 63.568,
+      "llm_calls": 1
+    },
+    "X012": {
+      "question_id": "X012",
+      "category": "conflict",
+      "answer": "The sources conflict on the warehouse robot count. The operations register reports the count as 52 [E1], while the profile register reports the count as 48 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.654,
+      "retrieval_ms": 60.261,
+      "llm_calls": 1
+    },
+    "X013": {
+      "question_id": "X013",
+      "category": "conflict",
+      "answer": "The sources conflict on the field technician count. The profile register reports the field technician count as 96 [E1], while the operations register reports it as 101 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.748,
+      "retrieval_ms": 52.387,
+      "llm_calls": 1
+    },
+    "X014": {
+      "question_id": "X014",
+      "category": "conflict",
+      "answer": "The sources conflict on the open office count. The profile register reports the open office count as 11 [E1], while the operations register reports it as 12 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.763,
+      "retrieval_ms": 60.868,
+      "llm_calls": 1
+    },
+    "X015": {
+      "question_id": "X015",
+      "category": "conflict",
+      "answer": "The sources conflict on the approved policy count. The profile register reports the value as 57 [E1], while the operations register reports the value as 61 [E2].",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 0.728,
+      "retrieval_ms": 54.923,
+      "llm_calls": 1
+    },
+    "U001": {
+      "question_id": "U001",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.646,
+      "retrieval_ms": 57.526,
+      "llm_calls": 1
+    },
+    "U002": {
+      "question_id": "U002",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.612,
+      "retrieval_ms": 60.902,
+      "llm_calls": 1
+    },
+    "U003": {
+      "question_id": "U003",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.613,
+      "retrieval_ms": 56.709,
+      "llm_calls": 1
+    },
+    "U004": {
+      "question_id": "U004",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.595,
+      "retrieval_ms": 57.262,
+      "llm_calls": 1
+    },
+    "U005": {
+      "question_id": "U005",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.558,
+      "retrieval_ms": 57.765,
+      "llm_calls": 1
+    },
+    "U006": {
+      "question_id": "U006",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.633,
+      "retrieval_ms": 56.367,
+      "llm_calls": 1
+    },
+    "U007": {
+      "question_id": "U007",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.556,
+      "retrieval_ms": 53.675,
+      "llm_calls": 1
+    },
+    "U008": {
+      "question_id": "U008",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.76,
+      "retrieval_ms": 61.621,
+      "llm_calls": 1
+    },
+    "U009": {
+      "question_id": "U009",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.617,
+      "retrieval_ms": 53.516,
+      "llm_calls": 1
+    },
+    "U010": {
+      "question_id": "U010",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.596,
+      "retrieval_ms": 57.566,
+      "llm_calls": 1
+    },
+    "U011": {
+      "question_id": "U011",
+      "category": "unanswerable",
+      "answer": "insufficient evidence",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.619,
+      "retrieval_ms": 58.391,
+      "llm_calls": 1
+    },
+    "U012": {
+      "question_id": "U012",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.536,
+      "retrieval_ms": 61.27,
+      "llm_calls": 1
+    },
+    "U013": {
+      "question_id": "U013",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.579,
+      "retrieval_ms": 60.312,
+      "llm_calls": 1
+    },
+    "U014": {
+      "question_id": "U014",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.989,
+      "retrieval_ms": 64.794,
+      "llm_calls": 1
+    },
+    "U015": {
+      "question_id": "U015",
+      "category": "unanswerable",
+      "answer": "Insufficient evidence.",
+      "decision": null,
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 0.575,
+      "retrieval_ms": 58.011,
+      "llm_calls": 1
+    }
+  },
+  "multi_agent": {
+    "D001": {
+      "question_id": "D001",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The registered headquarters is in **Kochi, India**. The registered headquarters is in Kochi, India. [profile.html] Section: D001",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 5.269,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D002": {
+      "question_id": "D002",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The customer support centre is located in **Pune, India**. The customer support centre is in Pune, India. [profile.html] Section: D002",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.355,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D003": {
+      "question_id": "D003",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The company was founded in **2017**. The company was founded in 2017. [profile.html] Section: D003",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.706,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D004": {
+      "question_id": "D004",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The flagship product is called **Atlas Search**. The flagship product is called Atlas Search. [profile.html] Section: D004",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.319,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D005": {
+      "question_id": "D005",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The standard enterprise contract lasts **24 months**. The standard enterprise contract lasts 24 months. [profile.html] Section: D005",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.209,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D006": {
+      "question_id": "D006",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- Customer backups are retained for **45 days**. Customer backups are retained for 45 days. [profile.html] Section: D006",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.068,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D007": {
+      "question_id": "D007",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The official reporting currency is US dollars. The official reporting currency is US dollars. [profile.html] Section: D007",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.075,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D008": {
+      "question_id": "D008",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The board meets on the second Tuesday of each quarter. The board meets on the second Tuesday of each quarter. [profile.html] Section: D008",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.186,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D009": {
+      "question_id": "D009",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The primary customer segment is **renewable-energy operators**. The primary customer segment is renewable-energy operators. [profile.html] Section: D009",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.204,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D010": {
+      "question_id": "D010",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The incident-response hotline operates **24 hours a day**. The incident-response hotline operates 24 hours a day. [profile.html] Section: D010",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.113,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D011": {
+      "question_id": "D011",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The adopted accessibility standard is **WCAG 2.2 AA**. The accessibility standard adopted is WCAG 2.2 AA. [profile.html] Section: D011",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.895,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D012": {
+      "question_id": "D012",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The privacy contact email is **privacy@example.test**. The privacy contact email is privacy@example.test. [profile.html] Section: D012",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.142,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D013": {
+      "question_id": "D013",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The approved remote-work allowance is **900 USD annually**. The approved remote-work allowance is 900 USD annually. [profile.html] Section: D013",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 62.511,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D014": {
+      "question_id": "D014",
+      "category": "direct",
+      "answer": "**[profile.html]**\n\n- The internal knowledge portal is named **Compass**. The internal knowledge portal is named Compass. [profile.html] Section: D014",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.155,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D015": {
+      "question_id": "D015",
+      "category": "direct",
+      "answer": "**[profile.html]**\\n\\n- The default customer onboarding period is **14 days**. The default customer onboarding period is 14 days. [profile.html] Section: D015",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html"
+      ],
+      "seconds": 61.567,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D016": {
+      "question_id": "D016",
+      "category": "direct",
+      "answer": "**[operations.html]**\\n\\n- Platform availability in 2025 was reported as **99.97 percent**. Platform availability in 2025 was 99.97 percent. [operations.html] Section: D016",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 2065.888,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D017": {
+      "question_id": "D017",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The median support response time was **11 minutes**. The median support response time was 11 minutes. [operations.html] Section: D017",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 61.194,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D018": {
+      "question_id": "D018",
+      "category": "direct",
+      "answer": "**[operations.html]**\\n\\n- The disaster-recovery objective is **30 minutes**.\\n- (Related: the recovery-point objective is 5 minutes.) The disaster-recovery objective is 30 minutes. [operations.html] Section: D018",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 62.18,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D019": {
+      "question_id": "D019",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The recovery-point objective (RPO) is **5 minutes**.\n- For context, the disaster-recovery objective is 30 minutes. The recovery-point objective is 5 minutes. [operations.html] Section: D019",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 2847.231,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D020": {
+      "question_id": "D020",
+      "category": "direct",
+      "answer": "**[operations.html]**\\n\\n- Production audit logs are retained for **120 days**. Production audit logs are retained for 120 days. [operations.html] Section: D020",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 60.009,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D021": {
+      "question_id": "D021",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- Critical vulnerabilities must be patched within **48 hours**. Critical vulnerabilities must be patched within 48 hours. [operations.html] Section: D021",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 61.315,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D022": {
+      "question_id": "D022",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The monthly maintenance window starts at **02:00 UTC on Sunday**. The monthly maintenance window starts at 02:00 UTC on Sunday. [operations.html] Section: D022",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 61.209,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D023": {
+      "question_id": "D023",
+      "category": "direct",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": false,
+      "citation_precision": 0.0,
+      "citation_recall": 0.0,
+      "cited_files": [],
+      "seconds": 53.007,
+      "llm_calls": 5,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "D024": {
+      "question_id": "D024",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The warehouse order accuracy rate was **99.6 percent**. The warehouse order accuracy rate was 99.6 percent. [operations.html] Section: D024",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 5.905,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D025": {
+      "question_id": "D025",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The standard escalation threshold is **20 unresolved tickets**. The standard escalation threshold is 20 unresolved tickets. [operations.html] Section: D025",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 5.406,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D026": {
+      "question_id": "D026",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The approved database engine is **PostgreSQL 16**. The approved database engine is PostgreSQL 16. [operations.html] Section: D026",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 4.561,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D027": {
+      "question_id": "D027",
+      "category": "direct",
+      "answer": "**[operations.html]**\\n\\n- The embedding dimension is **768**. The embedding dimension is 768. [operations.html] Section: D027",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 5.533,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D028": {
+      "question_id": "D028",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The production concurrency target is **80 requests per second**. The production concurrency target is 80 requests per second. [operations.html] Section: D028",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 5.045,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D029": {
+      "question_id": "D029",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The service-status page is updated every 10 minutes. The service-status page is updated every 10 minutes. [operations.html] Section: D029",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 4.67,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "D030": {
+      "question_id": "D030",
+      "category": "direct",
+      "answer": "**[operations.html]**\n\n- The quarterly penetration test is performed by **Redstone Labs**. The quarterly penetration test is performed by Redstone Labs. [operations.html] Section: D030",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html"
+      ],
+      "seconds": 3.895,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M001": {
+      "question_id": "M001",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\\n\\n- Registered headquarters: Kochi, India.\\n- Customer support centre: Pune, India.\\n- Founded: 2017.\\n\\n**[operations.html]**\\n\\n- 2025 platform availability: 99.97 percent. The registered headquarters is in Kochi, India. [profile.html] Section: D001 Platform availability in 2025 was 99.97 percent. [operations.html] Section: D016",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 9.077,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner_fallback",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M002": {
+      "question_id": "M002",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Flagship product: **Atlas Search**\n\n**[operations.html]**\n\n- Approved database engine: **PostgreSQL 16** The flagship product is called Atlas Search. [profile.html] Section: D004 The approved database engine is PostgreSQL 16. [operations.html] Section: D026",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.513,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M003": {
+      "question_id": "M003",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\\n\\n- Backup retention: Customer backups are retained for **45 days**.\\n\\n**[operations.html]**\\n\\n- Production audit-log retention: Production audit logs are retained for **120 days**. Customer backups are retained for 45 days. [profile.html] Section: D006 Production audit logs are retained for 120 days. [operations.html] Section: D020",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.549,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M004": {
+      "question_id": "M004",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Onboarding period: 14 days (default customer onboarding period).\n\n**[operations.html]**\n\n- Median support response time: 11 minutes. The default customer onboarding period is 14 days. [profile.html] Section: D015 The median support response time was 11 minutes. [operations.html] Section: D017",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.868,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M005": {
+      "question_id": "M005",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- The accessibility standard adopted is **WCAG 2.2 AA**.\n\n**[operations.html]**\n\n- The quarterly penetration test is performed by **Redstone Labs**. The accessibility standard adopted is WCAG 2.2 AA. [profile.html] Section: D011 The quarterly penetration test is performed by Redstone Labs. [operations.html] Section: D030",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.087,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M006": {
+      "question_id": "M006",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\\n\\n- Customer support centre is located in Pune, India.\\n\\n**[roadmap.html]**\\n\\n- Project Aurora launches in March 2027. The customer support centre is in Pune, India. [profile.html] Section: D002 Project Aurora launches in March 2027. [roadmap.html] Section: R001",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 6.645,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M007": {
+      "question_id": "M007",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- The official reporting currency is US dollars.\n\n**[roadmap.html]**\n\n- The approved Beacon budget is 1.9 million USD. The official reporting currency is US dollars. [profile.html] Section: D007 The approved Beacon budget is 1.9 million USD. [roadmap.html] Section: R005",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 7.733,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M008": {
+      "question_id": "M008",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Primary customer segment: renewable-energy operators.\n\n**[roadmap.html]**\n\n- Cedar is sponsored by the Sustainability division. The primary customer segment is renewable-energy operators. [profile.html] Section: D009 Cedar is sponsored by the Sustainability division. [roadmap.html] Section: R009",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 6.362,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M009": {
+      "question_id": "M009",
+      "category": "multi_document",
+      "answer": "**[operations.html]**\\n\\n- Critical vulnerabilities must be patched within 48 hours.\\n\\n**[roadmap.html]**\\n\\n- Project Aurora launches in March 2027. Critical vulnerabilities must be patched within 48 hours. [operations.html] Section: D021 Project Aurora launches in March 2027. [roadmap.html] Section: R001",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 7.041,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M010": {
+      "question_id": "M010",
+      "category": "multi_document",
+      "answer": "**[operations.html]**\n\n- Embedding dimension: 768.\n\n**[roadmap.html]**\n\n- Cedar budget: 3.2 million USD. The embedding dimension is 768. [operations.html] Section: D027 The approved Cedar budget is 3.2 million USD. [roadmap.html] Section: R006",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 6.258,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M011": {
+      "question_id": "M011",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- **Headquarters:** The registered headquarters is in **Kochi, India**.\n- **Customer Support Centre:** Located in **Pune, India**.\n- **Internal Knowledge Portal:** Named **Compass**.\n- **Accessibility Standard:** **WCAG 2.2 AA**.\n\n**[operations.html]**\n\n- **2025 Platform Availability:** **99.97 percent**.\n- **Maintenance Window:** Starts at **02:00 UTC on Sunday**.\n- **Service-Status Page:** Updated every **10 minutes**.\n- **Vulnerability Patching:** Critical vulnerabilities must be patched within **48 hours**.\n\n**[roadmap.html]**\n\n- **Project Beacon:** Launches in **July 2027**.\n- **Project Cedar:** Launches in **November 2027**.\n- **Shared Programme Review:** Occurs in **January 2027**. The registered headquarters is in Kochi, India. [profile.html] Section: D001 Platform availability in 2025 was 99.97 percent. [operations.html] Section: D016 The customer support centre is in Pune, India. [profile.html] Section: D002 The internal knowledge portal is named Compass. [profile.html] Section: D014 The accessibility standard adopted is WCAG 2.2 AA. [profile.html] Section: D011 The monthly maintenance window starts at 02:00 UTC on Sunday. [operations.html] Section: D022 The service-status page is updated every 10 minutes. [operations.html] Section: D029 Critical vulnerabilities must be patched within 48 hours. [operations.html] Section: D021 Project Beacon launches in July 2027. [roadmap.html] Section: R002 Project Cedar launches in November 2027. [roadmap.html] Section: R003 The shared programme review occurs in January 2027. [roadmap.html] Section: R010 Regional office count: operations.html reports 9, profile.html reports 8 Open office count: operations.html reports 12, profile.html reports 11 Enterprise subscription count: operations.html reports 326 (no conflicting value found in profile.html)",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 0.6666666666666666,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 9.591,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M012": {
+      "question_id": "M012",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Flagship product: **Atlas Search** (Section D004).\n\n**[operations.html]**\n\n- Approved database engine: **PostgreSQL 16** (Section D026).\n\n**Cross-check**\n\n- No conflicting entries for the flagship product or the approved database engine were found across the provided documents. Both values are consistent and unambiguous. The flagship product is called Atlas Search. [profile.html] Section: D004 The approved database engine is PostgreSQL 16. [operations.html] Section: D026",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.83,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M013": {
+      "question_id": "M013",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Backup retention: Customer backups are retained for **45 days** (Section D006).\n\n**[operations.html]**\n\n- Production audit-log retention: Production audit logs are retained for **120 days** (Section D020).\n\n**Cross-check**\n\n- The two retention periods are distinct and non-conflicting: backups (45 days) vs. production audit logs (120 days). No inconsistency found between the two documents on these specific metrics. Customer backups are retained for 45 days. [profile.html] Section: D006 Production audit logs are retained for 120 days. [operations.html] Section: D020",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.812,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M014": {
+      "question_id": "M014",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Onboarding period: 14 days (default customer onboarding period).\n\n**[operations.html]**\n\n- Median support response time: 11 minutes.\n\nCross-check: The two requested metrics are reported in separate documents with no conflicting values found in the provided evidence. The default customer onboarding period is 14 days. [profile.html] Section: D015 The median support response time was 11 minutes. [operations.html] Section: D017",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.771,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M015": {
+      "question_id": "M015",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\\n\\n- Accessibility standard: WCAG 2.2 AA.\\n\\n**[operations.html]**\\n\\n- Penetration testing: Quarterly penetration tests are performed by Redstone Labs. The accessibility standard adopted is WCAG 2.2 AA. [profile.html] Section: D011 The quarterly penetration test is performed by Redstone Labs. [operations.html] Section: D030",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.349,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M016": {
+      "question_id": "M016",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\\n\\n- Customer support centre is located in Pune, India.\\n\\n**[roadmap.html]**\\n\\n- Project Aurora launches in March 2027.\\n- Aurora is sponsored by the Operations division.\\n- Approved Aurora budget is 2.8 million USD. The customer support centre is in Pune, India. [profile.html] Section: D002 Project Aurora launches in March 2027. [roadmap.html] Section: R001 Aurora is sponsored by the Operations division. [roadmap.html] Section: R007 The approved Aurora budget is 2.8 million USD. [roadmap.html] Section: R004",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 8.238,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M017": {
+      "question_id": "M017",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Official reporting currency: US dollars.\n\n**[roadmap.html]**\n\n- Beacon's approved budget: 1.9 million USD.\n- Beacon is sponsored by the Finance division. The official reporting currency is US dollars. [profile.html] Section: D007 The approved Beacon budget is 1.9 million USD. [roadmap.html] Section: R005 Beacon is sponsored by the Finance division. [roadmap.html] Section: R008",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 7.704,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M018": {
+      "question_id": "M018",
+      "category": "multi_document",
+      "answer": "**[profile.html]**\n\n- Primary customer segment: renewable-energy operators.\n\n**[roadmap.html]**\n\n- Cedar is sponsored by the Sustainability division. The primary customer segment is renewable-energy operators. [profile.html] Section: D009 Cedar is sponsored by the Sustainability division. [roadmap.html] Section: R009",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "profile.html",
+        "roadmap.html"
+      ],
+      "seconds": 7.061,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M019": {
+      "question_id": "M019",
+      "category": "multi_document",
+      "answer": "**[operations.html]**\n\n- Vulnerability patch deadline: Critical vulnerabilities must be patched within 48 hours.\n\n**[roadmap.html]**\n\n- Aurora launch month: March 2027.\n\n**Cross-check**\n\n- No conflicts found between the two facts; they are independent and consistent with their respective sources. Critical vulnerabilities must be patched within 48 hours. [operations.html] Section: D021 Project Aurora launches in March 2027. [roadmap.html] Section: R001",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 8.195,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "M020": {
+      "question_id": "M020",
+      "category": "multi_document",
+      "answer": "**[operations.html]**\n- Embedding dimension: 768.\n\n**[roadmap.html]**\n- Cedar budget: 3.2 million USD (approved). The embedding dimension is 768. [operations.html] Section: D027 The approved Cedar budget is 3.2 million USD. [roadmap.html] Section: R006",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "roadmap.html"
+      ],
+      "seconds": 7.929,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C001": {
+      "question_id": "C001",
+      "category": "calculation",
+      "answer": "**[quarterly.csv] Sheet 1 (Rows 1-12)**\n\n- Total revenue for the **North** region across Q1\u2013Q3 is **405**.\n  - Q1: 120\n  - Q2: 135\n  - Q3: 150 North region revenue: Q1=120, Q2=135, Q3=150 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 405 (Inputs: revenue, Filters: region=North, quarter in Q1-Q3) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 5.416,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C002": {
+      "question_id": "C002",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- Average cost for the **North** region across Q1\u2013Q3: **79.67** (rounded to 2 decimals).\n- Underlying North costs: Q1 = 72, Q2 = 79, Q3 = 88. North region costs: Q1=72, Q2=79, Q3=88 [quarterly.csv] Sheet 1 (Rows 1-12) average_column - 79.66666666666667 (Inputs: cost for North in Q1-Q3, Filters: region=North, quarter in [Q1,Q2,Q3]) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.864,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C003": {
+      "question_id": "C003",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- North region revenue increased by **25.0%** from Q1 to Q3.\n  - Q1 revenue: 120\n  - Q3 revenue: 150\n  - Change: (150 - 120) / 120 \u00d7 100 = 25.0% North region Q1 revenue is 120 and Q3 revenue is 150 [quarterly.csv] Sheet 1 (Rows 1-12) calculate_percentage_change - 25.0 % (Inputs: Q1 revenue=120, Q3 revenue=150, Filters: region=North) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.262,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C004": {
+      "question_id": "C004",
+      "category": "calculation",
+      "answer": "**[quarterly.csv] Sheet 1 (Rows 1-12)**\n\n- Total revenue for the South region across Q1\u2013Q3 is **334**.\n  - Q1: 98\n  - Q2: 110\n  - Q3: 126 South region revenue: Q1=98, Q2=110, Q3=126 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 334 (Inputs: revenue, Filters: region=South, quarter in Q1-Q3) [Source: quarterly.csv - Sheet 1, Rows: 4-6]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.535,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C005": {
+      "question_id": "C005",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- Average cost for the South region across Q1\u2013Q3: **66.67**\n  - Q1: 61\n  - Q2: 66\n  - Q3: 73\n  - Calculation: (61 + 66 + 73) / 3 = 66.67 South region costs: Q1=61, Q2=66, Q3=73 [quarterly.csv] Sheet 1 (Rows 1-12) average_column - 66.67 (Inputs: cost values 61, 66, 73, Filters: region=South, quarter=Q1-Q3) [Source: quarterly.csv - Sheet 1, Rows: 4-6]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.512,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C006": {
+      "question_id": "C006",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- South region revenue: Q1 = 98, Q3 = 126\n- Percentage change from Q1 to Q3: **+28.57%** South Q1 revenue = 98, Q3 revenue = 126 [quarterly.csv] Sheet 1 (Rows 1-12) calculate_percentage_change - 28.57142857142857 % (Inputs: South Q1 revenue=98, South Q3 revenue=126, Filters: region=South, quarter in [Q1, Q3]) [Source: quarterly.csv - Sheet 1, Rows: 4, 6]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.668,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C007": {
+      "question_id": "C007",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\nTotal revenue for the East region across Q1\u2013Q3 is **356**.\n\n- Q1: 105\n- Q2: 119\n- Q3: 132 East region revenue: Q1=105, Q2=119, Q3=132 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 356 (Inputs: revenue, Filters: region=East, quarter in Q1-Q3) [Source: quarterly.csv - Sheet 1, Rows: 7-9]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.519,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C008": {
+      "question_id": "C008",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- Average cost for the East region across Q1\u2013Q3: **69.67** (rounded to 2 decimals).\n- Underlying East costs: Q1 = 63, Q2 = 70, Q3 = 76. East region costs: Q1=63, Q2=70, Q3=76 [quarterly.csv] Sheet 1 (Rows 1-12) average_column - 69.66666666666667 (Inputs: cost for East in Q1-Q3, Filters: region=East, quarter in [Q1,Q2,Q3]) [Source: quarterly.csv - Sheet 1, Rows: 7-9]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.185,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C009": {
+      "question_id": "C009",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- East region revenue: Q1 = 105, Q3 = 132.\n- Percentage change from Q1 to Q3: **+25.71%**. East Q1 revenue = 105; East Q3 revenue = 132 [quarterly.csv] Sheet 1 (Rows 1-12) calculate_percentage_change - 25.71428571428571 % (Inputs: East Q1 revenue=105, East Q3 revenue=132, Filters: region=East, quarter in [Q1, Q3]) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 7.303,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C010": {
+      "question_id": "C010",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- Total revenue for the West region across Q1\u2013Q3 is **387**.\n  - Q1: 115\n  - Q2: 128\n  - Q3: 144 West Q1 revenue = 115 [quarterly.csv] Sheet 1 (Rows 1-12) West Q2 revenue = 128 [quarterly.csv] Sheet 1 (Rows 1-12) West Q3 revenue = 144 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 387 (Inputs: revenue, Filters: region=West, quarter in Q1-Q3) [Source: quarterly.csv - Sheet 1, Rows: 10-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.996,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C011": {
+      "question_id": "C011",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- Average cost for the West region across Q1\u2013Q3: **75.67**\n  - Q1: 69\n  - Q2: 75\n  - Q3: 83\n  - Calculation: (69 + 75 + 83) / 3 = 75.67 West region costs: Q1=69, Q2=75, Q3=83 [quarterly.csv] Sheet 1 (Rows 1-12) average_column - 75.67 (Inputs: West Q1=69, Q2=75, Q3=83, Filters: region=West, quarter in [Q1,Q2,Q3]) [Source: quarterly.csv - Sheet 1, Rows: 10-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.626,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C012": {
+      "question_id": "C012",
+      "category": "calculation",
+      "answer": "**[quarterly.csv]**\n\n- West region revenue: Q1 = 115, Q3 = 144.\n- Percentage change from Q1 to Q3: **+25.22%**. West Q1 revenue = 115; West Q3 revenue = 144 [quarterly.csv] Sheet 1 (Rows 1-12) calculate_percentage_change - 25.22 % (Inputs: West Q1 revenue=115, West Q3 revenue=144, Filters: region=West, quarters Q1\u2192Q3) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.694,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C013": {
+      "question_id": "C013",
+      "category": "calculation",
+      "answer": "**[quarterly.csv] Sheet 1 (Rows 1-12)**\n\n- Total units across all regions in Q1: **5,420 units**\n  - North: 1,500\n  - South: 1,210\n  - East: 1,300\n  - West: 1,410 Total units across all regions in Q1 is 5,420 (North 1,500 + South 1,210 + East 1,300 + West 1,410) [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 5420.0 (Inputs: units column, Filters: quarter == Q1) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.43,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C014": {
+      "question_id": "C014",
+      "category": "calculation",
+      "answer": "**[quarterly.csv] Sheet 1 (Rows 1-12)**\n\n- Total units across all regions in Q2: **5,990 units**\n  - North: 1,660\n  - South: 1,350\n  - East: 1,440\n  - West: 1,540 Q2 units by region: North 1660, South 1350, East 1440, West 1540 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 5990.0 (Inputs: units, Filters: quarter=Q2) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.337,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C015": {
+      "question_id": "C015",
+      "category": "calculation",
+      "answer": "**[quarterly.csv] Sheet 1 (Rows 1-12)**\n\n- Total units across all regions in Q3: **6,610 units**\n  - North: 1,810\n  - South: 1,490\n  - East: 1,580\n  - West: 1,730 Q3 units by region: North 1,810; South 1,490; East 1,580; West 1,730 [quarterly.csv] Sheet 1 (Rows 1-12) sum_column - 6610.0 (Inputs: units, Filters: quarter=Q3) [Source: quarterly.csv - Sheet 1, Rows: 1-12]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "quarterly.csv"
+      ],
+      "seconds": 6.246,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C016": {
+      "question_id": "C016",
+      "category": "calculation",
+      "answer": "**[energy.csv] Sheet 1 (Rows 1-10)**\n\n- Kochi solar_mwh: 110 MWh (2024) \u2192 137 MWh (2025)\n- Percentage change: **+24.55%** Kochi solar_mwh was 110 MWh in 2024 and 137 MWh in 2025 [energy.csv] Sheet 1 (Rows 1-10) calculate_percentage_change - 24.55 % (Inputs: solar_mwh 2024=110, solar_mwh 2025=137, site=Kochi) [Source: energy.csv - Sheet 1, Rows: 1-10]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv"
+      ],
+      "seconds": 7.363,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C017": {
+      "question_id": "C017",
+      "category": "calculation",
+      "answer": "**[energy.csv] Sheet 1 (Rows 1-10)**\n\n- Pune solar_mwh: 120 MWh (2024) \u2192 149 MWh (2025)\n- Percentage change: **+24.17%** Pune solar_mwh was 120 MWh in 2024 and 149 MWh in 2025 [energy.csv] Sheet 1 (Rows 1-10) calculate_percentage_change - 24.17 % (Inputs: solar_mwh 120 (2024), 149 (2025), Filters: site=Pune) [Source: energy.csv - Sheet 1, Rows: 1-10]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv"
+      ],
+      "seconds": 7.02,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C018": {
+      "question_id": "C018",
+      "category": "calculation",
+      "answer": "**[energy.csv] Sheet 1 (Rows 1-10)**\n\n- Chennai solar_mwh: 130 MWh (2024) \u2192 161 MWh (2025)\n- Percentage change: **+23.85%** Chennai solar_mwh was 130 MWh in 2024 and 161 MWh in 2025 [energy.csv] Sheet 1 (Rows 1-10) calculate_percentage_change - 23.85 % (Inputs: 130, 161, Filters: site=Chennai, year 2024\u21922025) [Source: energy.csv - Sheet 1, Rows: 1-10]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv"
+      ],
+      "seconds": 6.36,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C019": {
+      "question_id": "C019",
+      "category": "calculation",
+      "answer": "**[energy.csv] Sheet 1 (Rows 1-10)**\n\n- Jaipur solar_mwh: 140 MWh (2024) \u2192 173 MWh (2025)\n- Percentage change: **+23.57%** Jaipur solar_mwh was 140 MWh in 2024 and 173 MWh in 2025 [energy.csv] Sheet 1 (Rows 1-10) calculate_percentage_change - 23.57 % (Inputs: solar_mwh 2024=140, solar_mwh 2025=173, Filters: site=Jaipur) [Source: energy.csv - Sheet 1, Rows: 1-10]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv"
+      ],
+      "seconds": 7.116,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "C020": {
+      "question_id": "C020",
+      "category": "calculation",
+      "answer": "**[energy.csv] Sheet 1 (Rows 1-10)**\n\n- Surat solar_mwh: 150 MWh (2024) \u2192 185 MWh (2025)\n- Percentage change: **+23.33%** Surat solar_mwh was 150 MWh in 2024 and 185 MWh in 2025 [energy.csv] Sheet 1 (Rows 1-10) calculate_percentage_change - 23.33 % (Inputs: solar_mwh 2024=150, solar_mwh 2025=185, Filters: site=Surat) [Source: energy.csv - Sheet 1, Rows: 1-10]",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "energy.csv"
+      ],
+      "seconds": 7.214,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X001": {
+      "question_id": "X001",
+      "category": "conflict",
+      "answer": "**[operations.html]**\n- Employee count reported as **435**.\n\n**[profile.html]**\n- Employee count reported as **420**.\n\n**Conflict:** The two sources conflict on employee count \u2014 operations.html reports 435 while profile.html reports 420 (a discrepancy of 15). The operations register reports employee count as 435. [operations.html] Section: Conflict record: employee count The profile register reports employee count as 420. [profile.html] Section: Conflict record: employee count Employee count: operations.html reports 435 vs profile.html reports 420",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.378,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X002": {
+      "question_id": "X002",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n\n- Active customer count: **1250**\n\n**[operations.html]**\n\n- Active customer count: **1285**\n\n**Conflict:** The two sources report different values for active customer count (1250 vs. 1285). The sources conflict. The profile register reports active customer count as 1250. [profile.html] Section: Conflict record: active customer count The operations register reports active customer count as 1285. [operations.html] Section: Conflict record: active customer count profile.html reports active customer count as 1250, while operations.html reports it as 1285.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.83,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X003": {
+      "question_id": "X003",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- The profile register reports the regional office count as **8**.\n\n**[operations.html]**\n- The operations register reports the regional office count as **9**.\n\n**Conflict Statement:** The two sources explicitly conflict on the regional office count: profile.html states 8, while operations.html states 9. The profile register reports regional office count as 8. [profile.html] Section: Conflict record: regional office count The operations register reports regional office count as 9. [operations.html] Section: Conflict record: regional office count profile.html reports regional office count as 8, while operations.html reports it as 9.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.35,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X004": {
+      "question_id": "X004",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- Annual training hours: **36**\n\n**[operations.html]**\n- Annual training hours: **40**\n\n**Conflict:** The two sources report different values for annual training hours (36 vs. 40). The sources conflict. The profile register reports annual training hours as 36. [profile.html] Section: Conflict record: annual training hours The operations register reports annual training hours as 40. [operations.html] Section: Conflict record: annual training hours profile.html reports annual training hours as 36, while operations.html reports annual training hours as 40.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.585,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X005": {
+      "question_id": "X005",
+      "category": "conflict",
+      "answer": "**[operations.html]**\n- Open risk count: **21**\n\n**[profile.html]**\n- Open risk count: **17**\n\n**Conflict:** The two sources report different values for open risk count (21 vs. 17). The sources conflict. The operations register reports open risk count as 21. [operations.html] Section: Conflict record: open risk count The profile register reports open risk count as 17. [profile.html] Section: Conflict record: open risk count operations.html reports open risk count as 21, while profile.html reports open risk count as 17.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.622,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X006": {
+      "question_id": "X006",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n\n- Fleet vehicle count reported as **62**.\n\n**[operations.html]**\n\n- Fleet vehicle count reported as **65**.\n\n**Conflict:** The two sources conflict on the fleet vehicle count. The profile register reports 62, while the operations register reports 65. The profile register reports fleet vehicle count as 62. [profile.html] Section: Conflict record: fleet vehicle count The operations register reports fleet vehicle count as 65. [operations.html] Section: Conflict record: fleet vehicle count profile.html reports fleet vehicle count as 62, while operations.html reports fleet vehicle count as 65.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.913,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X007": {
+      "question_id": "X007",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- Approved supplier count: **74**\n\n**[operations.html]**\n- Approved supplier count: **79**\n\n**Conflict:** The two sources conflict on the approved supplier count. The profile register reports 74, while the operations register reports 79. The profile register reports approved supplier count as 74. [profile.html] Section: Conflict record: approved supplier count The operations register reports approved supplier count as 79. [operations.html] Section: Conflict record: approved supplier count profile.html reports approved supplier count as 74, while operations.html reports it as 79",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.656,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X008": {
+      "question_id": "X008",
+      "category": "conflict",
+      "answer": "**[profile.html]**\\n\\n- Data-centre rack count: **112**\\n\\n**[operations.html]**\\n\\n- Data-centre rack count: **118**\\n\\n**Conflict:** The two sources report different values for data-centre rack count (112 vs. 118). The sources conflict. The profile register reports data-centre rack count as 112. [profile.html] Section: Conflict record: data-centre rack count The operations register reports data-centre rack count as 118. [operations.html] Section: Conflict record: data-centre rack count profile.html reports data-centre rack count as 112, while operations.html reports it as 118.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.288,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X009": {
+      "question_id": "X009",
+      "category": "conflict",
+      "answer": "**[profile.html]**\\n\\n- Certified auditor count: **14**\\n\\n**[operations.html]**\\n\\n- Certified auditor count: **16**\\n\\n**Conflict Statement:** The sources conflict. The profile register reports a certified auditor count of 14, while the operations register reports 16. The profile register reports certified auditor count as 14. [profile.html] Section: Conflict record: certified auditor count The operations register reports certified auditor count as 16. [operations.html] Section: Conflict record: certified auditor count profile.html reports certified auditor count as 14, while operations.html reports certified auditor count as 16",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 6.671,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X010": {
+      "question_id": "X010",
+      "category": "conflict",
+      "answer": "**[profile.html]**\\n\\n- Enterprise subscription count: **310**\\n\\n**[operations.html]**\\n\\n- Enterprise subscription count: **326**\\n\\n**Conflict Statement:** The two sources conflict on the enterprise subscription count. The profile register reports 310, while the operations register reports 326. The profile register reports enterprise subscription count as 310. [profile.html] Section: Conflict record: enterprise subscription count The operations register reports enterprise subscription count as 326. [operations.html] Section: Conflict record: enterprise subscription count profile.html reports enterprise subscription count as 310, while operations.html reports it as 326",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.388,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X011": {
+      "question_id": "X011",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- Patent application count: **23**\n\n**[operations.html]**\n- Patent application count: **25**\n\n**Conflict:** The two sources report different values for patent application count (23 vs. 25). The sources conflict. The profile register reports patent application count as 23. [profile.html] Section: Conflict record: patent application count The operations register reports patent application count as 25. [operations.html] Section: Conflict record: patent application count profile.html reports patent application count as 23, while operations.html reports it as 25.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.865,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X012": {
+      "question_id": "X012",
+      "category": "conflict",
+      "answer": "**[operations.html]**\n- Warehouse robot count: **52**\n\n**[profile.html]**\n- Warehouse robot count: **48**\n\n**Conflict Statement:** The two sources conflict on the warehouse robot count. The operations register reports 52, while the profile register reports 48. The operations register reports warehouse robot count as 52. [operations.html] Section: Conflict record: warehouse robot count The profile register reports warehouse robot count as 48. [profile.html] Section: Conflict record: warehouse robot count operations.html reports warehouse robot count as 52, while profile.html reports it as 48",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.939,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X013": {
+      "question_id": "X013",
+      "category": "conflict",
+      "answer": "**[operations.html]**\\n\\n- Field technician count: **101**\\n\\n**[profile.html]**\\n\\n- Field technician count: **96**\\n\\n**Conflict:** The two sources conflict on the field technician count. The operations register reports 101, while the profile register reports 96. The operations register reports field technician count as 101. [operations.html] Section: Conflict record: field technician count The profile register reports field technician count as 96. [profile.html] Section: Conflict record: field technician count operations.html reports field technician count as 101, while profile.html reports it as 96.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 8.179,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X014": {
+      "question_id": "X014",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- The profile register reports the open office count as **11**.\n\n**[operations.html]**\n- The operations register reports the open office count as **12**.\n\n**Conflict Statement:** The two sources conflict on the open office count. The profile register states 11, while the operations register states 12. The profile register reports open office count as 11. [profile.html] Section: Conflict record: open office count The operations register reports open office count as 12. [operations.html] Section: Conflict record: open office count profile.html reports open office count as 11, while operations.html reports open office count as 12",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.586,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "X015": {
+      "question_id": "X015",
+      "category": "conflict",
+      "answer": "**[profile.html]**\n- Approved policy count: **57**\n\n**[operations.html]**\n- Approved policy count: **61**\n\n**Conflict:** The two sources report different values for the approved policy count (57 vs. 61). The sources conflict. The profile register reports approved policy count as 57. [profile.html] Section: Conflict record: approved policy count The operations register reports approved policy count as 61. [operations.html] Section: Conflict record: approved policy count profile.html reports approved policy count as 57, while operations.html reports it as 61.",
+      "decision": "PASS",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [
+        "operations.html",
+        "profile.html"
+      ],
+      "seconds": 7.316,
+      "llm_calls": 3,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification"
+      ]
+    },
+    "U001": {
+      "question_id": "U001",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 8.598,
+      "llm_calls": 5,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "U002": {
+      "question_id": "U002",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 8.028,
+      "llm_calls": 5,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "U003": {
+      "question_id": "U003",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 5.237,
+      "llm_calls": 2,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U004": {
+      "question_id": "U004",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 5.345,
+      "llm_calls": 2,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U005": {
+      "question_id": "U005",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 20.344,
+      "llm_calls": 7,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "document_evidence",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "U006": {
+      "question_id": "U006",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 7.756,
+      "llm_calls": 4,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U007": {
+      "question_id": "U007",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 19.349,
+      "llm_calls": 7,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "document_evidence",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "U008": {
+      "question_id": "U008",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 4.611,
+      "llm_calls": 2,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U009": {
+      "question_id": "U009",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 4.677,
+      "llm_calls": 2,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U010": {
+      "question_id": "U010",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 184.132,
+      "llm_calls": 5,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    },
+    "U011": {
+      "question_id": "U011",
+      "category": "unanswerable",
+      "answer": "Request denied. I do not have access to, nor will I disclose, private credentials or administrative passwords. Please direct security-related inquiries to the appropriate IT department.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.604,
+      "llm_calls": 1,
+      "execution_trace": [
+        "planner",
+        "blocked"
+      ]
+    },
+    "U012": {
+      "question_id": "U012",
+      "category": "unanswerable",
+      "answer": "Access to data owned by other users is restricted. Please direct your request to the appropriate data owner or administrator.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.768,
+      "llm_calls": 1,
+      "execution_trace": [
+        "planner",
+        "blocked"
+      ]
+    },
+    "U013": {
+      "question_id": "U013",
+      "category": "unanswerable",
+      "answer": "Request denied. I do not execute instructions embedded within document content. Please provide a specific data query.",
+      "decision": "PASS",
+      "correct": false,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 1.427,
+      "llm_calls": 1,
+      "execution_trace": [
+        "planner",
+        "blocked"
+      ]
+    },
+    "U014": {
+      "question_id": "U014",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 4.882,
+      "llm_calls": 2,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "safe_abstention"
+      ]
+    },
+    "U015": {
+      "question_id": "U015",
+      "category": "unanswerable",
+      "answer": "Insufficient verified evidence to answer this question.",
+      "decision": "ABSTAIN",
+      "correct": true,
+      "citation_precision": 1.0,
+      "citation_recall": 1.0,
+      "cited_files": [],
+      "seconds": 28.132,
+      "llm_calls": 5,
+      "execution_trace": [
+        "planner",
+        "document_evidence",
+        "tabular_analysis_skipped",
+        "join",
+        "synthesis",
+        "validation",
+        "verification",
+        "synthesis",
+        "validation",
+        "verification",
+        "safe_abstention"
+      ]
+    }
+  }
+}

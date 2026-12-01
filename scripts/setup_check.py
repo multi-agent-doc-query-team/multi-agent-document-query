@@ -13,14 +13,14 @@ def check_postgres():
             user=os.getenv("POSTGRES_USER", "app_user"),
             password=os.getenv("POSTGRES_PASSWORD", "app_password"),
             host=os.getenv("POSTGRES_HOST", "localhost"),
-            port=os.getenv("POSTGRES_PORT", "5432"),
+            port=os.getenv("POSTGRES_PORT", "5499"),
             connect_timeout=3
         )
         conn.close()
-        print("✅ PostgreSQL connection successful.")
+        print("[OK] PostgreSQL connection successful.")
         return True
     except Exception as e:
-        print(f"❌ PostgreSQL connection failed: {e}")
+        print(f"[FAIL] PostgreSQL connection failed: {e}")
         return False
 
 def check_ollama():
@@ -32,10 +32,10 @@ def check_ollama():
         req = urllib.request.Request(base_url)
         with urllib.request.urlopen(req, timeout=3) as response:
             if response.status == 200:
-                print("✅ Ollama service is reachable.")
+                print("[OK] Ollama service is reachable.")
                 return True
     except Exception as e:
-        print(f"❌ Ollama service check failed: {e}")
+        print(f"[FAIL] Ollama service check failed: {e}")
         return False
 
 def main():
@@ -54,10 +54,10 @@ def main():
     ollama_ok = check_ollama()
     
     if db_ok and ollama_ok:
-        print("\n🎉 Setup check passed! The laptop stack is ready for the demo.")
+        print("\n[READY] Setup check passed. The laptop stack is ready for the demo.")
         sys.exit(0)
     else:
-        print("\n⚠️ Setup check failed. Please ensure docker-compose and Ollama are running.")
+        print("\n[NOT READY] Setup check failed. Ensure Docker Compose and Ollama are running.")
         sys.exit(1)
 
 if __name__ == "__main__":

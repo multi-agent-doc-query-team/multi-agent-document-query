@@ -16,7 +16,9 @@ from app.contracts import EvidencePacket, FinalAnswer, Citation, Task
 @patch("app.agents.planner.get_llm")
 @patch("app.agents.synthesis_agent.run_synthesis")
 @patch("app.agents.verification_agent.run_verification")
-def test_e2e_full_workflow(mock_verify, mock_synth, mock_get_llm, mock_retrieve):
+@patch("app.validation.checks.run_validation", return_value=[])
+@patch("app.agents.planner._build_schema_context", return_value="")
+def test_e2e_full_workflow(mock_schema, mock_validate, mock_verify, mock_synth, mock_get_llm, mock_retrieve):
     """
     Test a full LangGraph end-to-end execution.
     We mock ChatOllama and retrieval to ensure fast, deterministic CI execution
@@ -38,6 +40,13 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_get_llm, mock_retrieve)
     '''
     # 3. Mock the get_llm function to return our mock_plan_llm
     mock_get_llm.return_value = mock_plan_llm
+    mock_plan_llm.with_structured_output.return_value.invoke.return_value = {
+        "query_type": "textual",
+        "tasks": [{"task_id": "T1", "description": "Find revenue information", "is_required": True}],
+        "required_evidence_types": ["text"],
+        "candidate_document_ids": ["55555555-5555-5555-5555-555555555555"],
+        "calculation_requirements": None,
+    }
     mock_retrieve.return_value = (
         [
             EvidencePacket(
@@ -61,7 +70,7 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_get_llm, mock_retrieve)
     mock_synth.return_value = FinalAnswer(
         decision="PASS", # Draft decision, verification decides final
         answer_text="The total revenue was 54,000 USD.",
-        citations=["doc-1, page 1"],
+        citations=["33333333-3333-3333-3333-333333333333"],
         confirmed_findings=["Revenue was 54,000 USD"]
     )
     
@@ -103,3 +112,6 @@ def test_e2e_full_workflow(mock_verify, mock_synth, mock_get_llm, mock_retrieve)
     
     # Final Routing decision
     assert final_state["route_decision"] == "PASS"
+    # This is an offline orchestration test, not a database authorization test.
+    mock_validate.assert_called_once()
+    assert mock_validate.call_args.kwargs["authorized_manifest"] == initial_state["authorized_manifest"]

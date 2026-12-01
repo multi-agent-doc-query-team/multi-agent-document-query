@@ -58,6 +58,7 @@ class Settings(BaseSettings):
         ".html",
         ".xml",
         ".csv",
+        ".xls",
         ".xlsx",
         ".las",
     )
@@ -94,9 +95,14 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = Field(default="http://localhost:11434", validation_alias="OLLAMA_BASE_URL")
     CHAT_MODEL: str = Field(default="llama3.2:3b", validation_alias="CHAT_MODEL")
     GROQ_API_KEY: str = Field(default="", validation_alias="GROQ_API_KEY")
-    GROQ_CHAT_MODEL: str = Field(default="llama3-8b-8192", validation_alias="GROQ_CHAT_MODEL")
+    GROQ_API_KEY_2: str = Field(default="", repr=False)
+    GROQ_API_KEY_3: str = Field(default="", repr=False)
+    GROQ_API_KEY_4: str = Field(default="", repr=False)
+    GROQ_API_KEY_5: str = Field(default="", repr=False)
+    GROQ_CHAT_MODEL: str = Field(default="qwen/qwen3.8-27b", validation_alias="GROQ_CHAT_MODEL")
     EMBEDDING_MODEL: str = Field(default="nomic-embed-text:v1.5", validation_alias="EMBEDDING_MODEL")
     EMBEDDING_DIMENSION: int = Field(default=768, ge=1)
+    SYNTHESIS_MODE: str = Field(default="llm", pattern="^(llm|deterministic)$")
 
     # ==========================================================
     # Chunking & Retrieval
@@ -104,7 +110,7 @@ class Settings(BaseSettings):
 
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
-    RETRIEVAL_MINIMUM_SCORE: float = Field(default=0.55, ge=0.0, le=1.0)
+    RETRIEVAL_MINIMUM_SCORE: float = Field(default=0.30, ge=0.0, le=1.0)
     
     # ==========================================================
     # Agent Guardrails
@@ -154,6 +160,6 @@ for directory in (
 # ==========================================================
 
 MAX_LLM_CALLS: int = 8          # total LLM calls across the entire pipeline
-MAX_REFORMULATIONS: int = 1     # document-evidence query reformulation attempts
+MAX_REFORMULATIONS: int = 2     # document-evidence query reformulation attempts
 MAX_SYNTHESIS_REVISIONS: int = 1  # synthesis revision attempts after REVISE
 MAX_PLANNER_RESTARTS: int = 1   # planner restart attempts

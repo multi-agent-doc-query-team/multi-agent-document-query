@@ -8,8 +8,12 @@ brain/
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
 .pytest_cache/
 .coverage
 htmlcov/
+evaluation/temp/
+evaluation/**/*.log
 data/
 .github/workflows/tests.yml
