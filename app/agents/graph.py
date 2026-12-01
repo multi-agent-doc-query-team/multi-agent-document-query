@@ -181,6 +181,21 @@ def _guard_llm_calls(state: GraphState, increment: int = 1) -> int:
     return new_count
 
 
+def _safe_abstention(state: GraphState, reason: str) -> Dict[str, Any]:
+    """Never publish an unverified draft when a retry cannot finish safely."""
+    return {
+        "final_answer": FinalAnswer(
+            decision="ABSTAIN",
+            answer_text="Insufficient verified evidence to answer this question.",
+            missing_evidence=[reason],
+        ),
+        "route_decision": "ABSTAIN",
+        "retrieval_gap": reason,
+        "llm_call_count": 0,
+        "execution_trace": ["safe_abstention"],
+    }
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Node 1 – Planner  (Agent 1, owned by Intern 6 → app/agents/planner.py)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -210,11 +225,18 @@ def node_planner(state: GraphState) -> Dict[str, Any]:
     except Exception as e:
         raise RuntimeError(f"Planner error: {e}")
 
+    used_fallback = any(
+        task.task_id == "T_FALLBACK" for task in planner_output.tasks
+    )
+
     return {
         "planner_output": planner_output,
         "needs_calculation": bool(planner_output.calculation_requirements),
         "llm_call_count": 1,  # delta: planner always makes exactly 1 LLM call
-        "execution_trace": _trace(state, "planner"),
+        "execution_trace": _trace(
+            state,
+            "planner_fallback" if used_fallback else "planner",
+        ),
     }
 
 
@@ -267,8 +289,6 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
     """
     from app.agents.document_agent import run_document_agent  # late import
 
-    new_call_count = _guard_llm_calls(state, increment=1)
-
     is_retry = state.get("route_decision") == "RETRIEVE_MORE"
     effective_reformulation_count = state["reformulation_count"]
     if is_retry:
@@ -280,7 +300,7 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
         session_id=state["session_id"],
         authorized_manifest=state["authorized_manifest"],
         reformulation_count=effective_reformulation_count,
-        llm_call_count=new_call_count,
+        llm_call_count=state["llm_call_count"],
         llm_provider=state["llm_provider"],
     )
 
@@ -291,8 +311,8 @@ def node_document_evidence(state: GraphState) -> Dict[str, Any]:
     return {
         "evidence_packets": packets,  # delta only - reducer will concatenate
         "reformulation_count": new_reformulation_count,
-        # delta: 1 (initial retrieval call) + extra_llm_calls (each reformulation)
-        "llm_call_count": 1 + extra_llm_calls,
+        # Hybrid retrieval is deterministic; only reformulation invokes an LLM.
+        "llm_call_count": extra_llm_calls,
         "execution_trace": _trace(state, "document_evidence"),
     }
 
@@ -382,6 +402,8 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
     """
     logger.debug(f"[synthesis] Received evidence_packets: {len(state.get('evidence_packets', []))}, calculation_packets: {len(state.get('calculation_packets', []))}, allowlist: {state.get('evidence_id_allowlist')}")
     
+    if state["llm_call_count"] + 2 > MAX_LLM_CALLS:
+        return _safe_abstention(state, "LLM budget cannot cover synthesis and verification.")
     new_call_count = _guard_llm_calls(state, increment=1)
 
     try:
@@ -425,7 +447,9 @@ def node_synthesis(state: GraphState) -> Dict[str, Any]:
 def node_validation(state: GraphState) -> Dict[str, Any]:
     """
     Calls Intern 8's deterministic citation / ownership / calculation checks
-    before any semantic approval.  Falls back to a permissive stub.
+    before any semantic approval. Validation failures are fail-closed: an
+    unexpected gate error becomes a validation error and can never silently
+    approve an answer.
     """
     try:
         from app.validation.checks import run_validation  # Intern 8
@@ -438,8 +462,12 @@ def node_validation(state: GraphState) -> Dict[str, Any]:
             session_id=state["session_id"],
             tasks=state["planner_output"].tasks if state.get("planner_output") else [],
         )
-    except (ImportError, NotImplementedError, TypeError):
-        validation_errors = []  # stub: pass-through
+    except Exception as exc:
+        logger.exception("Deterministic validation gate failed")
+        validation_errors = [
+            "Deterministic validation could not be completed; answer approval is blocked. "
+            f"Reason: {type(exc).__name__}."
+        ]
 
     errors = list(state["errors"]) + validation_errors
     return {
@@ -456,8 +484,13 @@ def node_verification(state: GraphState) -> Dict[str, Any]:
     """
     Calls Agent 5 Grounding and Verification (Intern 7).
     Returns one of: PASS | REVISE | RETRIEVE_MORE | ABSTAIN.
-    Falls back to PASS stub.
+    If the verifier is unavailable, fail closed with ABSTAIN.
     """
+    final = state.get("final_answer")
+    if final is None or final.decision == "ABSTAIN":
+        return _safe_abstention(state, "No supported answer was produced.")
+    if state["llm_call_count"] >= MAX_LLM_CALLS:
+        return _safe_abstention(state, "LLM budget exhausted before semantic verification.")
     new_call_count = _guard_llm_calls(state, increment=1)
 
     try:
@@ -470,12 +503,24 @@ def node_verification(state: GraphState) -> Dict[str, Any]:
             llm_call_count=new_call_count,
             llm_provider=state["llm_provider"],
         )
-    except (ImportError, NotImplementedError):
-        # Safe stub – PASS everything until Intern 7 delivers
-        decision = "PASS"
-        retrieval_gap = None
+    except (ImportError, NotImplementedError) as exc:
+        logger.exception("Grounding verifier is unavailable")
+        decision = "ABSTAIN"
+        retrieval_gap = (
+            "Grounding verification could not be completed: "
+            f"{type(exc).__name__}."
+        )
+
+    routing_state = dict(state, route_decision=decision, llm_call_count=new_call_count)
+    if decision == "ABSTAIN" or (
+        decision != "PASS" and route_after_verification(routing_state) == END
+    ):
+        result = _safe_abstention(state, retrieval_gap or "Retry limit reached without verified evidence.")
+        result.update(llm_call_count=1, execution_trace=["verification", "safe_abstention"])
+        return result
 
     return {
+        "final_answer": final.model_copy(update={"decision": decision}),
         "route_decision": decision,
         "retrieval_gap": retrieval_gap,
         "llm_call_count": 1,  # delta: verification always makes exactly 1 LLM call
@@ -498,6 +543,10 @@ def route_after_verification(
     decision = state["route_decision"]
 
     if decision in ("PASS", "ABSTAIN"):
+        return END
+
+    # Reserve synthesis and verification before admitting another retry.
+    if state["llm_call_count"] + 2 > MAX_LLM_CALLS:
         return END
 
     if decision == "REVISE":

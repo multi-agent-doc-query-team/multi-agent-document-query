@@ -133,6 +133,9 @@ def run_verification(
 
         return decision, retrieval_gap
 
-    except (ValidationError, json.JSONDecodeError) as err:
+    except Exception as err:
+        # Provider/network/tool-call failures must never crash the workflow.
+        # The deterministic verifier remains authoritative and fails closed
+        # when the preceding validation gate reported an error.
         logger.warning(f"Agent 5 LLM verification failed: {err}. Falling back to deterministic verification.")
         return _deterministic_verification(final_answer, evidence_packets, calculation_packets, errors)

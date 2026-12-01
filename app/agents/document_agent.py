@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
-from app.config import settings, MAX_REFORMULATIONS
+from app.config import settings, MAX_REFORMULATIONS, MAX_LLM_CALLS
 from app.contracts import EvidencePacket, PlannerOutput
 
 logger = logging.getLogger(__name__)
@@ -56,6 +56,7 @@ def _call_retrieval(
     authorized_manifest: List[str],
     candidate_document_ids: List[str],
     llm_provider: str,
+    max_reformulations: int = 2,
 ) -> Tuple[List[EvidencePacket], int]:
     """
     Wraps Intern 5's async RetrievalService.
@@ -71,6 +72,7 @@ def _call_retrieval(
             Subquestion,
             QueryEmbedder,
             QueryReformulator,
+            RetrievalPolicy,
         )
         from app.retrieval.authorization import AuthorizedContext, AuthorizationScope
         from app.retrieval.postgres_repository import PostgresRetrievalRepository
@@ -121,6 +123,7 @@ def _call_retrieval(
             repository=repo,
             embedder=StubEmbedder(),
             reformulator=StubReformulator(),
+            policy=RetrievalPolicy(max_reformulations=max_reformulations),
         )
 
         logger.debug(f"[_call_retrieval] Service created, building request...")
@@ -234,6 +237,10 @@ def run_document_agent(
             authorized_manifest=authorized_manifest,
             candidate_document_ids=candidate_ids,
             llm_provider=llm_provider,
+            max_reformulations=max(0, min(
+                MAX_REFORMULATIONS - current_reformulation_count,
+                MAX_LLM_CALLS - llm_call_count - extra_llm_calls - 2,
+            )),
         )
         
         logger.debug(f"[document_agent] _call_retrieval returned {len(packets)} packets for task={task.task_id}")

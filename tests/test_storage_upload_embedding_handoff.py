@@ -52,11 +52,13 @@ def _build_pdf_bytes(marker: str) -> bytes:
         page = document.new_page()
         page.insert_text(
             (72, 90),
-            (
-                "Intern 4 upload to embedding integration "
-                f"test {marker}"
-            ),
+            "Intern 4 upload to embedding integration test",
         )
+        # Put the uniqueness marker on its own visible line. Appending it to
+        # the previous sentence can place the suffix outside the PDF page,
+        # causing extraction to normalize different test documents to the
+        # same content and making this integration test order-dependent.
+        page.insert_text((72, 110), marker)
         return document.tobytes()
     finally:
         document.close()

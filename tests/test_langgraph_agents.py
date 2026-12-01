@@ -15,10 +15,16 @@ from app.contracts import PlannerOutput, EvidencePacket, CalculationPacket, Task
 from app.agents.graph import (
     GraphState,
     make_initial_state,
+    node_planner,
     route_after_verification,
     _guard_llm_calls,
 )
-from app.agents.planner import _sanitise_plan, run_planner
+from app.agents.planner import (
+    _build_schema_context,
+    _normalise_calculation_plan,
+    _sanitise_plan,
+    run_planner,
+)
 from app.agents.document_agent import run_document_agent
 from app.agents.tabular_agent import run_tabular_agent, _call_calculation_tool
 
@@ -42,6 +48,105 @@ def test_i6_u01_planner_manifest_restriction():
     # _sanitise_plan returns a dict
     assert "unauthorized_doc" not in sanitised["candidate_document_ids"]
     assert "doc1" in sanitised["candidate_document_ids"]
+
+
+def test_calculation_plan_recovers_only_explicit_authorized_column():
+    plan = {
+        "query_type": "calculation",
+        "calculation_requirements": {
+            "file_id": "file-123",
+            "operation": "sum_column",
+            "filters": {"region": "North"},
+        },
+    }
+    repaired = _normalise_calculation_plan(
+        plan,
+        question="What is total revenue for North?",
+        schema_context='    - Columns: ["region", "quarter", "revenue", "cost"]',
+    )
+    assert repaired["calculation_requirements"]["column"] == "revenue"
+
+
+def test_calculation_plan_does_not_guess_ambiguous_or_unmentioned_column():
+    plan = {
+        "query_type": "calculation",
+        "calculation_requirements": {
+            "file_id": "file-123",
+            "operation": "sum_column",
+        },
+    }
+    repaired = _normalise_calculation_plan(
+        plan,
+        question="What is the total?",
+        schema_context='    - Columns: ["revenue", "cost"]',
+    )
+    assert "column" not in repaired["calculation_requirements"]
+
+
+@patch("app.storage.tabular_repository.load_authorized_table")
+@patch("app.storage.tabular_repository.list_authorized_tables")
+def test_planner_schema_context_exposes_only_authorized_row_selectors(
+    mock_list_tables,
+    mock_load_table,
+):
+    """Percentage-change planning receives real authorized row IDs."""
+    table_summary = MagicMock()
+    table_summary.filename = "quarterly.csv"
+    table_summary.table_id = "table-456"
+    table_summary.sheet_name = "quarterly"
+    table_summary.columns = [
+        MagicMock(name="region"),
+        MagicMock(name="quarter"),
+        MagicMock(name="revenue"),
+    ]
+    for column, name in zip(
+        table_summary.columns,
+        ("region", "quarter", "revenue"),
+        strict=True,
+    ):
+        column.name = name
+    mock_list_tables.return_value = [table_summary]
+
+    row = MagicMock()
+    row.row_id = "row-authorized-1"
+    row.values = {"region": "North", "quarter": "Q1", "revenue": 120}
+    complete_table = MagicMock()
+    complete_table.rows = [row]
+    mock_load_table.return_value = complete_table
+
+    context = _build_schema_context("user-1", "session-1", ["file-123"])
+
+    assert "quarterly.csv" in context
+    assert "row-authorized-1" in context
+    assert '"region": "North"' in context
+    mock_load_table.assert_called_once_with(
+        user_id="user-1",
+        session_id="session-1",
+        user_file_id="file-123",
+        table_id="table-456",
+    )
+
+
+@patch("app.agents.planner.run_planner")
+def test_planner_fallback_is_visible_in_execution_trace(mock_run_planner):
+    """Evaluation can reject a provider fallback instead of scoring it."""
+    mock_run_planner.return_value = PlannerOutput(
+        query_type="textual",
+        tasks=[Task(task_id="T_FALLBACK", description="safe fallback", is_required=True)],
+        required_evidence_types=["text"],
+        candidate_document_ids=["doc-1"],
+        calculation_requirements=None,
+    )
+    state = make_initial_state(
+        user_id="user-1",
+        session_id="session-1",
+        authorized_manifest=["doc-1"],
+        question="Calculate revenue",
+    )
+
+    result = node_planner(state)
+
+    assert result["execution_trace"] == ["planner_fallback"]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -354,7 +459,7 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
         session_id="s1",
         authorized_manifest=["docA"],
         reformulation_count=0,
-        llm_call_count=2,
+        llm_call_count=1,
         llm_provider="groq"
     )
     
@@ -369,7 +474,7 @@ def test_i6_int03_graph_user_isolation(mock_doc, mock_planner):
         session_id="s2",
         authorized_manifest=["docB"],
         reformulation_count=0,
-        llm_call_count=2,
+        llm_call_count=1,
         llm_provider="groq"
     )
 
@@ -413,5 +518,25 @@ def test_i6_int04_node_validation_contract(mock_run_validation):
     assert isinstance(kwargs["tasks"], list)
     assert len(kwargs["tasks"]) == 1
     assert kwargs["tasks"][0].task_id == "T1"
+
+
+@patch("app.validation.checks.run_validation")
+def test_i6_int04_validation_failure_is_fail_closed(mock_run_validation):
+    """A broken deterministic gate must block approval, never pass through."""
+    from app.agents.graph import node_validation
+
+    mock_run_validation.side_effect = RuntimeError("database unavailable")
+    state = make_initial_state(
+        user_id="u1",
+        session_id="s1",
+        authorized_manifest=[],
+        question="Q",
+    )
+
+    result = node_validation(state)
+
+    assert len(result["errors"]) == 1
+    assert "approval is blocked" in result["errors"][0]
+    assert "RuntimeError" in result["errors"][0]
 
 

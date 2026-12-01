@@ -12,16 +12,9 @@ LABEL description="Multi-Agent Document Query — Application Container"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# System-level dependencies required by some Python packages
-# - libpq-dev / libpq5 for psycopg (PostgreSQL client)
-# - poppler-utils for PDF tools
-# - build-essential for packages that compile C extensions
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libpq5 \
-    libpq-dev \
-    build-essential \
-    poppler-utils \
-    && rm -rf /var/lib/apt/lists/*
+# All runtime dependencies used here publish Python 3.12 Linux wheels,
+# including psycopg[binary], lxml, pandas and PyMuPDF. Avoid compilers and
+# development headers in the final image to keep the demo smaller and safer.
 
 # Create a non-root user for security (no need to run as root inside container)
 RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser

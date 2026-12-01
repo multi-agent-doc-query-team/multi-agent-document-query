@@ -161,8 +161,8 @@ def _deterministic_synthesis(
     return FinalAnswer(
         decision=decision,
         answer_text=answer_text,
-        confirmed_findings=["Evidence was successfully retrieved but cannot be synthesized."],
-        calculated_findings=["Calculations were successfully completed but cannot be synthesized."],
+        confirmed_findings=confirmed,
+        calculated_findings=calculated,
         conflicting_sources=conflicting,
         partial_answers=[],
         missing_evidence=missing,
@@ -267,9 +267,21 @@ def run_synthesis(
                 history_text += f"{role}: {msg['content'][:200]}...\n"
             history_text += "\n"
 
+        planned_tasks = [
+            {
+                "task_id": task.task_id,
+                "description": task.description,
+                "required": task.is_required,
+            }
+            for task in (planner_output.tasks if planner_output else [])
+        ]
+
         prompt_input = (
             f"{history_text}"
             f"User Question to Answer: {question}\n\n"
+            f"Planned Tasks (copy a task_id into completed_task_ids only when "
+            f"the supplied evidence or calculations support it):\n"
+            f"{json.dumps(planned_tasks, indent=2)}\n\n"
             f"Evidence Packets:\n{json.dumps(evidence_payload, indent=2)}\n\n"
             f"Calculation Packets:\n{json.dumps(calc_payload, indent=2)}"
         )
@@ -284,6 +296,6 @@ def run_synthesis(
             
         return final_answer
 
-    except (ValidationError, json.JSONDecodeError) as err:
+    except Exception as err:
         logger.warning(f"Agent 4 LLM invocation/parsing failed: {err}. Falling back to deterministic synthesis.")
         return _deterministic_synthesis(evidence_list, calc_list, planner_output)

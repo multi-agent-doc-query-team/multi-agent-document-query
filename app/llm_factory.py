@@ -11,6 +11,14 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+
+@functools.lru_cache(maxsize=1)
+def _groq_pool():
+    from app.llm_failover import CredentialPool
+    return CredentialPool([settings.GROQ_API_KEY] + [
+        getattr(settings, f"GROQ_API_KEY_{index}", "") for index in range(2, 6)
+    ])
+
 @functools.lru_cache(maxsize=4)
 def get_llm(provider: str, json_mode: bool = False, temperature: float = 0.0) -> Any:
     """
@@ -38,13 +46,16 @@ def get_llm(provider: str, json_mode: bool = False, temperature: float = 0.0) ->
         model_kwargs = {"response_format": {"type": "json_object"}} if json_mode else {}
         max_tokens = 1024 if json_mode else None
         
-        return ChatGroq(
+        from app.llm_failover import FailoverModel
+        return FailoverModel(_groq_pool(), lambda key: ChatGroq(
             model=settings.GROQ_CHAT_MODEL,
-            api_key=settings.GROQ_API_KEY,
+            api_key=key,
             temperature=temperature,
             max_tokens=max_tokens,
-            model_kwargs=model_kwargs
-        )
+            model_kwargs=model_kwargs,
+            max_retries=0,
+            timeout=60,
+        ))
         
     else:
         raise ValueError(f"Unknown LLM provider: {provider}")

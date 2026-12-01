@@ -218,7 +218,15 @@ def handle_upload(request: UploadRequest, file_bytes: bytes, current_session_fil
 
 from app.agents.graph import build_graph, make_initial_state
 
-def handle_question(question_text: str, user_id: str, session_id: str, authorized_manifest: list[str]) -> Dict[str, Any]:
+def handle_question(
+    question_text: str,
+    user_id: str,
+    session_id: str,
+    authorized_manifest: list[str],
+    *,
+    llm_provider: str = "ollama",
+    chat_history: list[dict[str, str]] | None = None,
+) -> Dict[str, Any]:
     """
     Main entry point for asking questions. Acts as a thin caller for Intern 6's LangGraph orchestrator.
     Expects immutable user, session, and authorized manifest context to be passed directly 
@@ -238,6 +246,8 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
         session_id=session_id,
         authorized_manifest=authorized_manifest,
         question=question_text,
+        chat_history=chat_history or [],
+        llm_provider=llm_provider,
     )
 
     # 2. Invoke the graph
@@ -245,7 +255,7 @@ def handle_question(question_text: str, user_id: str, session_id: str, authorize
 
     # 3. Return the final answer and trace (if available)
     return {
-        "status": "processing",
+        "status": "success",
         "final_answer": final_state.get("final_answer"),
         "llm_call_count": final_state.get("llm_call_count"),
         "execution_trace": final_state.get("execution_trace"),
